@@ -1,6 +1,11 @@
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, ipcMain } from 'electron';
-import { handlePing, PING_CHANNEL } from './ping.ts';
+import { STATUS_CHANNEL } from '../preload/api.ts';
+import { fetchStatus } from './daemon-client.ts';
+
+// Snipster runs from the repo, so the daemon entry sits next to this package.
+const daemonEntry = () => join(app.getAppPath(), '..', 'daemon', 'src', 'main.ts');
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -21,7 +26,7 @@ function createWindow(): void {
   }
 }
 
-ipcMain.handle(PING_CHANNEL, handlePing);
+ipcMain.handle(STATUS_CHANNEL, () => fetchStatus(daemonEntry()));
 
 // Not top-level `await app.whenReady()`: Electron emits `ready` only after the ESM entry finishes
 // loading, so awaiting it here deadlocks.

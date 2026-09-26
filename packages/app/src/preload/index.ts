@@ -1,8 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { Api } from './api.ts';
+import { type Api, STATUS_CHANNEL } from './api.ts';
 
 const api: Api = {
-  ping: () => ipcRenderer.invoke('ping'),
+  status: () => ipcRenderer.invoke(STATUS_CHANNEL),
 };
 
 contextBridge.exposeInMainWorld('api', api);

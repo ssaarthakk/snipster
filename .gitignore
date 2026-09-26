@@ -6,7 +6,7 @@ coverage/
 .env.*
 !.env.example
 worker/.venv/
-jobs/
+/jobs/
 CLAUDE.local.md
 .claude/settings.local.json
 *.log

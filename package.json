@@ -15,7 +15,8 @@
     "test": "vitest run",
     "knip": "knip",
     "py:check": "uv run --directory worker ruff check . && uv run --directory worker ruff format --check . && uv run --directory worker pyright && uv run --directory worker pytest -m \"not heavy\"",
-    "dev": "pnpm --filter @snipster/app dev"
+    "dev": "pnpm --filter @snipster/app dev",
+    "snip": "node packages/daemon/src/cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

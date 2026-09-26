@@ -1,7 +1,6 @@
 // Formats only the edited file. Formatter crashes are ignored; unfixable lint errors go back to Claude.
-import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { block, projectDir, projectPath, readInput } from './lib.mjs';
+import { block, projectPath, readInput, runTool } from './lib.mjs';
 
 const input = await readInput();
 const file = input.tool_input?.file_path ?? '';
@@ -10,8 +9,7 @@ if (!existsSync(file) || rel.startsWith('/') || /^[a-z]:/i.test(rel)) {
   process.exit(0);
 }
 
-const run = (command) =>
-  spawnSync(command, { shell: true, cwd: projectDir(), encoding: 'utf8', timeout: 60_000 });
+const run = (command) => runTool(command, 60_000);
 
 function report(result, tool) {
   const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;

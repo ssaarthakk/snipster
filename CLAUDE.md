@@ -51,6 +51,9 @@ Product plan: docs/product-plan.md · Architecture: docs/architecture.md · Stat
 - Start work from a later product phase than the one in docs/PROGRESS.md.
 
 ## Product-specific reminders
-- The product runs `claude -p` from a temp dir, with ANTHROPIC_API_KEY removed from its env. Keep it that way.
-- Claude returns sentence indices, never raw timestamps.
-- Every pipeline step caches its output in the job folder and is resumable.
+- All Claude calls go through `runLlm` (packages/core/src/llm); only `claude-cli.ts` spawns `claude`:
+  temp dir, ANTHROPIC_API_KEY removed, prompt on stdin, isolation flags (ADR-0005). Keep it that way.
+- Claude returns sentence/word indices, never timestamps or crop geometry; code compiles the EDL intent (ADR-0004).
+- Every pipeline step writes to jobs/<id>/ with a manifest, is skipped when inputs are unchanged, and is resumable.
+- The worker speaks JSON lines on stdout (progress | log | result | error), validated with shared schemas.
+- Never process or post from sources where allowed=false.

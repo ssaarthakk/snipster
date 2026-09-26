@@ -1,6 +1,6 @@
 # 0003. Call Claude through the CLI, not the Agent SDK
 
-Date: 2026-09-26 · Status: accepted
+Date: 2026-09-26 · Status: accepted (amended by ADR-0005)
 
 ## Context
 The product needs structured LLM output and runs on the owner's Claude subscription.
