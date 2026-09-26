@@ -1,0 +1,28 @@
+{
+  "name": "snipster",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.6.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm knip && pnpm py:check",
+    "check:fast": "node scripts/check-fast.ts",
+    "lint": "biome check .",
+    "fix": "biome check --write . && uv run --directory worker ruff check --fix . && uv run --directory worker ruff format .",
+    "typecheck": "tsc -p . && pnpm -r --parallel typecheck",
+    "test": "vitest run",
+    "knip": "knip",
+    "py:check": "uv run --directory worker ruff check . && uv run --directory worker ruff format --check . && uv run --directory worker pyright && uv run --directory worker pytest -m \"not heavy\"",
+    "dev": "pnpm --filter @snipster/app dev"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.14",
+    "@types/node": "24.19.0",
+    "@vitest/coverage-v8": "5.0.2",
+    "knip": "6.38.0",
+    "typescript": "7.0.2",
+    "vitest": "5.0.2"
+  }
+}

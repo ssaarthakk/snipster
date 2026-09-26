@@ -1,0 +1,18 @@
+name: Task
+description: One unit of work for a human or @claude.
+title: "type: summary"
+body:
+  - type: textarea
+    id: goal
+    attributes: { label: Goal, description: What should be true when this is done, and why. }
+    validations: { required: true }
+  - type: textarea
+    id: acceptance
+    attributes: { label: Acceptance criteria, description: Checkable outcomes, one per line. }
+    validations: { required: true }
+  - type: input
+    id: plan-section
+    attributes: { label: Product-plan section, description: e.g. docs/product-plan.md §5 }
+  - type: textarea
+    id: out-of-scope
+    attributes: { label: Out of scope, description: What this task deliberately does not do. }

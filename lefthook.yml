@@ -1,0 +1,22 @@
+pre-commit:
+  parallel: true
+  commands:
+    biome:
+      glob: "*.{ts,tsx,js,mjs,json,css}"
+      run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
+      stage_fixed: true
+    ruff:
+      root: "worker/"
+      glob: "*.py"
+      run: uv run ruff check --fix {staged_files} && uv run ruff format {staged_files}
+      stage_fixed: true
+    gitleaks:
+      run: gitleaks git --staged --redact --no-banner
+pre-push:
+  commands:
+    check:
+      run: pnpm check
+commit-msg:
+  commands:
+    conventional:
+      run: node scripts/commit-msg.ts {1}

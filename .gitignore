@@ -1,0 +1,15 @@
+node_modules/
+dist/
+out/
+coverage/
+.env
+.env.*
+!.env.example
+worker/.venv/
+jobs/
+CLAUDE.local.md
+.claude/settings.local.json
+*.log
+__pycache__/
+.pytest_cache/
+.ruff_cache/
