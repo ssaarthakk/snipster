@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { openDb, runChecks, runProcess } from '@snipster/core';
 import { DAEMON_INFO_FILE, type DaemonInfo, DaemonInfoSchema } from '@snipster/shared';
 import { type ApiDeps, handleRequest } from './api.ts';
-import { dataDir, workerDir } from './paths.ts';
+import { dataDir, workerDir, ytDlp } from './paths.ts';
 
 async function isRunning(info: DaemonInfo): Promise<boolean> {
   try {
@@ -62,7 +62,7 @@ async function main(): Promise<void> {
   const deps: ApiDeps = {
     db: openDb(join(dataDir(), 'snipster.db')),
     token: randomBytes(24).toString('hex'),
-    checks: () => runChecks(runProcess, workerDir, process.env),
+    checks: () => runChecks(runProcess, { workerDir, ytDlp }, process.env),
   };
   const server = createServer((request, response) => {
     void respond(request, response, deps);

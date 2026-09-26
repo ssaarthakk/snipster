@@ -1,16 +1,19 @@
 # Progress
 
 ## Current phase
-Phase 1 – Media analysis (not started). Phase 0 – Scaffold is done.
+Phase 2 – Moment engine + eval (not started). Phase 1 is committed; its real-footage check is still open (see Next task).
 
 ## Next task
-Plan Phase 1 with /plan-feature. First, verify the Python ML dependency chain on this machine (torch cu128 via the uv index, WhisperX, pyannote community-1) and batch it through /add-dependency. Blocked on you: install yt-dlp + Deno, set HF_TOKEN, and provide 2–3 short fixture videos.
+1. After the terminal restart, `pnpm snip checks` must be all green (Deno, HF_TOKEN).
+2. Run one real episode through Phase 1 (`pnpm snip run <youtube url>`, using the repo-root yt-dlp.exe).
+3. Check diarization (community-1), face tracks and speakers.json; fix what shows up.
+4. Plan Phase 2 with /plan-feature.
 
 ## Phase checklist
 - [x] Dev environment (docs/dev-environment-plan.md)
 - [x] Product plan adapted (docs/product-plan.md, ADR-0004..0006)
 - [x] Phase 0 – Scaffold: schemas, SQLite, runLlm, startup checks, step runner + cache, daemon API, app status screen
-- [ ] Phase 1 – Media analysis: S1–S4 (fetch, audio, transcribe + diarize, shots, faces, speaker map, audio events, signals)
+- [x] Phase 1 – Media analysis (real-footage check pending): S1–S4 (fetch, audio, transcribe + diarize, shots, faces, speaker map, audio events, signals)
 - [ ] Phase 2 – Moment engine + eval: S5–S7, eval harness against official clips, `pnpm eval`
 - [ ] Phase 3 – EDL + renderer: EDL intent, compiler, validator, reframe, captions, ffmpeg render, S8 (first clips)
 - [ ] Phase 4 – Style profile: reference analyzer, profile used by S8
@@ -35,3 +38,4 @@ Plan Phase 1 with /plan-feature. First, verify the Python ML dependency chain on
     - the probe loads only StructuredOutput, no MCP servers, and built-in plugins only;
     - the app shows real checks through one daemon.
   - Hooks now run tools through `mise exec` even from a terminal with a stale PATH.
+- 2026-09-26: Phase 1 built (S1–S4, `pnpm snip run`); ML group installed (whisperx 3.8.6, torch 2.8.0+cu128, mediapipe 1.0.1); PySceneDetect→ffmpeg scdet and PANNs→AST (ADR-0006 amendment). Verified live except diarization and real faces. yt-dlp comes from yt-dlp.exe in the repo root (gitignored) when present, otherwise from PATH.

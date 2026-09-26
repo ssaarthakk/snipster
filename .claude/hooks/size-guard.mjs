@@ -51,13 +51,38 @@ function countParams(text, openParen) {
 const TS_START =
   /function\s*\*?\s*(\w+)\s*(?:<[^>]*>)?\s*\(|(?:const|let)\s+(\w+)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:<[^>]*>)?\(/g;
 
-function tsFunctions(text) {
+// Brackets inside quoted strings (e.g. '{') must not count. The output has the same length and
+// line breaks, so positions and line numbers stay valid. A string also ends at a line break, which
+// keeps an apostrophe in a comment from swallowing the rest of the file.
+function blankStrings(text) {
+  const out = text.split('');
+  let quote = '';
+  for (let i = 0; i < out.length; i++) {
+    const ch = out[i];
+    if (!quote) {
+      quote = ch === "'" || ch === '"' ? ch : '';
+    } else if (ch === quote || ch === '\n') {
+      quote = '';
+    } else {
+      out[i] = ' ';
+      if (ch === '\\' && out[i + 1] !== '\n') {
+        i += 1;
+        out[i] = ' ';
+      }
+    }
+  }
+  return out.join('');
+}
+
+function tsFunctions(source) {
+  const text = blankStrings(source);
   const found = [];
   for (const m of text.matchAll(TS_START)) {
     const openParen = m.index + m[0].length - 1;
     const { count, end } = countParams(text, openParen);
     const rest = text.slice(end + 1);
-    const body = /^\s*(?::[^{=]*)?(=>)?\s*\{/.exec(rest);
+    // \x7b is "{", written as an escape so this regex does not unbalance the brace matching above.
+    const body = /^\s*(?::[^\x7b=]*)?(=>)?\s*\x7b/.exec(rest);
     const lines = body
       ? lineAt(text, matching(text, end + 1 + body[0].length - 1)) - lineAt(text, m.index) + 1
       : 1;

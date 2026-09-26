@@ -1,0 +1,80 @@
+// S3–S4: worker ML steps and the pure analysis built on their output (product-plan §6 S3, S4).
+import { join } from 'node:path';
+import {
+  AsrOutputSchema,
+  AudioScoresSchema,
+  DiarizationOutputSchema,
+  FacesSchema,
+  TranscriptSchema,
+} from '@snipster/shared';
+import { toAudioEvents } from '../analysis/audio-events.ts';
+import { mapSpeakers } from '../analysis/speakers.ts';
+import { buildTranscript } from '../analysis/transcript.ts';
+import type { Step } from '../jobs/manifest.ts';
+import { readJson, writeJson } from '../json-file.ts';
+import { runWorker, type WorkerContext } from '../worker.ts';
+
+const HOUR = 60 * 60_000;
+
+// A worker subcommand reading job files and writing one output file.
+function workerStep(ctx: WorkerContext, command: string, inputs: string[], output: string): Step {
+  return {
+    name: command,
+    version: 1,
+    inputs,
+    outputs: [output],
+    run: (jobDir) =>
+      runWorker(
+        ctx,
+        command,
+        [...inputs, output].map((file) => join(jobDir, file)),
+        3 * HOUR,
+      ),
+  };
+}
+
+export const transcribeStep = (ctx: WorkerContext) =>
+  workerStep(ctx, 'transcribe', ['audio.wav'], 'asr.json');
+
+export const diarizeStep = (ctx: WorkerContext) =>
+  workerStep(ctx, 'diarize', ['audio.wav'], 'diarization.json');
+
+export const facesStep = (ctx: WorkerContext) =>
+  workerStep(ctx, 'faces', ['source.mp4', 'shots.json'], 'faces.json');
+
+export const transcriptStep: Step = {
+  name: 'transcript',
+  version: 1,
+  inputs: ['asr.json', 'diarization.json'],
+  outputs: ['transcript.json'],
+  run: async (jobDir) => {
+    const asr = await readJson(join(jobDir, 'asr.json'), AsrOutputSchema);
+    const { turns } = await readJson(join(jobDir, 'diarization.json'), DiarizationOutputSchema);
+    await writeJson(join(jobDir, 'transcript.json'), buildTranscript(asr, turns));
+  },
+};
+
+export const speakersStep: Step = {
+  name: 'speakers',
+  version: 1,
+  inputs: ['transcript.json', 'faces.json'],
+  outputs: ['speakers.json'],
+  run: async (jobDir) => {
+    const { words } = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
+    const { tracks } = await readJson(join(jobDir, 'faces.json'), FacesSchema);
+    await writeJson(join(jobDir, 'speakers.json'), mapSpeakers(words, tracks));
+  },
+};
+
+export function audioEventsStep(ctx: WorkerContext): Step {
+  const scores = workerStep(ctx, 'audio-events', ['audio.wav'], 'audio_scores.json');
+  return {
+    ...scores,
+    outputs: ['audio_scores.json', 'audio_events.json'],
+    run: async (jobDir) => {
+      await scores.run(jobDir);
+      const raw = await readJson(join(jobDir, 'audio_scores.json'), AudioScoresSchema);
+      await writeJson(join(jobDir, 'audio_events.json'), toAudioEvents(raw));
+    },
+  };
+}

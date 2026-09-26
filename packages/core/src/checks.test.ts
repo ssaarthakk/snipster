@@ -16,7 +16,9 @@ const healthy: Record<string, RunResult> = {
   'ffmpeg -hide_banner -encoders': ok(' V....D h264_nvenc           NVIDIA NVENC H.264 encoder\n'),
   'yt-dlp --version': ok('2026.09.20\n'),
   'deno --version': ok('deno 2.6.0 (stable, release, x86_64-pc-windows-msvc)\n'),
-  'uv run --directory worker snipster-worker noop': ok('{"type":"result"}\n'),
+  'uv run --directory worker --group ml snipster-worker doctor': ok(
+    '{"type": "result", "command": "doctor", "torch": "2.8.0+cu128", "cuda": true, "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"}\n',
+  ),
   'nvidia-smi --query-gpu=name,memory.total --format=csv,noheader': ok(
     'NVIDIA GeForce RTX 4050 Laptop GPU, 6141 MiB\n',
   ),
@@ -24,7 +26,9 @@ const healthy: Record<string, RunResult> = {
 
 const byName = async (recorded: Record<string, RunResult>, env: NodeJS.ProcessEnv = {}) =>
   Object.fromEntries(
-    (await runChecks(fakeRunner(recorded), 'worker', env)).map((check) => [check.name, check]),
+    (await runChecks(fakeRunner(recorded), { workerDir: 'worker', ytDlp: 'yt-dlp' }, env)).map(
+      (check) => [check.name, check],
+    ),
   );
 
 describe('runChecks', () => {
@@ -64,6 +68,27 @@ describe('runChecks', () => {
     const checks = await byName(rest);
     expect(checks['yt-dlp']).toMatchObject({ ok: false, required: true });
     expect(checks.deno?.detail).toContain('No recorded output');
+  });
+
+  it('reports the torch build and CUDA device of the ML environment', async () => {
+    const checks = await byName(healthy);
+    expect(checks['python worker']?.detail).toBe(
+      'torch 2.8.0+cu128, CUDA on NVIDIA GeForce RTX 4050 Laptop GPU',
+    );
+  });
+
+  it('fails the worker check with an install hint when the ML group is missing', async () => {
+    const recorded = {
+      ...healthy,
+      'uv run --directory worker --group ml snipster-worker doctor': {
+        code: 1,
+        stdout: '{"type": "error", "msg": "ModuleNotFoundError: No module named \'torch\'"}\n',
+        stderr: "ModuleNotFoundError: No module named 'torch'",
+      },
+    };
+    expect((await byName(recorded))['python worker']?.detail).toContain(
+      'uv sync --directory worker --group ml',
+    );
   });
 
   it('marks GPU and NVENC as optional', async () => {

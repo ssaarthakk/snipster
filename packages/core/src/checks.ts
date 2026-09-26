@@ -3,6 +3,8 @@ import type { CheckResult } from '@snipster/shared';
 import { z } from 'zod';
 import type { Runner, RunResult } from './proc.ts';
 
+type ToolPaths = { readonly workerDir: string; readonly ytDlp: string };
+
 type Outcome = { readonly ok: boolean; readonly detail: string };
 
 type Check = {
@@ -47,13 +49,26 @@ function authStatus(result: RunResult): Outcome {
   return { ok: true, detail: `logged in (${parsed.data.subscriptionType ?? 'unknown plan'})` };
 }
 
+const DoctorSchema = z.looseObject({
+  type: z.literal('result'),
+  torch: z.string(),
+  cuda: z.boolean(),
+  gpu: z.string().nullable(),
+});
+
+// `snipster-worker doctor` imports torch, so this also proves the ML environment is installed.
 function workerReady(result: RunResult): Outcome {
-  return result.code === 0
-    ? { ok: true, detail: 'ready' }
-    : { ok: false, detail: firstLine(result.stderr) || `exit ${result.code}` };
+  const line = result.stdout.trim().split('\n').at(-1) ?? '';
+  const doctor = DoctorSchema.safeParse(line.startsWith('{') ? JSON.parse(line) : undefined);
+  if (result.code !== 0 || !doctor.success) {
+    const reason = result.stderr.trim().split('\n').at(-1) || `exit ${result.code}`;
+    return { ok: false, detail: `${reason} (install: uv sync --directory worker --group ml)` };
+  }
+  const { torch, cuda, gpu } = doctor.data;
+  return { ok: true, detail: `torch ${torch}, ${cuda ? `CUDA on ${gpu}` : 'CPU only (slow)'}` };
 }
 
-const checks = (workerDir: string): readonly Check[] => [
+const checks = ({ workerDir, ytDlp }: ToolPaths): readonly Check[] => [
   { name: 'claude', required: true, command: 'claude', args: ['--version'], evaluate: version },
   {
     name: 'claude login',
@@ -87,13 +102,13 @@ const checks = (workerDir: string): readonly Check[] => [
     args: ['-hide_banner', '-encoders'],
     evaluate: contains(/\bh264_nvenc\b/, 'h264_nvenc available', 'not available: libx264 is used'),
   },
-  { name: 'yt-dlp', required: true, command: 'yt-dlp', args: ['--version'], evaluate: version },
+  { name: 'yt-dlp', required: true, command: ytDlp, args: ['--version'], evaluate: version },
   { name: 'deno', required: true, command: 'deno', args: ['--version'], evaluate: version },
   {
     name: 'python worker',
     required: true,
     command: 'uv',
-    args: ['run', '--directory', workerDir, 'snipster-worker', 'noop'],
+    args: ['run', '--directory', workerDir, '--group', 'ml', 'snipster-worker', 'doctor'],
     evaluate: workerReady,
   },
   {
@@ -130,9 +145,9 @@ function hfTokenCheck(env: NodeJS.ProcessEnv): CheckResult {
 
 export async function runChecks(
   run: Runner,
-  workerDir: string,
+  paths: ToolPaths,
   env: NodeJS.ProcessEnv,
 ): Promise<CheckResult[]> {
-  const results = await Promise.all(checks(workerDir).map((check) => runCheck(check, run)));
+  const results = await Promise.all(checks(paths).map((check) => runCheck(check, run)));
   return [...results, hfTokenCheck(env)];
 }

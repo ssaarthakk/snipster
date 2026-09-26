@@ -1,0 +1,96 @@
+import type { AsrOutput, Turn } from '@snipster/shared';
+import { describe, expect, it } from 'vitest';
+import { buildTranscript } from './transcript.ts';
+
+type RawWord = AsrOutput['words'][number];
+const w = (
+  text: string,
+  start: number | null,
+  end: number | null,
+  score: number | null = 0.9,
+): RawWord => ({
+  text,
+  start,
+  end,
+  score,
+});
+const asr = (...words: RawWord[]): AsrOutput => ({ language: 'en', words });
+const turn = (speaker: string, start: number, end: number): Turn => ({ speaker, start, end });
+
+describe('buildTranscript', () => {
+  it('numbers words globally and splits sentences at end punctuation', () => {
+    const t = buildTranscript(
+      asr(
+        w('Hello', 0, 0.4),
+        w('there.', 0.5, 0.9),
+        w('How', 1.0, 1.2),
+        w('are', 1.2, 1.4),
+        w('you?', 1.4, 1.8),
+      ),
+      [turn('SPEAKER_00', 0, 2)],
+    );
+    expect(t.words.map((word) => word.index)).toEqual([0, 1, 2, 3, 4]);
+    expect(t.sentences.map((s) => [s.text, s.firstWord, s.lastWord])).toEqual([
+      ['Hello there.', 0, 1],
+      ['How are you?', 2, 4],
+    ]);
+  });
+
+  it('splits a sentence at a pause longer than 0.8 s', () => {
+    const t = buildTranscript(asr(w('so', 0, 0.3), w('anyway', 1.2, 1.6)), [turn('A', 0, 2)]);
+    expect(t.sentences).toHaveLength(2);
+  });
+
+  it('splits a sentence where the speaker changes', () => {
+    const t = buildTranscript(asr(w('yes', 0, 0.3), w('no', 0.35, 0.6)), [
+      turn('A', 0, 0.32),
+      turn('B', 0.32, 1),
+    ]);
+    expect(t.sentences.map((s) => s.speaker)).toEqual(['A', 'B']);
+    expect(t.speakers).toEqual(['A', 'B']);
+  });
+
+  it('spreads words without alignment times evenly between their neighbours', () => {
+    const t = buildTranscript(asr(w('in', 0, 1), w('2023', null, null, null), w('we', 2, 3)), [
+      turn('A', 0, 3),
+    ]);
+    expect(t.words[1]).toMatchObject({ start: 1, end: 2 });
+  });
+
+  it('never gives an unaligned word a negative duration when its neighbours overlap', () => {
+    const t = buildTranscript(asr(w('a', 0, 1.2), w('4', null, null, null), w('b.', 1, 2)), [
+      turn('A', 0, 2),
+    ]);
+    expect(t.words.every((word) => word.end >= word.start)).toBe(true);
+  });
+
+  it('gives unaligned words the average confidence of the aligned ones', () => {
+    const t = buildTranscript(
+      asr(w('a', 0, 1, 0.8), w('4', null, null, null), w('b.', 2, 3, 0.6)),
+      [turn('A', 0, 3)],
+    );
+    expect(t.words[1]?.confidence).toBeCloseTo(0.7);
+  });
+
+  it('flags sentences whose mean confidence is below 0.6', () => {
+    const t = buildTranscript(asr(w('mumble', 0, 1, 0.3), w('mumble.', 1, 2, 0.5)), [
+      turn('A', 0, 2),
+    ]);
+    expect(t.sentences[0]?.lowConfidence).toBe(true);
+  });
+
+  it('assigns a word outside every turn to the nearest speaker', () => {
+    const t = buildTranscript(asr(w('late', 5, 5.5)), [turn('A', 0, 1), turn('B', 3, 4.8)]);
+    expect(t.words[0]?.speaker).toBe('B');
+  });
+
+  it('uses one default speaker when diarization found none', () => {
+    const t = buildTranscript(asr(w('solo.', 0, 1)), []);
+    expect(t.speakers).toEqual(['SPEAKER_00']);
+  });
+
+  it('drops empty words', () => {
+    const t = buildTranscript(asr(w(' ', 0, 0.1), w('ok.', 0.2, 0.5)), [turn('A', 0, 1)]);
+    expect(t.words.map((word) => word.text)).toEqual(['ok.']);
+  });
+});

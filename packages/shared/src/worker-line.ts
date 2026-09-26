@@ -4,5 +4,3 @@ import { z } from 'zod';
 export const WorkerLineSchema = z.looseObject({
   type: z.enum(['progress', 'log', 'result', 'error']),
 });
-
-export type WorkerLine = z.infer<typeof WorkerLineSchema>;

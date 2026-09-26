@@ -52,4 +52,4 @@ docs/product-plan.md (§4–§7).
 - Claude is called through the CLI as a subprocess, not the Agent SDK ([ADR-0003](decisions/0003-claude-via-cli.md)),
   isolated as described in [ADR-0005](decisions/0005-claude-cli-invocation.md).
 - Claude writes an EDL intent keyed by word indices; code compiles and reframes ([ADR-0004](decisions/0004-edl-intent-word-indices.md)).
-- Media/ML stack: node:sqlite, system ffmpeg, WhisperX + community-1, MediaPipe Tasks, PANNs ([ADR-0006](decisions/0006-media-ml-stack.md)).
+- Media/ML stack: node:sqlite, system ffmpeg, WhisperX + community-1, MediaPipe Tasks, AST, ffmpeg scdet ([ADR-0006](decisions/0006-media-ml-stack.md)).

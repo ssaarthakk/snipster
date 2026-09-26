@@ -1,9 +1,14 @@
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Snipster runs from the repo (no installer), so the worker is found relative to this file.
 export const workerDir = fileURLToPath(new URL('../../../worker', import.meta.url));
+
+// A yt-dlp.exe in the repo root (gitignored) wins over one on PATH; it updates itself with -U.
+const repoYtDlp = fileURLToPath(new URL('../../../yt-dlp.exe', import.meta.url));
+export const ytDlp = existsSync(repoYtDlp) ? repoYtDlp : 'yt-dlp';
 
 export const dataDir = () =>
   process.env.SNIPSTER_HOME ?? join(process.env.LOCALAPPDATA ?? homedir(), 'Snipster');

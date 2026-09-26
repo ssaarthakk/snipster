@@ -13,3 +13,6 @@ CLAUDE.local.md
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+
+# Local yt-dlp binary (self-updating; see packages/daemon/src/paths.ts)
+/yt-dlp.exe

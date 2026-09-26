@@ -41,7 +41,7 @@ Once you trust it, it runs with no human in the loop.
   - It designs each edit as an **EDL intent** keyed by word indices, and reviews rendered frames.
   - It gives the final post/hold/reject verdict, and relearns your channel's style from analytics every week.
   - Code turns word indices into exact times and computes the reframing. Claude never does timestamp arithmetic or crop geometry.
-- **Local tools do the heavy work:** yt-dlp (+ Deno), WhisperX (faster-whisper + pyannote community-1), PySceneDetect, MediaPipe Tasks, PANNs, ffmpeg.
+- **Local tools do the heavy work:** yt-dlp (+ Deno), WhisperX (faster-whisper + pyannote community-1), MediaPipe Tasks, an AudioSet classifier (AST), ffmpeg (including scene detection).
 - **Safety rails for no-human mode:**
   - Sources must be marked "allowed".
   - Uncertain clips go to a **hold queue** instead of being posted.
@@ -100,10 +100,10 @@ Once you trust it, it runs with no human in the loop.
 | New-episode detection | YouTube channel **RSS feeds** (no API quota) | core |
 | Transcription + word timing | **WhisperX** (faster-whisper `large-v3-turbo` + wav2vec2 alignment + VAD) | worker |
 | Speaker diarization | **pyannote `speaker-diarization-community-1`** (CC-BY-4.0, free HF token) | worker |
-| Camera-cut detection | **PySceneDetect** | worker |
+| Camera-cut detection | ffmpeg **`scdet`** filter | core |
 | Faces, landmarks, expressions | **MediaPipe Tasks `FaceLandmarker`** (52 blendshapes) | worker |
 | Speaker → face mapping | Diarization × mouth-blendshape activity (v1); LR-ASD only if the eval demands it | worker |
-| Audio events (laughter, applause, music) | **PANNs** (`panns-inference`, torch) | worker |
+| Audio events (laughter, applause, music) | **AST** AudioSet classifier via transformers (already a WhisperX dependency) | worker |
 | Noise removal | ffmpeg `afftdn` / `arnndn`, **only when the measured noise floor is high** | ffmpeg |
 | Cutting, compositing, encode, captions | system **ffmpeg 8** (libass, NVENC; libx264 fallback) + **ASS** subtitles | ffmpeg |
 | Fonts, SFX | Google Fonts, CC0 sounds (bundled in `assets/`) | — |
@@ -253,7 +253,7 @@ Claude never writes timestamps or crop geometry. It writes an **EDL intent** key
 S1  fetch            yt-dlp (or a local file) → source.mp4 (CFR mezzanine if VFR)
 S2  audio            ffmpeg → audio.wav (16 kHz) + audio_48k.wav (+ afftdn/arnndn only if noisy)
 S3  transcribe       WhisperX (VAD + align + community-1 diarization) → transcript.json
-S4  analyze          PySceneDetect, FaceLandmarker, speaker map, PANNs, loudness → shots/faces/speakers/audio_events/signals
+S4  analyze          scdet, FaceLandmarker, speaker map, AST, loudness → shots/faces/speakers/audio_events/signals
 S5  discover  [C]    3 independent Claude passes (+ speaker naming) → candidates
 S6  merge+filter     code: merge, dedupe, validate lengths
 S7  rank      [C]    bias-controlled pairwise tournament → top N
@@ -294,13 +294,13 @@ Rules:
 - Memory: each worker subcommand is its own process, so VRAM is freed between models. Batch size is small for 6 GB, and it falls back to CPU / int8 automatically.
 
 ### S4 Analyze
-- **Shots:** PySceneDetect (content detector) → cut times.
+- **Shots:** ffmpeg `scdet` on a 320 px decode → cut times (cuts that would leave a shot under 0.4 s are ignored).
 - **Faces:** FaceLandmarker per shot, sampled at about 5–10 fps. Faces are tracked within each shot and store boxes, landmarks, and blendshape scores (smile, surprise, jaw open).
 - **Speaker map (v1):**
   1. For each diarization turn, score each on-screen face track by its mouth-blendshape activity during the turn.
   2. Map `SPEAKER_n` to the track that wins most often. Record a confidence.
   - If the eval shows a wrong-person rate above 5%, vendor LR-ASD behind the same output schema.
-- **Audio events:** PANNs → laughter, applause, music ranges with confidence.
+- **Audio events:** AST scores on 2 s windows (1 s hop) → laughter, applause, cheering and music ranges with confidence.
 - **Signals:** momentary loudness (ffmpeg `ebur128`), words per second, speaker-switch density, expression peaks.
 
 ### S5 Discover: three independent passes
@@ -473,7 +473,7 @@ If you hit limits regularly, change `review_model` to Sonnet first, then `rank_m
 - zoom frequency and strength (frame-to-frame scale change);
 - layout mix (single / split / full-frame);
 - face size and vertical position;
-- music under speech (PANNs), SFX on cuts.
+- music under speech (AST), SFX on cuts.
 
 **Claude's description (with images):** 4 frames per reference → caption style (words per line, case, colours, emphasis, position), hook-overlay style, overall look.
 

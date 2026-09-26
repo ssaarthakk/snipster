@@ -1,0 +1,130 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Runner, RunResult } from '../proc.ts';
+import { encodeArgs, fetchStep, parseProbe } from './fetch.ts';
+
+// ffprobe output recorded from synthetic clips (ffmpeg 8.1.2): CFR, and the same clip made VFR.
+const probe = (avg: string) =>
+  JSON.stringify({
+    streams: [
+      { codec_type: 'video', width: 1280, height: 720, r_frame_rate: '30/1', avg_frame_rate: avg },
+      { codec_type: 'audio', r_frame_rate: '0/0', avg_frame_rate: '0/0' },
+    ],
+    format: { duration: '30.728000' },
+  });
+
+const dirs: string[] = [];
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'snipster-fetch-'));
+  dirs.push(dir);
+  return dir;
+}
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Answers each tool call from a script; records every call.
+function scripted(answer: (command: string, args: readonly string[]) => RunResult) {
+  const calls: string[] = [];
+  const run: Runner = async (command, args) => {
+    calls.push(`${command} ${args.join(' ')}`);
+    return answer(command, args);
+  };
+  return { run, calls, log: () => undefined, workerDir: 'worker', ytDlp: 'yt-dlp' };
+}
+
+const ok = (stdout = ''): RunResult => ({ code: 0, stdout, stderr: '' });
+
+describe('parseProbe', () => {
+  it('reads size, fps and duration of a constant frame rate source', () => {
+    expect(parseProbe(probe('30/1'))).toEqual({
+      durationS: 30.728,
+      width: 1280,
+      height: 720,
+      fps: 30,
+      reencodeReason: null,
+    });
+  });
+
+  it('detects a variable frame rate source', () => {
+    expect(parseProbe(probe('27630/1279')).reencodeReason).toBe('variable frame rate');
+  });
+
+  it('re-encodes a rotated phone video so frames are stored upright', () => {
+    const rotated = JSON.parse(probe('30/1'));
+    rotated.streams[0].side_data_list = [{ rotation: 90 }];
+    expect(parseProbe(JSON.stringify(rotated)).reencodeReason).toBe('rotated video');
+  });
+});
+
+describe('fetchStep', () => {
+  it('remuxes a local constant frame rate file without re-encoding', async () => {
+    const dir = tempDir();
+    const file = join(dir, 'talk.mp4');
+    writeFileSync(file, 'video');
+    const ctx = scripted((command) => ok(command === 'ffprobe' ? probe('30/1') : ''));
+    const step = await fetchStep(file, ctx);
+    await step.run(dir);
+
+    expect(ctx.calls.some((call) => call.includes('-c copy'))).toBe(true);
+    expect(JSON.parse(readFileSync(join(dir, 'probe.json'), 'utf8'))).toMatchObject({
+      fps: 30,
+      reencoded: false,
+    });
+  });
+
+  it('re-encodes a variable frame rate source to 30 fps, falling back to libx264', async () => {
+    const dir = tempDir();
+    const file = join(dir, 'phone.mp4');
+    writeFileSync(file, 'video');
+    const ctx = scripted((command, args) => {
+      if (command === 'ffprobe') {
+        return ok(probe(String(args.at(-1)).includes('source.mp4') ? '30/1' : '27630/1279'));
+      }
+      return args.includes('h264_nvenc') ? { code: 1, stdout: '', stderr: 'no NVENC' } : ok();
+    });
+    await (await fetchStep(file, ctx)).run(dir);
+    expect(
+      ctx.calls.filter((call) => call.startsWith('ffmpeg')).map((c) => c.includes('libx264')),
+    ).toEqual([false, true]);
+    expect(JSON.parse(readFileSync(join(dir, 'probe.json'), 'utf8')).reencoded).toBe(true);
+  });
+
+  it('updates yt-dlp and retries once when a download fails', async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'download.mp4'), 'video');
+    let downloads = 0;
+    const ctx = scripted((command, args) => {
+      if (command === 'yt-dlp' && args[0] !== '-U') {
+        downloads += 1;
+        return downloads === 1 ? { code: 1, stdout: '', stderr: 'HTTP 403' } : ok('download.mp4\n');
+      }
+      return ok(command === 'ffprobe' ? probe('30/1') : '');
+    });
+    await (await fetchStep('https://youtu.be/abc', ctx)).run(dir);
+    expect(
+      ctx.calls.filter((call) => call.startsWith('yt-dlp')).map((c) => c.split(' ')[1]),
+    ).toEqual(['-f', '-U', '-f']);
+  });
+
+  it('keys the cache on the URL, or on the local file path, size and time', async () => {
+    const dir = tempDir();
+    const file = join(dir, 'a.mp4');
+    writeFileSync(file, 'x');
+    const ctx = scripted(() => ok());
+    expect((await fetchStep('https://youtu.be/abc', ctx)).params).toEqual({
+      stamp: 'https://youtu.be/abc',
+    });
+    expect(JSON.stringify((await fetchStep(file, ctx)).params)).toContain('a.mp4|1|');
+  });
+});
+
+describe('encodeArgs', () => {
+  it('forces constant 30 fps output', () => {
+    expect(encodeArgs('in.mp4', 'libx264').join(' ')).toContain('-fps_mode cfr -r 30');
+  });
+});

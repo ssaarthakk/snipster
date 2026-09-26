@@ -28,6 +28,32 @@ describe('runProcess', () => {
     expect(result.stdout.trim()).toBe(tricky);
   });
 
+  it('reports complete stdout lines as they arrive', async () => {
+    const lines: string[] = [];
+    const script =
+      'process.stdout.write("a\\r\\nb"); setTimeout(() => process.stdout.write("c\\n"), 50)';
+    await runProcess(node, ['-e', script], { onLine: (line) => lines.push(line) });
+    expect(lines).toEqual(['a', 'bc']);
+  });
+
+  it('delivers a final line that has no trailing newline', async () => {
+    const lines: string[] = [];
+    await runProcess(node, ['-e', 'process.stdout.write("last")'], {
+      onLine: (l) => lines.push(l),
+    });
+    expect(lines).toEqual(['last']);
+  });
+
+  it('rejects instead of crashing when the line callback throws', async () => {
+    const onLine = () => {
+      throw new Error('not a protocol line');
+    };
+    const run = runProcess(node, ['-e', 'console.log("junk"); setTimeout(() => {}, 5000)'], {
+      onLine,
+    });
+    await expect(run).rejects.toThrow('not a protocol line');
+  });
+
   it('kills the process and rejects when it times out', async () => {
     const run = runProcess(node, ['-e', 'setTimeout(() => {}, 10_000)'], { timeoutMs: 200 });
     await expect(run).rejects.toThrow(/timed out/);
