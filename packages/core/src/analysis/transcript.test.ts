@@ -41,6 +41,42 @@ describe('buildTranscript', () => {
     expect(t.sentences).toHaveLength(2);
   });
 
+  // 40 unpunctuated words, 0.5 s apart with 0.1 s gaps; a longer pause after word 11.
+  const runOn = (clauseAt?: number) =>
+    Array.from({ length: 40 }, (_, i) => {
+      const start = i * 0.5 + (i > 11 ? 0.4 : 0);
+      return w(i === clauseAt ? `w${i},` : `w${i}`, start, start + 0.4);
+    });
+
+  it('splits an unpunctuated run-on longer than 15 s at its longest pause', () => {
+    const t = buildTranscript(asr(...runOn()), [turn('A', 0, 30)]);
+    expect(t.sentences.map((s) => [s.firstWord, s.lastWord])).toEqual([
+      [0, 11],
+      [12, 39],
+    ]);
+  });
+
+  it('prefers a comma over an equal pause when splitting a run-on', () => {
+    const t = buildTranscript(
+      asr(
+        ...runOn(20).map((word, i) =>
+          i > 11 ? { ...word, start: (word.start ?? 0) - 0.4, end: (word.end ?? 0) - 0.4 } : word,
+        ),
+      ),
+      [turn('A', 0, 30)],
+    );
+    expect(t.sentences.map((s) => s.lastWord)).toEqual([20, 39]);
+  });
+
+  it('does not split off a part shorter than 3 s, even at the longest pause', () => {
+    // A 0.7 s pause after word 1 (1 s in), still under the 0.8 s sentence gap.
+    const words = runOn().map((word, i) =>
+      i > 1 ? { ...word, start: (word.start ?? 0) + 0.6, end: (word.end ?? 0) + 0.6 } : word,
+    );
+    const t = buildTranscript(asr(...words), [turn('A', 0, 30)]);
+    expect(t.sentences.map((s) => s.lastWord)).toEqual([11, 39]);
+  });
+
   it('splits a sentence where the speaker changes', () => {
     const t = buildTranscript(asr(w('yes', 0, 0.3), w('no', 0.35, 0.6)), [
       turn('A', 0, 0.32),

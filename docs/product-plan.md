@@ -300,11 +300,12 @@ Rules:
   1. For each diarization turn, score each on-screen face track by its mouth-blendshape activity during the turn.
   2. Map `SPEAKER_n` to the track that wins most often. Record a confidence.
   - If the eval shows a wrong-person rate above 5%, vendor LR-ASD behind the same output schema.
-- **Audio events:** AST scores on 2 s windows (1 s hop) → laughter, applause, cheering and music ranges with confidence.
+- **Audio events:** AST scores on 2 s windows (1 s hop) → laughter, applause, cheering, music, screaming, gasp, explosion, crowd and crying ranges with confidence.
 - **Signals:** momentary loudness (ffmpeg `ebur128`), words per second, speaker-switch density, expression peaks.
 
 ### S5 Discover: three independent passes
-Each pass sees the **whole** numbered, tagged transcript, sent via stdin. Transcripts are chunked only above about 2.5 hours.
+Each pass sees the **whole** numbered, tagged transcript, sent via stdin. Chunking is added only if the eval shows quality dropping on long episodes (a 3 h episode is about 75K tokens).
+Sources can be any kind of video (podcasts, interviews, challenge and stunt videos, vlogs, streams), so the prompts are genre-neutral and stretches without speech get their own lines with sounds and cut counts (`[—] (12:15–12:22) no speech: cheering, 6 cuts`). A moment that is purely visual, with no sound cue, is invisible to text. If the eval shows that gap on action videos, a frames lens (a storyboard that Claude reads) is the next step.
 
 ```
 [142] (12:04–12:09) SPEAKER_1: Nobody tells you this about raising money.
@@ -315,7 +316,7 @@ Each pass sees the **whole** numbered, tagged transcript, sent via stdin. Transc
 Three lenses, one schema:
 1. **Insight/story:** lessons, stories, surprising facts, strong opinions.
 2. **Emotion/entertainment:** laughter, conflict, banter, reactions.
-3. **Your channel:** the current style profile plus the best-performing examples from your analytics.
+3. **Your channel:** the current style profile plus the best-performing examples from your analytics. Until the style profile exists (Phase 4), this pass is a **Shorts-native** lens: instant hook, one idea, quotable line or visual payoff.
 
 Each pass returns 12–20 candidates as **sentence-index ranges**. Each candidate has a score, hook, payoff, `needs_context` (bool), and why. Non-contiguous candidates (setup + payoff) list several ranges.
 Pass 1 also maps `SPEAKER_n` to names where the title, description or transcript makes them clear. Titles and overlays can then name people.

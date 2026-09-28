@@ -44,7 +44,8 @@ export const facesStep = (ctx: WorkerContext) =>
 
 export const transcriptStep: Step = {
   name: 'transcript',
-  version: 1,
+  // 2: run-on sentences over 15 s are split at their best pause.
+  version: 2,
   inputs: ['asr.json', 'diarization.json'],
   outputs: ['transcript.json'],
   run: async (jobDir) => {
@@ -70,6 +71,8 @@ export function audioEventsStep(ctx: WorkerContext): Step {
   const scores = workerStep(ctx, 'audio-events', ['audio.wav'], 'audio_scores.json');
   return {
     ...scores,
+    // 2: screaming, gasp, explosion, crowd and crying classes (action and reaction videos).
+    version: 2,
     outputs: ['audio_scores.json', 'audio_events.json'],
     run: async (jobDir) => {
       await scores.run(jobDir);

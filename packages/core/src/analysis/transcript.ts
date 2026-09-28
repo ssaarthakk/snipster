@@ -76,8 +76,8 @@ function toSentence(words: readonly Word[], index: number): Sentence {
   };
 }
 
-function splitSentences(words: readonly Word[]): Sentence[] {
-  const sentences: Sentence[] = [];
+function splitOnBoundaries(words: readonly Word[]): Word[][] {
+  const groups: Word[][] = [];
   let current: Word[] = [];
   words.forEach((word, i) => {
     current.push(word);
@@ -88,12 +88,51 @@ function splitSentences(words: readonly Word[]): Sentence[] {
       next.start - word.end > SENTENCE_GAP_S ||
       next.speaker !== word.speaker;
     if (ends) {
-      sentences.push(toSentence(current, sentences.length));
+      groups.push(current);
       current = [];
     }
   });
-  return sentences;
+  return groups;
 }
+
+// Whisper sometimes drops punctuation for a whole stretch, leaving run-on "sentences" of a
+// minute. Clips start and end on sentence edges, so those are split at their best pause.
+const MAX_SENTENCE_S = 15;
+const MIN_PART_S = 3;
+const CLAUSE_END = /[,;:—–]["')\]]*$/;
+const CLAUSE_BONUS_S = 0.3;
+
+const span = (words: readonly Word[]) => (words.at(-1)?.end ?? 0) - (words[0]?.start ?? 0);
+
+function splitLong(words: readonly Word[]): Word[][] {
+  if (span(words) <= MAX_SENTENCE_S) {
+    return [[...words]];
+  }
+  const start = words[0]?.start ?? 0;
+  const end = words.at(-1)?.end ?? 0;
+  let best = -1;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (let k = 0; k < words.length - 1; k++) {
+    const word = words[k];
+    const next = words[k + 1];
+    if (!word || !next || word.end - start < MIN_PART_S || end - next.start < MIN_PART_S) {
+      continue;
+    }
+    const score = next.start - word.end + (CLAUSE_END.test(word.text) ? CLAUSE_BONUS_S : 0);
+    if (score > bestScore) {
+      best = k;
+      bestScore = score;
+    }
+  }
+  return best < 0
+    ? [[...words]]
+    : [...splitLong(words.slice(0, best + 1)), ...splitLong(words.slice(best + 1))];
+}
+
+const splitSentences = (words: readonly Word[]): Sentence[] =>
+  splitOnBoundaries(words)
+    .flatMap(splitLong)
+    .map((group, index) => toSentence(group, index));
 
 export function buildTranscript(asr: AsrOutput, turns: readonly Turn[]): Transcript {
   const words: Word[] = fillTimes(asr.words)

@@ -1,0 +1,146 @@
+import { z } from 'zod';
+
+// Moment engine files (product-plan §6 S5–S7). Claude answers with sentence indices only.
+
+export const MetadataSchema = z.object({
+  title: z.string(),
+  description: z.string(),
+  channel: z.string().nullable(),
+  uploadDate: z.string().nullable(),
+});
+export type Metadata = z.infer<typeof MetadataSchema>;
+
+// Discovery lenses. "shorts" becomes the "your channel" lens once a style profile exists.
+export const LENSES = ['story', 'emotion', 'shorts'] as const;
+export type Lens = (typeof LENSES)[number];
+
+const RangeSchema = z.object({ from: z.number().int(), to: z.number().int() });
+export type SentenceRange = z.infer<typeof RangeSchema>;
+
+const inOrder = (ranges: readonly SentenceRange[]) =>
+  ranges.every((range, i) => range.from <= range.to && (ranges[i - 1]?.to ?? -1) < range.from);
+
+// Built per episode, so an index past the last sentence fails validation and runLlm repairs it.
+export function discoverSchema(sentenceCount: number) {
+  const index = z
+    .number()
+    .int()
+    .min(0)
+    .max(Math.max(0, sentenceCount - 1));
+  return z.object({
+    speakers: z.array(z.object({ id: z.string(), name: z.string() })),
+    candidates: z.array(
+      z.object({
+        ranges: z
+          .array(z.object({ from: index, to: index }))
+          .min(1)
+          .max(3)
+          .refine(inOrder, 'ranges must be in order and must not overlap'),
+        score: z.number().int().min(0).max(100),
+        hook: z.string(),
+        payoff: z.string(),
+        needsContext: z.boolean(),
+        why: z.string(),
+      }),
+    ),
+  });
+}
+export const DiscoverOutputSchema = discoverSchema(Number.MAX_SAFE_INTEGER);
+export type Candidate = z.infer<typeof DiscoverOutputSchema>['candidates'][number];
+
+const SpanSchema = z.object({ start: z.number(), end: z.number() });
+export type Span = z.infer<typeof SpanSchema>;
+
+export const MergedSchema = z.object({
+  candidates: z.array(
+    z.object({
+      // Numbered by start time, so the id leaks nothing about the score to the ranker.
+      id: z.string(),
+      ranges: z.array(RangeSchema),
+      spans: z.array(SpanSchema),
+      durationS: z.number(),
+      score: z.number(),
+      lenses: z.array(z.enum(LENSES)),
+      hook: z.string(),
+      payoff: z.string(),
+      reasons: z.array(z.string()),
+    }),
+  ),
+});
+export type Merged = z.infer<typeof MergedSchema>;
+export type MergedCandidate = Merged['candidates'][number];
+
+// One tournament call: a verdict for every numbered pair, exactly once.
+export function pairVerdictsSchema(pairCount: number) {
+  return z.object({
+    verdicts: z
+      .array(
+        z.object({
+          pair: z.number().int().min(1).max(pairCount),
+          winner: z.enum(['A', 'B']),
+          close: z.boolean(),
+          reason: z.string(),
+        }),
+      )
+      .refine(
+        (verdicts) =>
+          verdicts.length === pairCount && new Set(verdicts.map((v) => v.pair)).size === pairCount,
+        `answer every pair from 1 to ${pairCount} exactly once`,
+      ),
+  });
+}
+
+const MatchSchema = z.object({
+  a: z.string(),
+  b: z.string(),
+  // null = tie (a close call that flipped when asked in reverse order).
+  winner: z.string().nullable(),
+  reason: z.string(),
+});
+export type Match = z.infer<typeof MatchSchema>;
+
+export const RankingSchema = z.object({
+  order: z.array(z.object({ id: z.string(), points: z.number() })),
+  rounds: z.array(z.array(MatchSchema)),
+});
+export type Ranking = z.infer<typeof RankingSchema>;
+
+// eval/set.json: the videos the eval runs on (product-plan §13).
+export const EvalSetSchema = z.object({
+  episodes: z.array(
+    z.object({
+      // Stable name: judgments are stored under it.
+      id: z.string().regex(/^[a-z0-9-]+$/),
+      url: z.url(),
+      kind: z.string(),
+      // Optional second signal: the creator's own Shorts cut from this video.
+      clips: z.array(z.url()).default([]),
+    }),
+  ),
+});
+export type EvalSet = z.infer<typeof EvalSetSchema>;
+
+export const RATINGS = ['good', 'ok', 'bad'] as const;
+export type Rating = (typeof RATINGS)[number];
+
+// eval/judgments/<id>.json: your ratings, keyed by source time span rather than candidate id,
+// so a re-run that finds the same moment keeps its rating.
+export const JudgmentsSchema = z.object({
+  ratings: z.array(
+    z.object({
+      spans: z.array(SpanSchema),
+      rating: z.enum(RATINGS),
+      note: z.string(),
+      ratedAt: z.string(),
+    }),
+  ),
+});
+export type Judgments = z.infer<typeof JudgmentsSchema>;
+
+// POST body of the local judge page (`pnpm eval judge`).
+export const RateRequestSchema = z.object({
+  video: z.string(),
+  candidate: z.string(),
+  rating: z.enum(RATINGS),
+  note: z.string().max(1000),
+});

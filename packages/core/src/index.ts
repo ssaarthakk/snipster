@@ -1,7 +1,14 @@
 export { runChecks } from './checks.ts';
 export { insertJob, listJobs } from './db/jobs.ts';
 export { openDb } from './db/open.ts';
+export { evaluateJob, type OfficialClip } from './eval/evaluate.ts';
+export { rate, ratingFor } from './eval/judged.ts';
+export { type EpisodeResult, formatReport } from './eval/report.ts';
+export type { Step } from './jobs/manifest.ts';
 export { runSteps } from './jobs/run-steps.ts';
+export { readJson } from './json-file.ts';
 export { runClaudeCli } from './llm/claude-cli.ts';
-export { jobIdFor, mediaSteps } from './pipeline.ts';
+export { clock } from './moments/tagged-transcript.ts';
+export { clipSteps, jobIdFor, pipelineSteps } from './pipeline.ts';
 export { runProcess } from './proc.ts';
+export { previewFile, previewsStep } from './steps/previews.ts';

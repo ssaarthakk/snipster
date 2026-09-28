@@ -15,7 +15,11 @@ const healthy: Record<string, RunResult> = {
   ),
   'ffmpeg -hide_banner -encoders': ok(' V....D h264_nvenc           NVIDIA NVENC H.264 encoder\n'),
   'yt-dlp --version': ok('2026.09.20\n'),
-  'deno --version': ok('deno 2.6.0 (stable, release, x86_64-pc-windows-msvc)\n'),
+  'yt-dlp -v': {
+    code: 1,
+    stdout: '',
+    stderr: '[debug] JS runtimes: deno-2.9.6\nERROR: You must provide at least one URL.\n',
+  },
   'uv run --directory worker --group ml snipster-worker doctor': ok(
     '{"type": "result", "command": "doctor", "torch": "2.8.0+cu128", "cuda": true, "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"}\n',
   ),
@@ -64,7 +68,7 @@ describe('runChecks', () => {
   });
 
   it('reports a missing binary as a failed check instead of throwing', async () => {
-    const { 'yt-dlp --version': _missing, 'deno --version': _alsoMissing, ...rest } = healthy;
+    const { 'yt-dlp --version': _missing, 'yt-dlp -v': _alsoMissing, ...rest } = healthy;
     const checks = await byName(rest);
     expect(checks['yt-dlp']).toMatchObject({ ok: false, required: true });
     expect(checks.deno?.detail).toContain('No recorded output');
@@ -96,6 +100,18 @@ describe('runChecks', () => {
     expect(checks.GPU?.required).toBe(false);
     expect(checks['NVENC encoder']?.required).toBe(false);
     expect(checks.ffmpeg?.required).toBe(true);
+  });
+
+  it('asks yt-dlp which JS runtime it uses', async () => {
+    expect((await byName(healthy)).deno?.detail).toBe('yt-dlp uses deno-2.9.6');
+    const recorded = {
+      ...healthy,
+      'yt-dlp -v': { code: 1, stdout: '', stderr: '[debug] JS runtimes: none\n' },
+    };
+    expect((await byName(recorded)).deno).toMatchObject({
+      ok: false,
+      detail: expect.stringContaining('install deno'),
+    });
   });
 
   it('checks that HF_TOKEN is set without printing it', async () => {

@@ -68,6 +68,18 @@ function workerReady(result: RunResult): Outcome {
   return { ok: true, detail: `torch ${torch}, ${cuda ? `CUDA on ${gpu}` : 'CPU only (slow)'}` };
 }
 
+// YouTube downloads need a JS runtime. Ask yt-dlp which one it found rather than spawning deno:
+// a package-manager install is often a .cmd shim that yt-dlp runs but a shell-less spawn cannot.
+function jsRuntime(result: RunResult): Outcome {
+  const runtimes = /JS runtimes: (.+)/.exec(result.stderr)?.[1]?.trim();
+  return runtimes && runtimes !== 'none'
+    ? { ok: true, detail: `yt-dlp uses ${runtimes}` }
+    : {
+        ok: false,
+        detail: 'yt-dlp found no JS runtime: install deno (winget install DenoLand.Deno)',
+      };
+}
+
 const checks = ({ workerDir, ytDlp }: ToolPaths): readonly Check[] => [
   { name: 'claude', required: true, command: 'claude', args: ['--version'], evaluate: version },
   {
@@ -103,7 +115,8 @@ const checks = ({ workerDir, ytDlp }: ToolPaths): readonly Check[] => [
     evaluate: contains(/\bh264_nvenc\b/, 'h264_nvenc available', 'not available: libx264 is used'),
   },
   { name: 'yt-dlp', required: true, command: ytDlp, args: ['--version'], evaluate: version },
-  { name: 'deno', required: true, command: 'deno', args: ['--version'], evaluate: version },
+  // `-v` without a URL prints the debug header (to stderr) and exits 1.
+  { name: 'deno', required: true, command: ytDlp, args: ['-v'], evaluate: jsRuntime },
   {
     name: 'python worker',
     required: true,

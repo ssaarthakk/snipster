@@ -1,0 +1,1 @@
+Shorts-native. Moments built for a vertical Short: an instant hook in the first 3 seconds, one clear idea, a quotable line or a visual payoff, and an ending that makes people replay, comment or share.

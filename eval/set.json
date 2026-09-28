@@ -1,0 +1,34 @@
+{
+  "episodes": [
+    {
+      "id": "anime-voice-changer",
+      "url": "https://www.youtube.com/watch?v=_JXbvSTGPoo",
+      "kind": "tech tutorial",
+      "clips": []
+    },
+    {
+      "id": "mrbeast-victims",
+      "url": "https://www.youtube.com/watch?v=snZDXjsLg3Y",
+      "kind": "commentary",
+      "clips": []
+    },
+    {
+      "id": "ai-news",
+      "url": "https://www.youtube.com/watch?v=nX0fgBL3sIM",
+      "kind": "tech news",
+      "clips": []
+    },
+    {
+      "id": "jett-franzen",
+      "url": "https://www.youtube.com/watch?v=1t02F4pxLIE",
+      "kind": "commentary",
+      "clips": []
+    },
+    {
+      "id": "huberman-goggins",
+      "url": "https://www.youtube.com/watch?v=nDLb8_wgX50",
+      "kind": "podcast",
+      "clips": []
+    }
+  ]
+}

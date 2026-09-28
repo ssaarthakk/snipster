@@ -17,7 +17,7 @@ const AudioInfoSchema = z.object({
 });
 export type AudioInfo = z.infer<typeof AudioInfoSchema>;
 
-const ShotsSchema = z.object({
+export const ShotsSchema = z.object({
   shots: z.array(z.object({ index: z.number().int(), start: z.number(), end: z.number() })),
 });
 export type Shots = z.infer<typeof ShotsSchema>;
@@ -63,14 +63,14 @@ export const AudioScoresSchema = z.object({
 });
 export type AudioScores = z.infer<typeof AudioScoresSchema>;
 
-const AudioEventsSchema = z.object({
+export const AudioEventsSchema = z.object({
   events: z.array(
     z.object({ label: z.string(), start: z.number(), end: z.number(), confidence: z.number() }),
   ),
 });
 export type AudioEvents = z.infer<typeof AudioEventsSchema>;
 
-const SignalsSchema = z.object({
+export const SignalsSchema = z.object({
   sentences: z.array(
     z.object({
       index: z.number().int(),

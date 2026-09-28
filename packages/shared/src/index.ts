@@ -1,5 +1,6 @@
 export {
   type AudioEvents,
+  AudioEventsSchema,
   type AudioInfo,
   type AudioScores,
   AudioScoresSchema,
@@ -7,7 +8,9 @@ export {
   FacesSchema,
   type FaceTrack,
   type Shots,
+  ShotsSchema,
   type Signals,
+  SignalsSchema,
   type SourceInfo,
   SourceInfoSchema,
   type SpeakerMap,
@@ -22,6 +25,31 @@ export {
   StatusResponseSchema,
 } from './api.ts';
 export { type Job, JobSchema, type Status, type StepState } from './job.ts';
+export {
+  type Candidate,
+  DiscoverOutputSchema,
+  discoverSchema,
+  type EvalSet,
+  EvalSetSchema,
+  type Judgments,
+  JudgmentsSchema,
+  LENSES,
+  type Lens,
+  type Match,
+  type Merged,
+  type MergedCandidate,
+  MergedSchema,
+  type Metadata,
+  MetadataSchema,
+  pairVerdictsSchema,
+  RATINGS,
+  type Ranking,
+  RankingSchema,
+  RateRequestSchema,
+  type Rating,
+  type SentenceRange,
+  type Span,
+} from './moments.ts';
 export {
   type AsrOutput,
   AsrOutputSchema,

@@ -1,5 +1,5 @@
 // The only place that spawns `claude` (ADR-0005). Check `claude --help` after Claude Code updates.
-import { mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LlmError, QuotaError } from '../errors.ts';
@@ -15,6 +15,9 @@ export type CliOptions = {
   readonly effort?: Effort;
   // Directory of images Claude may open with the Read tool (visual review).
   readonly imagesDir?: string;
+  // Raw stream is appended here (debugging, recording fixtures); failed calls are logged too.
+  // The folder must exist.
+  readonly logPath?: string;
 };
 
 // The prompt never goes in argv: it is sent on stdin (Windows caps a command line at ~32K chars).
@@ -74,6 +77,9 @@ export async function runClaudeCli(
       input: prompt,
       timeoutMs: 15 * 60_000,
     });
+    if (options.logPath) {
+      await appendFile(options.logPath, result.stdout);
+    }
     return checkOutcome(parseStream(result.stdout), result);
   } finally {
     await rm(cwd, { recursive: true, force: true });

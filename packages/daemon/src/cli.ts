@@ -1,20 +1,20 @@
 // Developer CLI: `pnpm snip <command>`.
 
-import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  jobIdFor,
-  mediaSteps,
+  clock,
+  pipelineSteps,
+  readJson,
   runChecks,
   runClaudeCli,
   runProcess,
-  runSteps,
 } from '@snipster/core';
-import type { CheckResult, StepState } from '@snipster/shared';
-import { dataDir, workerDir, ytDlp } from './paths.ts';
+import { type CheckResult, MergedSchema, RankingSchema } from '@snipster/shared';
+import { print, runJob, stepContext } from './job-console.ts';
+import { workerDir, ytDlp } from './paths.ts';
 
-const print = (line: string) => process.stdout.write(`${line}\n`);
+const TOP = 8;
 
 function formatCheck(check: CheckResult): string {
   const mark = check.ok ? 'ok  ' : check.required ? 'FAIL' : 'warn';
@@ -54,22 +54,24 @@ async function probeLlm(): Promise<number> {
   return 0;
 }
 
-function reporter() {
-  const started = new Map<string, number>();
-  return (step: string, state: StepState) => {
-    const seconds = ((Date.now() - (started.get(step) ?? Date.now())) / 1000).toFixed(1);
-    if (state.status === 'running') {
-      started.set(step, Date.now());
-      print(`> ${step}`);
-    } else if (state.status === 'done') {
-      print(started.has(step) ? `ok ${step} (${seconds} s)` : `ok ${step} (cached)`);
-    } else {
-      print(`${state.status.toUpperCase()} ${step}: ${state.error ?? ''}`);
+async function printTopCandidates(jobDir: string): Promise<void> {
+  const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
+  const { order } = await readJson(join(jobDir, 'ranking.json'), RankingSchema);
+  const byId = new Map(candidates.map((c) => [c.id, c]));
+  print('\nTop candidates:');
+  order.slice(0, TOP).forEach((entry, i) => {
+    const c = byId.get(entry.id);
+    if (c) {
+      const at = clock(c.spans[0]?.start ?? 0);
+      const lenses = c.lenses.join(', ');
+      print(
+        `${i + 1}. ${c.id} at ${at}, ${Math.round(c.durationS)} s [${lenses}] ${c.hook} → ${c.payoff}`,
+      );
     }
-  };
+  });
 }
 
-// Runs the media pipeline in this process (no daemon, no DB): the development loop for Phase 1.
+// Runs the whole pipeline in this process (no daemon, no DB): the development loop.
 async function runPipeline(): Promise<number> {
   const { values, positionals } = parseArgs({
     args: process.argv.slice(3),
@@ -81,26 +83,18 @@ async function runPipeline(): Promise<number> {
     print('usage: pnpm snip run <url|file> [--force <step>]');
     return 1;
   }
-  const ctx = {
-    run: runProcess,
-    workerDir,
-    ytDlp,
-    log: (message: string) => print(`   ${message}`),
-  };
-  const steps = await mediaSteps(source, ctx);
+  const steps = await pipelineSteps(source, stepContext);
   const names = steps.map((step) => step.name);
   if (values.force && !names.includes(values.force)) {
-    print(`unknown step "${values.force}"; steps: ${names.join(', ')}`);
+    print(`unknown step '${values.force}'; steps: ${names.join(', ')}`);
     return 1;
   }
-  const jobDir = join(dataDir(), 'jobs', jobIdFor(source));
-  await mkdir(jobDir, { recursive: true });
-  if (values.force) {
-    await rm(join(jobDir, 'manifests', `${values.force}.json`), { force: true });
+  const { jobDir, status } = await runJob(source, steps, values.force);
+  if (status !== 'done') {
+    return 1;
   }
-  print(`job folder: ${jobDir}`);
-  const status = await runSteps(jobDir, steps, reporter());
-  return status === 'done' ? 0 : 1;
+  await printTopCandidates(jobDir);
+  return 0;
 }
 
 const commands: Record<string, () => Promise<number>> = {

@@ -1,0 +1,192 @@
+{
+  "ratings": [
+    {
+      "spans": [
+        {
+          "start": 1789.042,
+          "end": 1843.929
+        }
+      ],
+      "rating": "good",
+      "note": "Can be a short material",
+      "ratedAt": "2026-09-28T17:12:30.655Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 2127.735,
+          "end": 2172.87
+        }
+      ],
+      "rating": "ok",
+      "note": "Can be a short material",
+      "ratedAt": "2026-09-28T17:12:36.825Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 2382.106,
+          "end": 2422.381
+        }
+      ],
+      "rating": "bad",
+      "note": "",
+      "ratedAt": "2026-09-28T17:13:39.213Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 2732.314,
+          "end": 2759.995
+        }
+      ],
+      "rating": "ok",
+      "note": "Can be a short material",
+      "ratedAt": "2026-09-28T17:13:45.380Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 2769.697,
+          "end": 2780.642
+        },
+        {
+          "start": 2809.317,
+          "end": 2869.776
+        }
+      ],
+      "rating": "bad",
+      "note": "Just a clip from the video",
+      "ratedAt": "2026-09-28T17:14:01.552Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 2916.422,
+          "end": 2961.372
+        }
+      ],
+      "rating": "bad",
+      "note": "Just a clip from the video",
+      "ratedAt": "2026-09-28T17:14:28.376Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 3039.298,
+          "end": 3085.957
+        }
+      ],
+      "rating": "ok",
+      "note": "Can be a short material",
+      "ratedAt": "2026-09-28T17:14:35.332Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 4313.286,
+          "end": 4322.953
+        },
+        {
+          "start": 4384.272,
+          "end": 4406.286
+        }
+      ],
+      "rating": "bad",
+      "note": "Just a clip from the video",
+      "ratedAt": "2026-09-28T17:14:43.287Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 4675.747,
+          "end": 4725.406
+        }
+      ],
+      "rating": "bad",
+      "note": "Just a clip from the video",
+      "ratedAt": "2026-09-28T17:15:00.538Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 4779.922,
+          "end": 4841.897
+        }
+      ],
+      "rating": "bad",
+      "note": "Just a clip from the video",
+      "ratedAt": "2026-09-28T17:15:07.354Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 6164.641,
+          "end": 6200.969
+        }
+      ],
+      "rating": "ok",
+      "note": "Can be a short material",
+      "ratedAt": "2026-09-28T17:15:21.524Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 7276.426,
+          "end": 7329.046
+        }
+      ],
+      "rating": "bad",
+      "note": "Just a clip from the video",
+      "ratedAt": "2026-09-28T17:15:26.584Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 7375.765,
+          "end": 7404.695
+        },
+        {
+          "start": 7417.357,
+          "end": 7465.035
+        }
+      ],
+      "rating": "bad",
+      "note": "Just a clip from the video",
+      "ratedAt": "2026-09-28T17:15:36.235Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 8289.229,
+          "end": 8328.194
+        }
+      ],
+      "rating": "bad",
+      "note": "Just a clip from the video",
+      "ratedAt": "2026-09-28T17:15:52.344Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 8377.991,
+          "end": 8413.62
+        }
+      ],
+      "rating": "good",
+      "note": "Can be short, IMO",
+      "ratedAt": "2026-09-28T17:16:07.024Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 9095.211,
+          "end": 9128.582
+        }
+      ],
+      "rating": "bad",
+      "note": "Just a clip from the video",
+      "ratedAt": "2026-09-28T17:16:12.056Z"
+    }
+  ]
+}

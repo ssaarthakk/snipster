@@ -1,0 +1,1 @@
+Map speaker ids (SPEAKER_00, …) to real names where the title, the description or the transcript makes a name clear, for example when someone is introduced or addressed by name. Leave out every speaker you are not sure about.

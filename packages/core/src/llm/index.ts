@@ -11,6 +11,7 @@ export type LlmRequest<T> = {
   readonly model?: string;
   readonly effort?: Effort;
   readonly imagesDir?: string;
+  readonly logPath?: string;
 };
 
 async function callOnce<T>(request: LlmRequest<T>, prompt: string, run: Runner) {
@@ -23,6 +24,7 @@ async function callOnce<T>(request: LlmRequest<T>, prompt: string, run: Runner) 
       model: request.model ?? 'opus',
       effort: request.effort ?? 'high',
       ...(request.imagesDir ? { imagesDir: request.imagesDir } : {}),
+      ...(request.logPath ? { logPath: request.logPath } : {}),
     },
     run,
   );

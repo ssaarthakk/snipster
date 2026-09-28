@@ -19,6 +19,11 @@ GROUPS = {
     "applause": ["Applause", "Clapping"],
     "cheering": ["Cheering"],
     "music": ["Music"],
+    "screaming": ["Screaming", "Shout", "Yell", "Children shouting", "Whoop"],
+    "gasp": ["Gasp"],
+    "explosion": ["Explosion", "Boom", "Burst, pop", "Gunshot, gunfire"],
+    "crowd": ["Crowd"],
+    "crying": ["Crying, sobbing"],
 }
 
 

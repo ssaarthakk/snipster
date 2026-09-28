@@ -1,0 +1,52 @@
+{
+  "verdicts": [
+    {
+      "pair": 1,
+      "winner": "A",
+      "close": true,
+      "reason": "c12 opens with 'two heart surgeries' and builds to the reveal that he hates running but does 300-mile runs anyway; c14's contrarian take on self-kindness is strong but ends on a vague line."
+    },
+    {
+      "pair": 2,
+      "winner": "B",
+      "close": true,
+      "reason": "c01's 'it's poison' hook and the Twinkie-eating critic are vivid, funny and easy to relate to, while c15 is a neat lesson with less emotional punch."
+    },
+    {
+      "pair": 3,
+      "winner": "B",
+      "close": false,
+      "reason": "c03's inner voice saying 'this ain't you, bro' is a raw imposter-syndrome confession, and it lands far harder than Huberman's minor habit of only starting work on the half hour."
+    },
+    {
+      "pair": 4,
+      "winner": "A",
+      "close": false,
+      "reason": "c06 delivers a clear, surprising science payoff: doing what you hate grows a brain area and enjoying it shrinks it again. c11's 'I built Frankenstein' opening needs context to make sense."
+    },
+    {
+      "pair": 5,
+      "winner": "B",
+      "close": false,
+      "reason": "c04 opens with the punchy 'hard work looks horrible' and gives a memorable image of being stuck in a dungeon while holding the key; c08's horror-film metaphor is split up by a jump in the setup."
+    },
+    {
+      "pair": 6,
+      "winner": "B",
+      "close": true,
+      "reason": "c13's twist, giving up millions every summer to parachute into fires so his willpower stays sharp, is more surprising than c07's POW comparison, though c13's opening is muddled."
+    },
+    {
+      "pair": 7,
+      "winner": "B",
+      "close": true,
+      "reason": "c09 is a complete story with a clear before-and-after payoff (a stranger loses 60 pounds), while c16's opening 'you can't just clean it' leaves viewers unsure what 'it' refers to."
+    },
+    {
+      "pair": 8,
+      "winner": "A",
+      "close": true,
+      "reason": "c02 hits right away with 'Where's passion when you're 300 pounds?' and ends on a quotable line, while c05's great 'will to live' payoff sits behind a slower, jargon-heavy science setup."
+    }
+  ]
+}

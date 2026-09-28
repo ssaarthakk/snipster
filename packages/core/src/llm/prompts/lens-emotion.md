@@ -1,0 +1,1 @@
+Emotion and entertainment. Laughter, banter, conflict and disagreement, shock and awe, stunts, fails, genuine reactions, high stakes and tension. The tags help: laughter, cheering, gasps, screaming, loud lines, surprised faces and fast cuts often mark these moments.

@@ -1,0 +1,61 @@
+{
+  "speakers": [
+    {
+      "id": "SPEAKER_00",
+      "name": "David Goggins"
+    },
+    {
+      "id": "SPEAKER_01",
+      "name": "Andrew Huberman"
+    }
+  ],
+  "candidates": [
+    {
+      "ranges": [
+        {
+          "from": 2328,
+          "to": 2329
+        },
+        {
+          "from": 2343,
+          "to": 2366
+        },
+        {
+          "from": 2372,
+          "to": 2374
+        }
+      ],
+      "score": 80,
+      "hook": "\"What's he gonna do when he can't run?\"",
+      "payoff": "Goggins says it was never about running. He hates it more than anything, which is exactly why he does 300-mile runs.",
+      "needsContext": false,
+      "why": "It turns a common criticism into something the viewer doesn't expect, and ends on the line that after 70 hours of running, every question he had is answered."
+    },
+    {
+      "ranges": [
+        {
+          "from": 2691,
+          "to": 2703
+        }
+      ],
+      "score": 78,
+      "hook": "\"What we teach people is kindness to yourself.\"",
+      "payoff": "At 300 pounds, being kind to himself would have sent him straight back to 7-Eleven for donuts and a milkshake.",
+      "needsContext": false,
+      "why": "A short, contrarian take on self-compassion with a concrete, funny image. People will argue about it in the comments and share it."
+    },
+    {
+      "ranges": [
+        {
+          "from": 2719,
+          "to": 2739
+        }
+      ],
+      "score": 76,
+      "hook": "\"I didn't teach myself victory first. I taught myself failure.\"",
+      "payoff": "A 300-pound kid who couldn't swim, aiming to be a SEAL, had to learn to fail properly first or he'd never climb out.",
+      "needsContext": false,
+      "why": "A clear lesson people will save, and the stakes are vivid."
+    }
+  ]
+}

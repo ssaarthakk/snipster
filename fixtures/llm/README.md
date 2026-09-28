@@ -9,6 +9,10 @@ Tests never call the real `claude` CLI. They replay recordings from this folder 
   failure can't be triggered on demand.
 - `<prompt-name>.<case>.json`: the `structured_output` of a product prompt (from Phase 2 on). Tests
   wrap it into a minimal result event. Check it parses with the prompt's Zod schema before committing.
+  - `discover-story.podcast.json`: the story pass on Huberman × Goggins (2026-09-27, Opus 5.5),
+    trimmed to 3 of 20 candidates.
+  - `rank.round.json`: the first tournament call of the same run (8 pairs).
+  - `packages/core/src/llm/recorded.test.ts` checks both still match their schemas.
 
 To check the real CLI by hand: `pnpm snip probe-llm` (one cheap Haiku call; prints tools, MCP
 servers and plugins so isolation is visible). Re-record when the CLI output format, a prompt or a
