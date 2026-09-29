@@ -20,3 +20,19 @@ That breaks the rule "Claude returns indices, never timestamps", and it makes Cl
 - Most validation rules hold by construction; the rest are checked before rendering. Review patches also use word indices.
 - The compiler and reframer are pure functions with heavy unit tests. Claude calls get smaller and cheaper.
 - Precise cuts depend on accurate word timings, so WhisperX alignment is required and not optional.
+
+## Amendment (2026-09-28, Phase 3)
+The Phase 2 eval showed that straight 40–60 s cuts don't work as Shorts (docs/research/2026-09-28-viral-clips.md). The intent is now shaped around a hook-first edit, and code decides more:
+- **Fields:**
+  - `hook`: an optional cold open of at most 3.5 s, played first;
+  - `segments`: 1–5 in-order word ranges;
+  - `hookText`: on-screen text for the first 3 s;
+  - `emphasis`, `keepPauses`, `meta`, `thumbnailWord`, `why`.
+- **Validated per moment:** the schema bounds indices to the words Claude was shown. Refinements check order, the hook length and a raw length of 15–60 s from real word times, so `runLlm`'s repair retry handles violations.
+- **Code, not Claude, decides:**
+  - pauses over 0.3 s become jump cuts; a marked `keepPauses` beat is capped at 0.6 s;
+  - lone "um/uh" are dropped;
+  - cuts snap to 30 fps.
+- **Replaced by code:** `filler_cuts`, `shot_overrides`, `zooms` and `sfx` are gone for now. Instead, a punch-in (1.0 ↔ 1.1 scale) alternates at each cut within a shot, and pieces are split at least every 4 s, so something changes on screen every 2–4 s.
+- **Reframe adds `stream`:** a small facecam that stays in the same corner in most shots gives content on top and the facecam below.
+- **Render EDL:** it carries one seek per intent range (`inputs`), and pieces are trims inside them. That keeps ffmpeg to at most 6 decoders per render, even with dozens of jump cuts.

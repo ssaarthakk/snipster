@@ -91,19 +91,25 @@ function tags(ctx: Context, s: Sentence): string[] {
   ];
 }
 
-function sentenceLine(ctx: Context, s: Sentence): string {
+// With `withWords`, every word carries its index ("money{2214}") for edits at word level.
+function sentenceLine(ctx: Context, s: Sentence, withWords: boolean): string {
   const name = ctx.names.get(s.speaker);
   const speaker = name ? `${name} (${s.speaker})` : s.speaker;
-  const text = `[${s.index}] (${clock(s.start)}–${clock(s.end)}) ${speaker}: ${s.text}`;
+  const words = ctx.inputs.transcript.words.slice(s.firstWord, s.lastWord + 1);
+  const said = withWords ? words.map((w) => `${w.text}{${w.index}}`).join(' ') : s.text;
+  const text = `[${s.index}] (${clock(s.start)}–${clock(s.end)}) ${speaker}: ${said}`;
   return [text, ...tags(ctx, s)].join(' ');
 }
 
-function rangeLines(ctx: Context, { from, to }: SentenceRange): string[] {
+function rangeLines(ctx: Context, { from, to }: SentenceRange, withWords = false): string[] {
   const sentences = ctx.inputs.transcript.sentences.slice(from, to + 1);
   return sentences.flatMap((s, i) => {
     const previous = sentences[i - 1];
     const gap = previous && s.start - previous.end >= GAP_S;
-    return [...(gap ? [gapLine(ctx.inputs, previous.end, s.start)] : []), sentenceLine(ctx, s)];
+    return [
+      ...(gap ? [gapLine(ctx.inputs, previous.end, s.start)] : []),
+      sentenceLine(ctx, s, withWords),
+    ];
   });
 }
 
@@ -133,6 +139,7 @@ export function tagger(inputs: TagInputs, names: ReadonlyMap<string, string> = n
   };
   return {
     range: (range: SentenceRange) => rangeLines(ctx, range).join('\n'),
+    wordRange: (range: SentenceRange) => rangeLines(ctx, range, true).join('\n'),
     full: () => fullLines(ctx).join('\n'),
   };
 }

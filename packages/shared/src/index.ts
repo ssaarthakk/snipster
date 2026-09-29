@@ -14,6 +14,7 @@ export {
   type SourceInfo,
   SourceInfoSchema,
   type SpeakerMap,
+  SpeakerMapSchema,
 } from './analysis.ts';
 export {
   type CheckResult,
@@ -24,13 +25,30 @@ export {
   type StatusResponse,
   StatusResponseSchema,
 } from './api.ts';
+export {
+  type Box,
+  type CaptionWord,
+  designSchema,
+  type EdlIntent,
+  EdlIntentSchema,
+  type Layout,
+  type Piece,
+  type RenderEdl,
+  RenderEdlSchema,
+  SENTENCE_END,
+  type Shorts,
+  ShortsSchema,
+} from './edl.ts';
 export { type Job, JobSchema, type Status, type StepState } from './job.ts';
 export {
+  type CamBox,
   type Candidate,
+  type DiscoverOutput,
   DiscoverOutputSchema,
   discoverSchema,
   type EvalSet,
   EvalSetSchema,
+  type JudgedKind,
   type Judgments,
   JudgmentsSchema,
   LENSES,

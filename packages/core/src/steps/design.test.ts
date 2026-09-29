@@ -1,0 +1,158 @@
+import { mkdir, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { EdlIntentSchema, ShortsSchema } from '@snipster/shared';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { writeJson } from '../json-file.ts';
+import type { Row } from '../test-transcript.ts';
+import { designStep, intentFile, pickDistinct } from './design.ts';
+import { fakeClaude, jobWithAnalysis, stepContext } from './test-job.ts';
+
+// 60 sentences of 10 s with 5 words each: word i spans [2 i, 2 i + 2].
+const rows: Row[] = Array.from({ length: 60 }, (_, i) => [
+  i * 10,
+  i * 10 + 10,
+  'SPEAKER_00',
+  `a${i} b${i} c${i} d${i} e${i}.`,
+]);
+
+const merged = (id: string, from: number, to: number) => ({
+  id,
+  ranges: [{ from, to }],
+  spans: [{ start: from * 10, end: to * 10 + 10 }],
+  durationS: (to - from + 1) * 10,
+  score: 70,
+  lenses: ['story' as const],
+  hook: `hook ${id}`,
+  payoff: `payoff ${id}`,
+  reasons: [`story: ${id}`],
+});
+
+// Words 250–264 (around c01, ending a sentence) = 30 s; a hook of words 120–121 = 4 s would be too long, word 120
+// alone is 2 s.
+const intent = (
+  segments = [{ from: 250, to: 264 }],
+  hook: { from: number; to: number } | null = null,
+) => ({
+  hook,
+  segments,
+  hookText: 'Nobody saw this coming',
+  skip: null as string | null,
+  keepPauses: [],
+  meta: { title: 'The twist', description: 'A twist.', hashtags: ['#shorts'] },
+  thumbnailWord: 255,
+  why: 'Strong hook.',
+});
+
+let jobDir = '';
+beforeEach(async () => {
+  jobDir = await jobWithAnalysis(rows);
+  await writeJson(join(jobDir, 'merged.json'), {
+    candidates: [merged('c01', 50, 52), merged('c02', 20, 22)],
+  });
+  // c02 ranked first: Shorts are numbered by rank.
+  await writeJson(join(jobDir, 'ranking.json'), {
+    order: [
+      { id: 'c02', points: 2 },
+      { id: 'c01', points: 1 },
+    ],
+    rounds: [],
+  });
+  await mkdir(join(jobDir, 'candidates'));
+  await writeJson(join(jobDir, 'candidates', 'story.json'), { speakers: [], candidates: [] });
+});
+afterEach(async () => {
+  await rm(jobDir, { recursive: true, force: true });
+});
+
+const readShorts = async () =>
+  ShortsSchema.parse(JSON.parse(await readFile(join(jobDir, 'shorts', 'index.json'), 'utf8')));
+
+describe('designStep', () => {
+  it('writes an intent per top-ranked moment, numbered by rank', async () => {
+    const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
+    await designStep(stepContext(run)).run(jobDir);
+    expect((await readShorts()).shorts.map((s) => [s.nn, s.candidateId, s.error])).toEqual([
+      ['01', 'c02', null],
+      ['02', 'c01', null],
+    ]);
+    const saved = EdlIntentSchema.parse(
+      JSON.parse(await readFile(join(jobDir, intentFile('02')), 'utf8')),
+    );
+    expect(saved.hookText).toBe('Nobody saw this coming');
+    expect(prompts[0]).toContain('Hook idea: hook c02');
+  });
+
+  it('shows Claude every word with its index', async () => {
+    const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
+    await designStep(stepContext(run)).run(jobDir);
+    expect(prompts[0]).toContain('a20{100} b20{101}');
+  });
+
+  it('asks again when the hook is longer than 3.5 s', async () => {
+    const { run, prompts } = fakeClaude([
+      intent([{ from: 100, to: 114 }], { from: 120, to: 121 }),
+      intent([{ from: 100, to: 114 }], { from: 120, to: 120 }),
+      intent(),
+    ]);
+    await designStep(stepContext(run)).run(jobDir);
+    expect(prompts[1]).toContain('keep it ≤ 3.5 s');
+    expect((await readShorts()).shorts.every((s) => s.error === null)).toBe(true);
+  });
+
+  it('asks again when the body repeats the hook', async () => {
+    const { run, prompts } = fakeClaude([
+      intent([{ from: 100, to: 114 }], { from: 105, to: 105 }),
+      intent([{ from: 100, to: 114 }], { from: 120, to: 120 }),
+      intent(),
+    ]);
+    await designStep(stepContext(run)).run(jobDir);
+    expect(prompts[1]).toContain('the hook plays once');
+  });
+
+  it('keeps going when one Short cannot be designed', async () => {
+    const tooShort = intent([{ from: 100, to: 102 }]);
+    const { run } = fakeClaude([tooShort, tooShort, intent()]);
+    await designStep(stepContext(run)).run(jobDir);
+    const [first, second] = (await readShorts()).shorts;
+    expect(first?.error).toContain('keep them between 15 and 60 s');
+    expect(second?.error).toBeNull();
+  });
+
+  it('fails the step when Claude cannot be reached, so a rerun designs the Shorts again', async () => {
+    const { run } = fakeClaude([intent([{ from: 100, to: 114 }])]);
+    let calls = 0;
+    const flaky: typeof run = async (command, args, options) => {
+      calls += 1;
+      return calls === 2
+        ? { code: 1, stdout: '', stderr: 'connection reset' }
+        : run(command, args, options);
+    };
+    await expect(designStep(stepContext(flaky)).run(jobDir)).rejects.toThrow('connection reset');
+  });
+
+  it('makes no Short when Claude says the moment is not Shorts material', async () => {
+    // A declined moment does not need a valid edit (these words would be far too short).
+    const declined = { ...intent([{ from: 100, to: 101 }]), skip: 'Only reads a game menu aloud.' };
+    const { run, prompts } = fakeClaude([declined, intent()]);
+    await designStep(stepContext(run)).run(jobDir);
+    const [first, second] = (await readShorts()).shorts;
+    expect(first?.error).toBe('skipped: Only reads a game menu aloud.');
+    expect(second?.error).toBeNull();
+    expect(prompts).toHaveLength(2);
+  });
+});
+
+describe('pickDistinct', () => {
+  it('skips a moment within 3 minutes of a better-ranked one', () => {
+    const at = (id: string, start: number) => merged(id, start / 10, start / 10 + 2);
+    const ranked = [at('a', 1000), at('b', 1100), at('c', 1400), at('d', 2000)];
+    expect(pickDistinct(ranked, 3, 7200).map((c) => c.id)).toEqual(['a', 'c', 'd']);
+  });
+
+  it('uses a smaller gap in a short video', () => {
+    const at = (id: string, start: number) => merged(id, start / 10, start / 10 + 2);
+    // A 20 minute video: the gap is 120 s, so a moment 120 s after the previous one ends counts.
+    const ranked = [at('a', 0), at('b', 150), at('c', 300)];
+    expect(pickDistinct(ranked, 3, 1200).map((c) => c.id)).toEqual(['a', 'b', 'c']);
+  });
+});

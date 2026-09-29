@@ -2,19 +2,10 @@
 
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import {
-  clock,
-  pipelineSteps,
-  readJson,
-  runChecks,
-  runClaudeCli,
-  runProcess,
-} from '@snipster/core';
-import { type CheckResult, MergedSchema, RankingSchema } from '@snipster/shared';
+import { pipelineSteps, readJson, runChecks, runClaudeCli, runProcess } from '@snipster/core';
+import { type CheckResult, ShortsSchema } from '@snipster/shared';
 import { print, runJob, stepContext } from './job-console.ts';
 import { workerDir, ytDlp } from './paths.ts';
-
-const TOP = 8;
 
 function formatCheck(check: CheckResult): string {
   const mark = check.ok ? 'ok  ' : check.required ? 'FAIL' : 'warn';
@@ -54,21 +45,19 @@ async function probeLlm(): Promise<number> {
   return 0;
 }
 
-async function printTopCandidates(jobDir: string): Promise<void> {
-  const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
-  const { order } = await readJson(join(jobDir, 'ranking.json'), RankingSchema);
-  const byId = new Map(candidates.map((c) => [c.id, c]));
-  print('\nTop candidates:');
-  order.slice(0, TOP).forEach((entry, i) => {
-    const c = byId.get(entry.id);
-    if (c) {
-      const at = clock(c.spans[0]?.start ?? 0);
-      const lenses = c.lenses.join(', ');
-      print(
-        `${i + 1}. ${c.id} at ${at}, ${Math.round(c.durationS)} s [${lenses}] ${c.hook} → ${c.payoff}`,
-      );
-    }
-  });
+async function printShorts(jobDir: string): Promise<void> {
+  // Design errors (declined or failed moments) are only in index.json; rendered.json has the rest.
+  const read = (file: string) => readJson(join(jobDir, 'shorts', file), ShortsSchema);
+  const [designed, rendered] = await Promise.all([read('index.json'), read('rendered.json')]);
+  const byNn = new Map(rendered.shorts.map((s) => [s.nn, s]));
+  print('\nShorts (best first):');
+  for (const s of designed.shorts.map((d) => byNn.get(d.nn) ?? d)) {
+    const detail = s.error
+      ? `not rendered: ${s.error}`
+      : `${Math.round(s.durationS ?? 0)} s  ${s.title ?? ''}`;
+    print(`${s.nn}. ${detail}`);
+  }
+  print(`Files: ${join(jobDir, 'shorts')}`);
 }
 
 // Runs the whole pipeline in this process (no daemon, no DB): the development loop.
@@ -93,7 +82,7 @@ async function runPipeline(): Promise<number> {
   if (status !== 'done') {
     return 1;
   }
-  await printTopCandidates(jobDir);
+  await printShorts(jobDir);
   return 0;
 }
 

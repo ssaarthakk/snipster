@@ -8,7 +8,18 @@ export class LlmError extends Error {
   override readonly name: string = 'LlmError';
 }
 
+// Claude answered, but twice not in the required shape: a problem with this request, not with
+// Claude being reachable.
+export class SchemaError extends LlmError {
+  override readonly name: string = 'SchemaError';
+}
+
 // Claude usage/rate limit reached: pause Claude steps and retry later instead of failing the job.
 export class QuotaError extends LlmError {
   override readonly name: string = 'QuotaError';
+}
+
+// An EDL intent that compiles to an unusable Short (for example, too short after tightening).
+export class EdlError extends Error {
+  override readonly name: string = 'EdlError';
 }

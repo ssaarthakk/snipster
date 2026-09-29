@@ -5,6 +5,7 @@ import { formatReport } from './report.ts';
 const judged = (rated: number, good: number): JudgedScore => ({
   candidates: 16,
   rated,
+  top3: [good, rated],
   top5: [good, rated],
   top8: [good, rated],
   agreement: [good, rated],
@@ -30,12 +31,12 @@ describe('formatReport', () => {
       {
         id: 'pod-1',
         kind: 'podcast',
-        outcome: { judged: judged(4, 2), official: null, unmatched: [] },
+        outcome: { shorts: null, judged: judged(4, 2), official: null, unmatched: [] },
       },
       {
         id: 'beast-1',
         kind: 'challenge',
-        outcome: { judged: judged(4, 4), official, unmatched: ['https://y/s1'] },
+        outcome: { shorts: null, judged: judged(4, 4), official, unmatched: ['https://y/s1'] },
       },
       { id: 'pod-2', kind: 'podcast', outcome: { error: 'failed' } },
     ],
@@ -57,5 +58,32 @@ describe('formatReport', () => {
 
   it('lists failed videos', () => {
     expect(report).toContain('- pod-2: failed');
+  });
+});
+
+describe('formatReport with finished Shorts', () => {
+  const shorts: JudgedScore = {
+    candidates: 6,
+    rated: 6,
+    top3: [2.5, 3],
+    top5: [3.5, 5],
+    top8: [4, 6],
+    agreement: [5, 8],
+    byLens: [],
+  };
+  const report = formatReport(
+    [
+      {
+        id: 'pod-1',
+        kind: 'podcast',
+        outcome: { shorts, judged: judged(4, 2), official: null, unmatched: [] },
+      },
+    ],
+    '2026-09-29',
+  );
+
+  it('puts the finished Shorts table before the raw moments', () => {
+    expect(report).toContain('| pod-1 | podcast | 6/6 | 67% (6) | 83% (3) | 63% (8) |');
+    expect(report.indexOf('## Finished Shorts')).toBeLessThan(report.indexOf('## Raw moments'));
   });
 });

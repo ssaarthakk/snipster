@@ -53,6 +53,7 @@ describe('scoreJudged', () => {
     expect(scoreJudged(ranked, judgments)).toEqual({
       candidates: 6,
       rated: 5,
+      top3: [1, 2],
       top5: [2.5, 4],
       top8: [2.5, 5],
       // Values 1, 0, –, ½, 1, 0. Agreeing: 1>0, 1>½, 1>0, ½>0, 1>0. Disagreeing: 0<½, 0<1, ½<1.

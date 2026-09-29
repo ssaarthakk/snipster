@@ -9,7 +9,9 @@ What makes a great clip
 - A hook in the first 3 seconds: a bold claim, a question, conflict, a surprising fact, or visible stakes.
 - A payoff: the answer, the punchline, the reveal, the result, the emotional peak.
 - Standalone: someone who never saw the video understands it. It does not start with "as I said", an unexplained name, or a pronoun whose meaning is missing.
-- Tight: every sentence earns its place. Aim for 25–50 seconds; never more than 90.
+- Tight: every sentence earns its place. Aim for 25–50 seconds; never more than 90. A later step cuts it down to a 15–35 s Short, so a candidate must contain a strong opening line and a payoff.
+- Not Shorts material, even when it fills time well: reading game dialogue, menus, settings or chat aloud without a reaction of their own; ads, sponsor reads and self-promotion; small talk and updates without a punchline. Return fewer candidates rather than weak ones.
+- Prefer conflict, strong or contrarian opinions, emotional peaks, funny exchanges and reactions. Informational stretches (tutorial steps, screen demos, news read-outs) rarely work as Shorts: only pick one when it has a surprising claim and a clear payoff.
 
 Rules
 - Refer to the transcript only by sentence index. A range covers sentences `from` to `to` inclusive, and any `[—]` lines between them.
@@ -18,4 +20,4 @@ Rules
 - Avoid clips that depend on [LOW-CONF] sentences.
 - `score` (0–100): how likely a viewer is to watch to the end and share it. Use the whole scale; most candidates land between 40 and 80.
 - `hook`: the opening line or situation in a few words. `payoff`: what the viewer gets at the end. `why`: one or two sentences on why it works.
-- Return 12–20 candidates spread over the whole video, best first. No near-duplicates.
+- Return up to 20 candidates spread over the whole video, best first, and only real ones: 5 strong candidates beat 20 padded ones. No near-duplicates.

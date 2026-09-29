@@ -1,0 +1,253 @@
+{
+  "ratings": [
+    {
+      "spans": [
+        {
+          "start": 4342.766666666666,
+          "end": 4344.666666666667
+        },
+        {
+          "start": 4348.9,
+          "end": 4357.6
+        },
+        {
+          "start": 4370.2,
+          "end": 4373.966666666666
+        },
+        {
+          "start": 4406.2,
+          "end": 4416.166666666667
+        },
+        {
+          "start": 4441.2,
+          "end": 4449.066666666667
+        }
+      ],
+      "rating": "good",
+      "note": "Good hook, the framing of the character is good for the short, and good story, defintely shorts material imo but the market can be different",
+      "ratedAt": "2026-09-29T20:52:51.354Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 6021.266666666666,
+          "end": 6026.966666666666
+        },
+        {
+          "start": 6031.533333333334,
+          "end": 6038.833333333333
+        },
+        {
+          "start": 6042.8,
+          "end": 6053.333333333333
+        }
+      ],
+      "rating": "good",
+      "note": "Good hook, the framing of the character is good for the short, and good story, defintely shorts material imo but the market can be different",
+      "ratedAt": "2026-09-29T20:52:54.769Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 15145.6,
+          "end": 15147.666666666666
+        },
+        {
+          "start": 15125.266666666666,
+          "end": 15140.4
+        },
+        {
+          "start": 15202.966666666667,
+          "end": 15203.833333333334
+        },
+        {
+          "start": 15208.3,
+          "end": 15214.666666666666
+        },
+        {
+          "start": 15216.3,
+          "end": 15220.933333333332
+        }
+      ],
+      "rating": "bad",
+      "note": "There is no framing for the character in the video, plus she spoke japanese in the end and the caption was in english and wrong so it is better to remove captionsremov",
+      "ratedAt": "2026-09-29T20:53:57.348Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 13217.035333333333,
+          "end": 13218.566666666668
+        },
+        {
+          "start": 13220.633333333333,
+          "end": 13228.266666666666
+        },
+        {
+          "start": 13242.5,
+          "end": 13263.735
+        }
+      ],
+      "rating": "bad",
+      "note": "There is no framing for the character in the video, no context felt or story",
+      "ratedAt": "2026-09-29T20:54:28.350Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 3336.7,
+          "end": 3340.733333333333
+        },
+        {
+          "start": 3346.9666666666667,
+          "end": 3349.733333333333
+        },
+        {
+          "start": 3356.8333333333335,
+          "end": 3361.633333333333
+        },
+        {
+          "start": 3366.4666666666667,
+          "end": 3378.5333333333333
+        }
+      ],
+      "rating": "bad",
+      "note": "She just going through the video game character setting nothing else, not a short material",
+      "ratedAt": "2026-09-29T20:55:35.979Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 2992.3333333333335,
+          "end": 2994.6
+        },
+        {
+          "start": 2962.6,
+          "end": 2970.9333333333334
+        },
+        {
+          "start": 2973.3,
+          "end": 2977.8
+        },
+        {
+          "start": 2995.266666666667,
+          "end": 3000.6666666666665
+        },
+        {
+          "start": 3004.4666666666667,
+          "end": 3010.6666666666665
+        },
+        {
+          "start": 3013.1,
+          "end": 3017.284
+        }
+      ],
+      "rating": "bad",
+      "note": "Good framing, but video felt just a cut of a big video, no hook or story i suppose, she is just reading the video game subtitiles",
+      "ratedAt": "2026-09-29T20:55:48.050Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 4412.3,
+          "end": 4416.166666666667
+        },
+        {
+          "start": 4422.333333333333,
+          "end": 4427.066666666667
+        },
+        {
+          "start": 4429.7,
+          "end": 4440.366666666667
+        },
+        {
+          "start": 4441.2,
+          "end": 4448.733333333334
+        },
+        {
+          "start": 4460.4,
+          "end": 4469.366666666667
+        }
+      ],
+      "rating": "good",
+      "note": "Good i think the caption can be more subtle so they dont become the highlight maybe?",
+      "ratedAt": "2026-09-29T21:51:38.799Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 2887.8,
+          "end": 2905.7
+        },
+        {
+          "start": 2918.9666666666667,
+          "end": 2932.1
+        },
+        {
+          "start": 2940.7,
+          "end": 2941.6666666666665
+        }
+      ],
+      "rating": "ok",
+      "note": "Good content and hook, but some dialogues are missed i think and the ending is cut off not compelted",
+      "ratedAt": "2026-09-29T21:52:10.827Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 6107.7,
+          "end": 6111
+        },
+        {
+          "start": 6021.266666666666,
+          "end": 6026.966666666666
+        },
+        {
+          "start": 6031.533333333334,
+          "end": 6068.366666666667
+        },
+        {
+          "start": 6073.933333333333,
+          "end": 6075.2
+        },
+        {
+          "start": 6097.233333333334,
+          "end": 6102.433333333333
+        }
+      ],
+      "rating": "good",
+      "note": "Good one, good content and hook, good end",
+      "ratedAt": "2026-09-29T21:52:44.498Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 11375.7,
+          "end": 11400.866666666667
+        }
+      ],
+      "rating": "good",
+      "note": "Nice hook, nice content,can definitely be viral",
+      "ratedAt": "2026-09-29T21:53:05.934Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 13106.533333333333,
+          "end": 13115.3
+        },
+        {
+          "start": 13116.733333333334,
+          "end": 13119.833333333334
+        },
+        {
+          "start": 13125.1,
+          "end": 13140.633333333333
+        }
+      ],
+      "rating": "ok",
+      "note": "Okayish hook but mid video the charater was in the middle of the screen, was it the video or the edits?",
+      "ratedAt": "2026-09-29T21:53:46.596Z"
+    }
+  ]
+}

@@ -111,6 +111,14 @@ describe('fetchStep', () => {
     ).toEqual(['-f', '-U', '-f']);
   });
 
+  it('skips a stream that is still live and says so', async () => {
+    // yt-dlp exits 0 and prints nothing when --match-filter rejects a live stream.
+    const ctx = scripted(() => ok(''));
+    const step = await fetchStep('https://www.twitch.tv/videos/1', ctx);
+    await expect(step.run(tempDir())).rejects.toThrow('may still be live');
+    expect(ctx.calls[0]).toContain('--match-filter !is_live');
+  });
+
   it('keys the cache on the URL, or on the local file path, size and time', async () => {
     const dir = tempDir();
     const file = join(dir, 'a.mp4');

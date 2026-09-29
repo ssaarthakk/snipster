@@ -1,0 +1,154 @@
+// S8 design: one Claude call per top-ranked moment turns it into an EDL intent — a hook-first,
+// 15–35 s edit keyed by word indices (product-plan §6 S8, docs/research/2026-09-28-viral-clips.md).
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import {
+  DiscoverOutputSchema,
+  designSchema,
+  type MergedCandidate,
+  MergedSchema,
+  MetadataSchema,
+  RankingSchema,
+  type Shorts,
+  TranscriptSchema,
+} from '@snipster/shared';
+import { SchemaError } from '../errors.ts';
+import type { Step } from '../jobs/manifest.ts';
+import { readJson, writeJson } from '../json-file.ts';
+import { runLlm } from '../llm/index.ts';
+import { promptText, renderPrompt } from '../llm/prompts.ts';
+import { tagger } from '../moments/tagged-transcript.ts';
+import type { WorkerContext } from '../worker.ts';
+import {
+  candidatesFile,
+  freshLog,
+  LLM_SETTINGS,
+  loadTagInputs,
+  promptParams,
+  TAG_INPUT_FILES,
+} from './discover.ts';
+
+const TOP = 6;
+const CONTEXT_SENTENCES = 30;
+
+export const intentFile = (nn: string) => `shorts/${nn}.intent.json`;
+
+async function designer(jobDir: string) {
+  const inputs = await loadTagInputs(jobDir);
+  const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
+  const story = await readJson(join(jobDir, candidatesFile('story')), DiscoverOutputSchema);
+  const names = new Map(story.speakers.map((s) => [s.id, s.name]));
+  const text = tagger(inputs, names);
+  const { sentences, words } = inputs.transcript;
+  const prompt = (c: MergedCandidate) => {
+    const from = Math.min(...c.ranges.map((r) => r.from));
+    const to = Math.max(...c.ranges.map((r) => r.to));
+    const window = {
+      from: Math.max(0, from - CONTEXT_SENTENCES),
+      to: Math.min(sentences.length - 1, to + CONTEXT_SENTENCES),
+    };
+    const first = sentences[window.from]?.firstWord ?? 0;
+    const last = sentences[window.to]?.lastWord ?? 0;
+    const rendered = renderPrompt('design', {
+      title: metadata.title,
+      channel: metadata.channel ?? 'unknown',
+      speakers: [...names].map(([id, name]) => `${id} = ${name}`).join(', ') || 'not named',
+      hook: c.hook,
+      payoff: c.payoff,
+      reasons: c.reasons.join(' / '),
+      from,
+      to,
+      firstWord: first,
+      lastWord: last,
+      words: text.wordRange(window),
+    });
+    return { prompt: rendered, first, last };
+  };
+  return { prompt, words };
+}
+
+// Moments this close usually share a topic, and two Shorts on one topic compete with each other.
+// Short videos get a smaller gap (a tenth of their length), or they would yield only 1–2 Shorts.
+const MAX_APART_S = 180;
+
+const apart = (a: MergedCandidate, b: MergedCandidate, gap: number) =>
+  a.spans.every((x) => b.spans.every((y) => x.start - y.end >= gap || y.start - x.end >= gap));
+
+// The best-ranked moments, skipping any too close to one already chosen.
+export function pickDistinct(
+  ranked: readonly MergedCandidate[],
+  count: number,
+  videoS: number,
+): MergedCandidate[] {
+  const gap = Math.min(MAX_APART_S, videoS / 10);
+  const chosen: MergedCandidate[] = [];
+  for (const candidate of ranked) {
+    if (chosen.length < count && chosen.every((c) => apart(c, candidate, gap))) {
+      chosen.push(candidate);
+    }
+  }
+  return chosen;
+}
+
+async function topCandidates(jobDir: string): Promise<MergedCandidate[]> {
+  const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
+  const { order } = await readJson(join(jobDir, 'ranking.json'), RankingSchema);
+  // Speech length stands in for video length (transcript.json is already an input of this step).
+  const { words } = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
+  const byId = new Map(candidates.map((c) => [c.id, c]));
+  return pickDistinct(
+    order.flatMap((entry) => byId.get(entry.id) ?? []),
+    TOP,
+    words.at(-1)?.end ?? 0,
+  );
+}
+
+export function designStep(ctx: WorkerContext): Step {
+  return {
+    name: 'design',
+    version: 1,
+    params: { ...promptParams(['design-system', 'design']), top: TOP },
+    inputs: [
+      'metadata.json',
+      'merged.json',
+      'ranking.json',
+      candidatesFile('story'),
+      ...TAG_INPUT_FILES,
+    ],
+    outputs: ['shorts/index.json'],
+    run: async (jobDir) => {
+      const { prompt, words } = await designer(jobDir);
+      await mkdir(join(jobDir, 'shorts'), { recursive: true });
+      const shorts: Shorts['shorts'] = [];
+      for (const [i, candidate] of (await topCandidates(jobDir)).entries()) {
+        const nn = String(i + 1).padStart(2, '0');
+        const request = prompt(candidate);
+        try {
+          const intent = await runLlm(
+            {
+              schema: designSchema(words, { from: request.first, to: request.last }),
+              systemPrompt: promptText('design-system'),
+              prompt: request.prompt,
+              logPath: await freshLog(jobDir, `design-${nn}`),
+              ...LLM_SETTINGS,
+            },
+            ctx.run,
+          );
+          await writeJson(join(jobDir, intentFile(nn)), intent);
+          // A declined moment is kept with its reason (visible in the files), but not rendered.
+          const error = intent.skip === null ? null : `skipped: ${intent.skip}`;
+          shorts.push({ nn, candidateId: candidate.id, error, title: intent.meta.title });
+        } catch (error) {
+          // An edit Claude could not get right costs only this Short. Anything else (a usage limit,
+          // Claude unreachable or timing out) fails the step, so a rerun designs these Shorts again.
+          if (!(error instanceof SchemaError)) {
+            throw error;
+          }
+          shorts.push({ nn, candidateId: candidate.id, error: String(error) });
+          ctx.log(`design ${nn} failed: ${String(error)}`);
+        }
+      }
+      await writeJson(join(jobDir, 'shorts', 'index.json'), { shorts });
+    },
+  };
+}

@@ -1,0 +1,46 @@
+{
+  "ratings": [
+    {
+      "spans": [
+        {
+          "start": 457.96666666666664,
+          "end": 460.73333333333335
+        },
+        {
+          "start": 436.8333333333333,
+          "end": 457.8333333333333
+        },
+        {
+          "start": 460.96666666666664,
+          "end": 481.53333333333336
+        }
+      ],
+      "rating": "ok",
+      "note": "The visual can be entirely different like a minecraft video or something else to give it a more sad vibe, and this type of video is not for clipping",
+      "ratedAt": "2026-09-29T15:01:03.788Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 104.16666666666667,
+          "end": 106.7
+        },
+        {
+          "start": 74.73333333333333,
+          "end": 91.2
+        },
+        {
+          "start": 109.66666666666667,
+          "end": 121.2
+        },
+        {
+          "start": 243.4,
+          "end": 246.2
+        }
+      ],
+      "rating": "ok",
+      "note": "The visual can be entirely different like a minecraft video or something else to give it a more sad vibe, and this type of video is not for clipping",
+      "ratedAt": "2026-09-29T15:01:05.656Z"
+    }
+  ]
+}

@@ -42,7 +42,7 @@ export const FacesSchema = z.object({ fps: z.number(), tracks: z.array(FaceTrack
 export type Faces = z.infer<typeof FacesSchema>;
 
 // Which diarized speaker each face track shows; null when the evidence is too weak.
-const SpeakerMapSchema = z.object({
+export const SpeakerMapSchema = z.object({
   tracks: z.array(
     z.object({
       trackId: z.string(),

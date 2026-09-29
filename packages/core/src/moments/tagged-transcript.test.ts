@@ -86,3 +86,10 @@ describe('clock', () => {
     expect(clock(3725)).toBe('1:02:05');
   });
 });
+
+describe('tagger word ranges', () => {
+  it('gives every word its global index for word-level edits', () => {
+    const line = tagger(inputs).wordRange({ from: 2, to: 2 });
+    expect(line).toBe('[2] (0:13–0:15) SPEAKER_01: No{10} way.{11} [LAUGHTER 1.8s] [SMILE]');
+  });
+});

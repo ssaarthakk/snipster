@@ -1,0 +1,175 @@
+// EDL intent → render EDL (product-plan §5, ADR-0004). Pure: word ranges become tight source
+// runs, runs become pieces (split at camera cuts and every few seconds for a punch-in), each piece
+// gets its framing, and captions move to output time.
+import {
+  type CaptionWord,
+  type EdlIntent,
+  type Piece,
+  type RenderEdl,
+  SENTENCE_END,
+  type Shots,
+  type Word,
+} from '@snipster/shared';
+import { EdlError } from '../errors.ts';
+import { censorWord } from './censor.ts';
+import { type Frame, frameFor } from './reframe.ts';
+import { type Run, tightenRange } from './tighten.ts';
+
+const MIN_S = 12;
+const MAX_S = 60;
+// Research: something changes on screen every 2–4 s.
+const MAX_STILL_S = 4;
+const PUNCH_IN = 1.1;
+// The last word rings out briefly instead of cutting off on its final syllable.
+const END_HOLD_S = 0.4;
+const FPS = 30;
+// Camera cuts this close to a piece edge are not worth a separate piece.
+const SLIVER_S = 0.5;
+const LINE_GAP_S = 0.25;
+const MIN_CAPTION_CONFIDENCE = 0.45;
+
+export type CompileInput = {
+  readonly intent: EdlIntent;
+  readonly words: readonly Word[];
+  readonly shots: Shots;
+  readonly frame: Frame;
+};
+
+type Span = { srcStart: number; srcEnd: number };
+type Placed = { input: number; run: Run };
+
+function placedRuns(intent: EdlIntent, words: readonly Word[]): Placed[] {
+  const keep = new Set(intent.keepPauses);
+  const ranges = [...(intent.hook ? [intent.hook] : []), ...intent.segments];
+  // Inputs are numbered after dropping ranges that were only filler.
+  return ranges
+    .map((range) => tightenRange(words, range.from, range.to, keep))
+    .filter((runs) => runs.length > 0)
+    .flatMap((runs, input) => runs.map((run) => ({ input, run })));
+}
+
+function splitAt(span: Span, cuts: readonly number[]): Span[] {
+  const inside = cuts.filter((t) => t > span.srcStart + SLIVER_S && t < span.srcEnd - SLIVER_S);
+  const edges = [span.srcStart, ...inside, span.srcEnd];
+  return edges.slice(1).map((end, i) => ({ srcStart: edges[i] ?? 0, srcEnd: end }));
+}
+
+// Long pieces are split at the word boundary nearest their middle, so the punch-in can alternate.
+function splitLong(span: Span, words: readonly Word[]): Span[] {
+  if (span.srcEnd - span.srcStart <= MAX_STILL_S) {
+    return [span];
+  }
+  const middle = (span.srcStart + span.srcEnd) / 2;
+  const [best] = words
+    .map((w) => w.start)
+    .filter((t) => t > span.srcStart + 1 && t < span.srcEnd - 1)
+    .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+  if (best === undefined) {
+    return [span];
+  }
+  return [
+    ...splitLong({ srcStart: span.srcStart, srcEnd: best }, words),
+    ...splitLong({ srcStart: best, srcEnd: span.srcEnd }, words),
+  ];
+}
+
+function speakerOf(span: Span, words: readonly Word[]): string | null {
+  const counts = new Map<string, number>();
+  for (const w of words) {
+    if (w.start < span.srcEnd && w.end > span.srcStart) {
+      counts.set(w.speaker, (counts.get(w.speaker) ?? 0) + 1);
+    }
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+const shotAt = (shots: Shots, t: number) =>
+  shots.shots.find((s) => t >= s.start && t < s.end)?.index ?? -1;
+
+function buildPieces({ words, shots, frame }: CompileInput, placed: readonly Placed[]): Piece[] {
+  const cuts = shots.shots.map((s) => s.start);
+  const pieces: Piece[] = [];
+  for (const { input, run } of placed) {
+    for (const span of splitAt(run, cuts).flatMap((s) => splitLong(s, run.words))) {
+      const framing = frameFor(frame, {
+        ...span,
+        speaker: speakerOf(span, words),
+        shot: shotAt(shots, span.srcStart),
+      });
+      const previous = pieces.at(-1);
+      // Alternate the punch-in within one camera shot and layout; reset it at a camera cut.
+      const sameShot =
+        previous !== undefined &&
+        shotAt(shots, previous.srcStart) === shotAt(shots, span.srcStart) &&
+        previous.layout === framing.layout;
+      const zoom = sameShot && previous.zoom === 1 ? PUNCH_IN : 1;
+      pieces.push({ input, ...span, ...framing, zoom });
+    }
+  }
+  return pieces;
+}
+
+function captionsOf(intent: EdlIntent, placed: readonly Placed[]) {
+  const captions: CaptionWord[] = [];
+  let offset = 0;
+  let thumbnailS: number | null = null;
+  for (const { run } of placed) {
+    for (const word of run.words) {
+      const start = offset + Math.max(0, word.start - run.srcStart);
+      const end = offset + Math.min(run.srcEnd, word.end) - run.srcStart;
+      const previous = captions.at(-1);
+      const lineStart =
+        !previous || SENTENCE_END.test(previous.text) || start - previous.end > LINE_GAP_S;
+      const text = censorWord(word.text);
+      // Unsure words (a language switch, mumbling) would show wrong text: better no caption.
+      if (word.confidence >= MIN_CAPTION_CONFIDENCE) {
+        captions.push({ text, start, end, lineStart });
+      }
+      if (word.index === intent.thumbnailWord && thumbnailS === null) {
+        thumbnailS = start;
+      }
+    }
+    offset += run.srcEnd - run.srcStart;
+  }
+  return { captions, thumbnailS: thumbnailS ?? Math.min(1, offset), durationS: offset };
+}
+
+// Lets the Short end a beat after its last word (never into the next one).
+function holdEnding(placed: Placed[], words: readonly Word[]): Placed[] {
+  const last = placed.at(-1);
+  const word = last?.run.words.at(-1);
+  if (!last || !word) {
+    return placed;
+  }
+  const next = words[word.index + 1]?.start ?? Number.POSITIVE_INFINITY;
+  const held = Math.ceil(Math.min(next, word.end + END_HOLD_S) * FPS) / FPS;
+  const run = { ...last.run, srcEnd: Math.max(last.run.srcEnd, Math.min(held, next)) };
+  return [...placed.slice(0, -1), { ...last, run }];
+}
+
+export function compileIntent(input: CompileInput): RenderEdl {
+  const placed = holdEnding(placedRuns(input.intent, input.words), input.words);
+  const { captions, thumbnailS, durationS } = captionsOf(input.intent, placed);
+  if (durationS < MIN_S || durationS > MAX_S) {
+    throw new EdlError(
+      `The Short would last ${durationS.toFixed(1)} s (allowed ${MIN_S}–${MAX_S} s)`,
+    );
+  }
+  const inputs = [...new Set(placed.map((p) => p.input))].map((i) => {
+    const runs = placed.filter((p) => p.input === i).map((p) => p.run);
+    return {
+      srcStart: Math.min(...runs.map((r) => r.srcStart)),
+      srcEnd: Math.max(...runs.map((r) => r.srcEnd)),
+    };
+  });
+  return {
+    source: { width: input.frame.width, height: input.frame.height },
+    inputs,
+    pieces: buildPieces(input, placed),
+    captions,
+    hookText: input.intent.hookText,
+    durationS: Math.round(durationS * 1000) / 1000,
+    thumbnailS,
+    meta: input.intent.meta,
+  };
+}

@@ -1,16 +1,14 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MergedSchema, RankingSchema } from '@snipster/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Step } from '../jobs/manifest.ts';
-import { writeJson } from '../json-file.ts';
 import { promptText } from '../llm/prompts.ts';
 import type { Pairing } from '../moments/tournament.ts';
-import type { Runner } from '../proc.ts';
-import { type Row, transcriptOf } from '../test-transcript.ts';
+import type { Row } from '../test-transcript.ts';
 import { discoverStep, mergeStep } from './discover.ts';
 import { judgeRound, rankStep } from './rank.ts';
+import { fakeClaude, jobWithAnalysis, stepContext } from './test-job.ts';
 
 // 30 sentences of 10 s: candidates of 2–4 sentences are valid clips.
 const rows: Row[] = Array.from({ length: 30 }, (_, i) => [
@@ -19,38 +17,6 @@ const rows: Row[] = Array.from({ length: 30 }, (_, i) => [
   'SPEAKER_00',
   `s${i}`,
 ]);
-
-async function jobWithAnalysis(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'snipster-moments-'));
-  const transcript = transcriptOf(rows);
-  await writeJson(join(dir, 'transcript.json'), transcript);
-  await writeJson(join(dir, 'signals.json'), {
-    sentences: transcript.sentences.map((s) => ({
-      index: s.index,
-      loudnessLufs: -20,
-      wordsPerSecond: 2,
-      speakerSwitch: false,
-      smile: 0,
-      surprise: 0,
-    })),
-  });
-  await writeJson(join(dir, 'audio_events.json'), { events: [] });
-  await writeJson(join(dir, 'shots.json'), { shots: [{ index: 0, start: 0, end: 300 }] });
-  await writeJson(join(dir, 'metadata.json'), {
-    title: 'Episode',
-    description: '',
-    channel: 'Channel',
-    uploadDate: null,
-  });
-  await writeJson(join(dir, 'probe.json'), {
-    durationS: 300,
-    width: 1920,
-    height: 1080,
-    fps: 30,
-    reencoded: false,
-  });
-  return dir;
-}
 
 const candidate = (from: number, to: number, score: number) => ({
   ranges: [{ from, to }],
@@ -61,37 +27,11 @@ const candidate = (from: number, to: number, score: number) => ({
   why: `${from}-${to}`,
 });
 
-// Plays `claude`: discovery gets the queued answers; ranking prefers the earlier clip in each pair.
-function fakeClaude(discoveries: unknown[]) {
-  const prompts: string[] = [];
-  const run: Runner = async (_command, args, options) => {
-    const prompt = options?.input ?? '';
-    prompts.push(prompt);
-    const ranking = args.join(' ').includes('compare candidate clips');
-    const output = ranking ? pickEarlier(prompt) : discoveries.shift();
-    const event = { type: 'result', is_error: false, structured_output: output };
-    return { code: 0, stdout: `${JSON.stringify(event)}\n`, stderr: '' };
-  };
-  return { run, prompts };
-}
-
-function pickEarlier(prompt: string) {
-  const pairs = [...prompt.matchAll(/Pair (\d+): A = (c\d+), B = (c\d+)/g)];
-  return {
-    verdicts: pairs.map(([, pair, a, b]) => ({
-      pair: Number(pair),
-      winner: (a ?? '') < (b ?? '') ? 'A' : 'B',
-      close: false,
-      reason: 'earlier is better',
-    })),
-  };
-}
-
-const ctx = (run: Runner) => ({ run, workerDir: 'worker', ytDlp: 'yt-dlp', log: () => {} });
+const ctx = stepContext;
 
 let jobDir = '';
 beforeEach(async () => {
-  jobDir = await jobWithAnalysis();
+  jobDir = await jobWithAnalysis(rows);
 });
 afterEach(async () => {
   await rm(jobDir, { recursive: true, force: true });
@@ -196,5 +136,27 @@ describe('discover cache key', () => {
     expect(params).toMatchObject(uses('speakers-skip'));
     expect(params).not.toMatchObject(uses('speakers-name'));
     expect(params).not.toMatchObject(uses('lens-story'));
+  });
+});
+
+describe('discovery on a long stream', () => {
+  it('asks once per ~2 h part and combines the answers', async () => {
+    const hours = Array.from(
+      { length: 300 },
+      (_, i): Row => [i * 60, i * 60 + 60, 'SPEAKER_00', `m${i}`],
+    );
+    const longJob = await jobWithAnalysis(hours);
+    const answer = (from: number) => ({
+      speakers: [{ id: 'SPEAKER_00', name: 'Sam' }],
+      candidates: [candidate(from, from, 50)],
+    });
+    const { run, prompts } = fakeClaude([answer(5), answer(150), answer(250)]);
+    await discoverStep('story', ctx(run)).run(longJob);
+    const saved = JSON.parse(await readFile(join(longJob, 'candidates', 'story.json'), 'utf8'));
+    expect(prompts).toHaveLength(3);
+    expect(prompts[1]).toContain('sentences 110–229, part 2 of 3');
+    expect(saved.candidates).toHaveLength(3);
+    expect(saved.speakers).toEqual([{ id: 'SPEAKER_00', name: 'Sam' }]);
+    await rm(longJob, { recursive: true, force: true });
   });
 });

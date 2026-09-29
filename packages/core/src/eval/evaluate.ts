@@ -14,6 +14,7 @@ import {
 import { readJson } from '../json-file.ts';
 import { spansOf } from '../moments/merge.ts';
 import { candidatesFile } from '../steps/discover.ts';
+import { renderedShorts } from '../steps/shorts.ts';
 import { type JudgedScore, scoreJudged } from './judged.ts';
 import { matchClip } from './match.ts';
 import { type EpisodeScore, scoreEpisode } from './score.ts';
@@ -21,6 +22,8 @@ import { type EpisodeScore, scoreEpisode } from './score.ts';
 export type OfficialClip = { readonly url: string; readonly words: readonly string[] };
 
 export type EpisodeEval = {
+  // Your ratings of the finished Shorts (null before Phase 3 output exists) and of raw moments.
+  readonly shorts: JudgedScore | null;
   readonly judged: JudgedScore;
   readonly official: EpisodeScore | null;
   readonly unmatched: readonly string[];
@@ -31,6 +34,15 @@ async function rankedCandidates(jobDir: string): Promise<MergedCandidate[]> {
   const { order } = await readJson(join(jobDir, 'ranking.json'), RankingSchema);
   const byId = new Map(candidates.map((c) => [c.id, c]));
   return order.flatMap((entry) => byId.get(entry.id) ?? []);
+}
+
+// Finished Shorts in rank order, each identified by the source spans it cuts.
+async function rankedShorts(jobDir: string, merged: readonly MergedCandidate[]) {
+  const lenses = new Map(merged.map((c) => [c.id, c.lenses]));
+  const rendered = await renderedShorts(jobDir);
+  return (
+    rendered?.map((s) => ({ spans: s.spans, lenses: lenses.get(s.candidateId) ?? [] })) ?? null
+  );
 }
 
 async function scoreOfficial(
@@ -54,17 +66,21 @@ async function scoreOfficial(
   return { score, unmatched: matches.filter((m) => !m.match).map((m) => m.clip.url) };
 }
 
+export type VideoJudgments = { readonly moments: Judgments; readonly shorts: Judgments };
+
 export async function evaluateJob(
   jobDir: string,
-  judgments: Judgments,
+  judgments: VideoJudgments,
   clips: readonly OfficialClip[],
 ): Promise<EpisodeEval> {
   const ranked = await rankedCandidates(jobDir);
-  const judged = scoreJudged(ranked, judgments);
+  const judged = scoreJudged(ranked, judgments.moments);
+  const finished = await rankedShorts(jobDir, ranked);
+  const shorts = finished ? scoreJudged(finished, judgments.shorts) : null;
   if (!clips.length) {
-    return { judged, official: null, unmatched: [] };
+    return { shorts, judged, official: null, unmatched: [] };
   }
   const transcript = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
   const official = await scoreOfficial(jobDir, transcript, ranked, clips);
-  return { judged, official: official.score, unmatched: official.unmatched };
+  return { shorts, judged, official: official.score, unmatched: official.unmatched };
 }

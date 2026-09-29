@@ -53,6 +53,13 @@ describe('mapSpeakers', () => {
     expect(speakers).toEqual(['A']);
   });
 
+  it('maps a face with low confidence when only one speaker talks during its shot', () => {
+    const onlyA = alternatingWords().map((w) => ({ ...w, speaker: 'A' }));
+    const map = mapSpeakers(onlyA, [track('solo', 'A')]);
+    expect(map.tracks[0]?.speaker).toBe('A');
+    expect(map.tracks[0]?.confidence).toBeLessThan(0.5);
+  });
+
   it('maps faces independently in different shots', () => {
     const map = mapSpeakers(alternatingWords(), [track('s0', 'A', 0), track('s1', 'A', 1)]);
     expect(map.tracks.map((t) => t.speaker)).toEqual(['A', 'A']);

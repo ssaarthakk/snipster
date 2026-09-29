@@ -29,10 +29,18 @@ async function officialClip(url: string): Promise<OfficialClip> {
   return { url, words: asr.words.map((word) => word.text) };
 }
 
+const judgmentsOf = async (id: string) => ({
+  moments: await loadJudgments(id, 'moment'),
+  shorts: await loadJudgments(id, 'short'),
+});
+
 async function evaluateVideo(video: Video): Promise<EpisodeResult> {
   print(`\n== ${video.id} (${video.kind})`);
   const { id, kind } = video;
-  const steps = [...(await pipelineSteps(video.url, stepContext)), previewsStep(stepContext)];
+  const steps = [
+    ...(await pipelineSteps(video.url, stepContext, video.cam ?? null)),
+    previewsStep(stepContext),
+  ];
   const { jobDir, status } = await runJob(video.url, steps);
   if (status !== 'done') {
     return { id, kind, outcome: { error: status } };
@@ -41,7 +49,7 @@ async function evaluateVideo(video: Video): Promise<EpisodeResult> {
   for (const url of video.clips) {
     clips.push(await officialClip(url));
   }
-  return { id, kind, outcome: await evaluateJob(jobDir, await loadJudgments(id), clips) };
+  return { id, kind, outcome: await evaluateJob(jobDir, await judgmentsOf(id), clips) };
 }
 
 async function runEval(): Promise<number> {

@@ -1,0 +1,163 @@
+import { z } from 'zod';
+import type { Word } from './transcript.ts';
+
+// EDL intent (Claude) → render EDL (code). ADR-0004: Claude only writes word indices.
+
+const HOOK_MAX_S = 3.5;
+// Before tightening; pause and filler cuts shorten a Short by 10–30%.
+const RAW_MIN_S = 15;
+const RAW_MAX_S = 60;
+// Sentence punctuation at the end of a word, including closing quotes and Japanese marks.
+export const SENTENCE_END = /[.?!…。！？]["')\]]*$/;
+// A Short ends on a finished thought: sentence punctuation, or a clear pause after the last word.
+const END_PAUSE_S = 0.5;
+
+function endsThought(words: readonly Word[], last: Range | undefined): boolean {
+  const word = last ? words[last.to] : undefined;
+  const next = last ? words[last.to + 1] : undefined;
+  return !word || !next || SENTENCE_END.test(word.text) || next.start - word.end >= END_PAUSE_S;
+}
+
+type Range = { readonly from: number; readonly to: number };
+
+function rangeSeconds(words: readonly Word[], range: Range): number {
+  const first = words[range.from];
+  const last = words[range.to];
+  return first && last ? last.end - first.start : 0;
+}
+
+function checkRanges(words: readonly Word[], hook: Range | null, segments: readonly Range[]) {
+  const errors: string[] = [];
+  for (const r of [...(hook ? [hook] : []), ...segments]) {
+    if (r.from > r.to) {
+      errors.push(`range ${r.from}–${r.to} ends before it starts`);
+    }
+  }
+  segments.forEach((s, i) => {
+    const previous = segments[i - 1];
+    if (previous && s.from <= previous.to) {
+      errors.push(`segment ${s.from}–${s.to} must start after the previous one ends`);
+    }
+  });
+  if (hook && segments.some((s) => s.from <= hook.to && hook.from <= s.to)) {
+    errors.push('the hook plays once: the segments must not repeat its words');
+  }
+  if (!endsThought(words, segments.at(-1))) {
+    errors.push('end on a finished sentence: the last segment stops mid-sentence');
+  }
+  if (hook && rangeSeconds(words, hook) > HOOK_MAX_S) {
+    errors.push(`the hook is ${rangeSeconds(words, hook).toFixed(1)} s; keep it ≤ ${HOOK_MAX_S} s`);
+  }
+  const total = [...(hook ? [hook] : []), ...segments].reduce(
+    (sum, r) => sum + rangeSeconds(words, r),
+    0,
+  );
+  if (total < RAW_MIN_S || total > RAW_MAX_S) {
+    errors.push(
+      `hook + segments last ${total.toFixed(1)} s; keep them between ${RAW_MIN_S} and ${RAW_MAX_S} s`,
+    );
+  }
+  return errors;
+}
+
+function intentShape(index: z.ZodNumber) {
+  const range = z.object({ from: index, to: index });
+  return z.object({
+    // Not every ranked moment is Shorts material: a reason here means "don't make this Short".
+    skip: z.string().nullable(),
+    // Cold open: the punchiest line, played first, then the body.
+    hook: range.nullable(),
+    segments: z.array(range).min(1).max(5),
+    // On-screen text for the first seconds, only when it adds context or curiosity.
+    hookText: z.string().min(1).max(50).nullable(),
+    // The pause before these words stays (a beat before the key line).
+    keepPauses: z.array(index).max(4),
+    meta: z.object({
+      title: z.string().min(1).max(80),
+      description: z.string().max(500),
+      hashtags: z.array(z.string()).max(6),
+    }),
+    thumbnailWord: index,
+    why: z.string(),
+  });
+}
+
+export const EdlIntentSchema = intentShape(z.number().int());
+export type EdlIntent = z.infer<typeof EdlIntentSchema>;
+
+// Built per moment: indices are bounded to the words Claude was shown, and the refinements use
+// real word times, so an invalid edit goes back to Claude through runLlm's repair retry.
+export function designSchema(words: readonly Word[], window: Range) {
+  return intentShape(z.number().int().min(window.from).max(window.to)).superRefine(
+    (intent, ctx) => {
+      // A declined moment needs no valid edit.
+      if (intent.skip !== null) {
+        return;
+      }
+      for (const message of checkRanges(words, intent.hook, intent.segments)) {
+        ctx.addIssue({ code: 'custom', message });
+      }
+    },
+  );
+}
+
+// Render EDL: what ffmpeg follows. Source times in seconds; boxes in source pixels.
+const BoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() });
+export type Box = z.infer<typeof BoxSchema>;
+
+const LAYOUTS = ['single', 'split', 'stream', 'fallback'] as const;
+export type Layout = (typeof LAYOUTS)[number];
+
+const PieceSchema = z.object({
+  // Index into `inputs`: the source span this piece is trimmed from.
+  input: z.number().int(),
+  srcStart: z.number(),
+  srcEnd: z.number(),
+  layout: z.enum(LAYOUTS),
+  // single: [crop] · split: [top, bottom] · stream: [content, facecam] · fallback: []
+  crops: z.array(BoxSchema),
+  zoom: z.number(),
+  // Where captions sit (output px from the top), away from the faces of this layout.
+  captionY: z.number(),
+  // Top of the hook box when this piece opens the Short; also off the faces.
+  hookY: z.number(),
+});
+export type Piece = z.infer<typeof PieceSchema>;
+
+const CaptionWordSchema = z.object({
+  text: z.string(),
+  start: z.number(),
+  end: z.number(),
+  // Starts a new caption line (sentence start or a pause).
+  lineStart: z.boolean(),
+});
+export type CaptionWord = z.infer<typeof CaptionWordSchema>;
+
+export const RenderEdlSchema = z.object({
+  source: z.object({ width: z.number(), height: z.number() }),
+  // One seek per intent range (hook and each segment); pieces are trims inside them.
+  inputs: z.array(z.object({ srcStart: z.number(), srcEnd: z.number() })),
+  pieces: z.array(PieceSchema),
+  captions: z.array(CaptionWordSchema),
+  hookText: z.string().nullable(),
+  durationS: z.number(),
+  thumbnailS: z.number(),
+  meta: z.object({ title: z.string(), description: z.string(), hashtags: z.array(z.string()) }),
+});
+export type RenderEdl = z.infer<typeof RenderEdlSchema>;
+
+// shorts/index.json (design) and shorts/rendered.json (render): one entry per top-ranked moment.
+// A Short that Claude declined, could not design, or that compiles to an unusable edit keeps its
+// error; the others still ship. A failing ffmpeg run fails the step instead, so a rerun retries it.
+export const ShortsSchema = z.object({
+  shorts: z.array(
+    z.object({
+      nn: z.string(),
+      candidateId: z.string(),
+      error: z.string().nullable(),
+      durationS: z.number().optional(),
+      title: z.string().optional(),
+    }),
+  ),
+});
+export type Shorts = z.infer<typeof ShortsSchema>;

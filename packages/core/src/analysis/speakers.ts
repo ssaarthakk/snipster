@@ -8,6 +8,9 @@ const WORD_SLACK_S = 0.15;
 const MIN_SAMPLES = 5;
 // Mean frame-to-frame jawOpen change below this is a still mouth (blendshapes are 0..1).
 const MIN_MOVEMENT = 0.02;
+// Only one speaker talked while the face was visible: the moving mouth is probably theirs (the
+// camera usually shows the speaker), but a listener's mouth moves too, so nothing is contrasted.
+const UNCONTRASTED_CONFIDENCE = 0.3;
 
 type Candidate = { trackId: string; speaker: string; movement: number; confidence: number };
 
@@ -51,8 +54,10 @@ function candidates(words: readonly Word[], track: FaceTrack): Candidate[] {
     .filter((m) => m.movement >= MIN_MOVEMENT)
     .map((m) => {
       const others = means.filter((o) => o.speaker !== m.speaker).map((o) => o.movement);
-      const rival = others.length ? Math.max(...others) : 0;
-      return { trackId: track.id, ...m, confidence: (m.movement - rival) / m.movement };
+      const confidence = others.length
+        ? (m.movement - Math.max(...others)) / m.movement
+        : UNCONTRASTED_CONFIDENCE;
+      return { trackId: track.id, ...m, confidence };
     })
     .filter((c) => c.confidence > 0);
 }

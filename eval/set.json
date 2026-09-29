@@ -1,34 +1,42 @@
 {
   "episodes": [
     {
-      "id": "anime-voice-changer",
-      "url": "https://www.youtube.com/watch?v=_JXbvSTGPoo",
-      "kind": "tech tutorial",
-      "clips": []
+      "id": "caseoh-stream",
+      "url": "https://www.twitch.tv/videos/2312510004",
+      "kind": "gaming stream",
+      "clips": [],
+      "cam": {
+        "x": 0,
+        "y": 0.1,
+        "w": 0.2,
+        "h": 0.29
+      }
     },
     {
-      "id": "mrbeast-victims",
-      "url": "https://www.youtube.com/watch?v=snZDXjsLg3Y",
-      "kind": "commentary",
-      "clips": []
+      "id": "baelz-yakuza7",
+      "url": "https://www.youtube.com/watch?v=SfcOKSyA_B4",
+      "kind": "vtuber gaming stream",
+      "clips": [],
+      "cam": {
+        "x": 0.78,
+        "y": 0.56,
+        "w": 0.22,
+        "h": 0.44,
+        "avatar": true
+      }
     },
     {
-      "id": "ai-news",
-      "url": "https://www.youtube.com/watch?v=nX0fgBL3sIM",
-      "kind": "tech news",
-      "clips": []
-    },
-    {
-      "id": "jett-franzen",
-      "url": "https://www.youtube.com/watch?v=1t02F4pxLIE",
-      "kind": "commentary",
-      "clips": []
-    },
-    {
-      "id": "huberman-goggins",
-      "url": "https://www.youtube.com/watch?v=nDLb8_wgX50",
-      "kind": "podcast",
-      "clips": []
+      "id": "calli-zelda",
+      "url": "https://www.youtube.com/watch?v=K4akfqw3smE",
+      "kind": "vtuber gaming stream",
+      "clips": [],
+      "cam": {
+        "x": 0.72,
+        "y": 0.28,
+        "w": 0.25,
+        "h": 0.72,
+        "avatar": true
+      }
     }
   ]
 }

@@ -1,0 +1,219 @@
+{
+  "ratings": [
+    {
+      "spans": [
+        {
+          "start": 7175.467333333334,
+          "end": 7178.066666666667
+        },
+        {
+          "start": 7179.866666666667,
+          "end": 7185.766666666666
+        },
+        {
+          "start": 7187.1,
+          "end": 7193.197666666666
+        },
+        {
+          "start": 7197.249333333333,
+          "end": 7203.166666666667
+        },
+        {
+          "start": 7205.8,
+          "end": 7219.1
+        },
+        {
+          "start": 7225.466666666666,
+          "end": 7231.933333333333
+        }
+      ],
+      "rating": "good",
+      "note": "Nice storyline, nice catch, Good ending, the character placing is little off center to the right but that is good and fixable,",
+      "ratedAt": "2026-09-29T20:46:06.952Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 4722.233333333334,
+          "end": 4725.733333333334
+        },
+        {
+          "start": 4734.7,
+          "end": 4741.4
+        },
+        {
+          "start": 4744.433333333333,
+          "end": 4752
+        },
+        {
+          "start": 4753.466666666666,
+          "end": 4768.033333333334
+        }
+      ],
+      "rating": "good",
+      "note": "Again good one, good story, good ending",
+      "ratedAt": "2026-09-29T20:47:14.640Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 912.2023333333334,
+          "end": 914.2566666666667
+        },
+        {
+          "start": 895.9,
+          "end": 905.5333333333333
+        },
+        {
+          "start": 907.5,
+          "end": 909.4
+        },
+        {
+          "start": 919.6666666666666,
+          "end": 923.8
+        },
+        {
+          "start": 933.9,
+          "end": 948.2
+        }
+      ],
+      "rating": "ok",
+      "note": "Good story but not a catchy start, good ending though, again the character framing is little off",
+      "ratedAt": "2026-09-29T20:48:02.324Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 4049.633333333333,
+          "end": 4053.8
+        },
+        {
+          "start": 4058.0333333333333,
+          "end": 4060.0333333333333
+        },
+        {
+          "start": 4063.633333333333,
+          "end": 4076.0333333333333
+        }
+      ],
+      "rating": "good",
+      "note": "Nice catch, good context and story,",
+      "ratedAt": "2026-09-29T20:48:21.970Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 11436.566666666668,
+          "end": 11465.166666666666
+        },
+        {
+          "start": 11814.966666666667,
+          "end": 11828.9
+        }
+      ],
+      "rating": "ok",
+      "note": "Good one, but i am not sure if this will perform but the cuts are nice and better but at the end the framing is completely off for the character",
+      "ratedAt": "2026-09-29T20:49:06.499Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 598.1666666666666,
+          "end": 601.5256666666667
+        },
+        {
+          "start": 562.7703333333334,
+          "end": 568.8
+        },
+        {
+          "start": 583.2,
+          "end": 587.5666666666667
+        },
+        {
+          "start": 592.4333333333333,
+          "end": 594.7
+        },
+        {
+          "start": 601.4723333333334,
+          "end": 609.1
+        },
+        {
+          "start": 611.4666666666667,
+          "end": 616.0666666666667
+        }
+      ],
+      "rating": "ok",
+      "note": "Felt out of context, no hook, Ending is normal and finished so that is good",
+      "ratedAt": "2026-09-29T20:51:36.633Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 912.2023333333334,
+          "end": 914.2566666666667
+        },
+        {
+          "start": 898.8666666666667,
+          "end": 905.5333333333333
+        },
+        {
+          "start": 919.6666666666666,
+          "end": 929.5333333333333
+        },
+        {
+          "start": 933.9,
+          "end": 938.1333333333333
+        },
+        {
+          "start": 942.0333333333333,
+          "end": 951.3333333333334
+        }
+      ],
+      "rating": "ok",
+      "note": "Average content i would say and the character should be centered but if it from the video and cant be fixed then its alright",
+      "ratedAt": "2026-09-29T21:54:56.279Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 471,
+          "end": 474.96666666666664
+        },
+        {
+          "start": 480.1,
+          "end": 486.4
+        },
+        {
+          "start": 497.3,
+          "end": 507.93333333333334
+        },
+        {
+          "start": 521.3666666666667,
+          "end": 525.7
+        }
+      ],
+      "rating": "bad",
+      "note": "Average content i would say and the character should be centered but if it from the video and cant be fixed then its alright",
+      "ratedAt": "2026-09-29T21:55:05.796Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 11436.566666666668,
+          "end": 11441.133333333333
+        },
+        {
+          "start": 11446.2,
+          "end": 11465.166666666666
+        },
+        {
+          "start": 11471.166666666666,
+          "end": 11483.5
+        }
+      ],
+      "rating": "good",
+      "note": "Nice hook, good content and end",
+      "ratedAt": "2026-09-29T21:55:46.758Z"
+    }
+  ]
+}

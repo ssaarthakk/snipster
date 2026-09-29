@@ -1,11 +1,12 @@
 // Title, description and channel: discovery reads them to know what kind of video this is and
 // to name the speakers (product-plan §6 S5).
 import { join, parse } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { Metadata } from '@snipster/shared';
 import { z } from 'zod';
+import { ProcessError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { writeJson } from '../json-file.ts';
-import { runChecked } from '../proc.ts';
 import type { WorkerContext } from '../worker.ts';
 import { isUrl } from './fetch.ts';
 
@@ -17,9 +18,69 @@ const InfoSchema = z.looseObject({
   upload_date: z.string().nullish(),
 });
 
-async function youTubeMetadata(ctx: WorkerContext, url: string): Promise<Metadata> {
+// YouTube answers "429 Too Many Requests" for a while after many requests from one address;
+// waiting usually clears it.
+const RATE_LIMIT_WAITS_S = [20, 60];
+
+// Network edges, injectable for tests.
+export type MetadataDeps = {
+  readonly sleep: (seconds: number) => Promise<void>;
+  readonly getJson: (url: string) => Promise<unknown>;
+};
+const liveDeps: MetadataDeps = {
+  sleep: (seconds) => delay(seconds * 1000),
+  getJson: async (url) => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    if (!response.ok) {
+      throw new ProcessError(`${url} answered ${response.status}`);
+    }
+    return response.json();
+  },
+};
+
+// When YouTube blocks yt-dlp ("confirm you're not a bot", lasting 429s), its public oEmbed
+// endpoint still gives the title and channel: enough for discovery (no description).
+const OEmbedSchema = z.looseObject({ title: z.string(), author_name: z.string() });
+const isYouTube = (url: string) => /(^|\.)(youtube\.com|youtu\.be)$/i.test(new URL(url).hostname);
+
+async function oEmbedMetadata(url: string, deps: MetadataDeps): Promise<Metadata> {
+  const endpoint = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`;
+  const info = OEmbedSchema.parse(await deps.getJson(endpoint));
+  return { title: info.title, description: '', channel: info.author_name, uploadDate: null };
+}
+
+export async function youTubeMetadata(
+  ctx: WorkerContext,
+  url: string,
+  deps: MetadataDeps = liveDeps,
+): Promise<Metadata> {
+  try {
+    return await ytDlpMetadata(ctx, url, deps);
+  } catch (error) {
+    if (!isYouTube(url)) {
+      throw error;
+    }
+    ctx.log(`yt-dlp could not read the video details (${String(error)}); using YouTube oEmbed`);
+    return oEmbedMetadata(url, deps);
+  }
+}
+
+async function ytDlpMetadata(ctx: WorkerContext, url: string, { sleep }: MetadataDeps) {
   const args = ['--dump-single-json', '--skip-download', '--no-playlist', url];
-  const result = await runChecked(ctx.run, ctx.ytDlp, args, { timeoutMs: 5 * 60_000 });
+  const options = { timeoutMs: 5 * 60_000 };
+  let result = await ctx.run(ctx.ytDlp, args, options);
+  for (const wait of RATE_LIMIT_WAITS_S) {
+    if (result.code === 0 || !/HTTP Error 429/.test(result.stderr)) {
+      break;
+    }
+    ctx.log(`YouTube rate limit (429); retrying in ${wait} s`);
+    await sleep(wait);
+    result = await ctx.run(ctx.ytDlp, args, options);
+  }
+  if (result.code !== 0) {
+    const reason = result.stderr.trim().split('\n').at(-1) ?? `exit ${result.code}`;
+    throw new ProcessError(`${ctx.ytDlp} failed (exit ${result.code}): ${reason}`);
+  }
   const info = InfoSchema.parse(JSON.parse(result.stdout));
   return {
     title: info.title,

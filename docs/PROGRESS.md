@@ -1,7 +1,82 @@
 # Progress
 
 ## Current phase
-Phase 3 – from moments to Shorts (not started). Phase 2 is done; its eval baseline is below.
+Phase 3 – from moments to Shorts: built and green (plan: docs/plans/2026-09-28-phase-3-shorts.md). Not committed.
+
+**2026-09-30 ratings of the 18 Shorts:** CaseOh 1 Good / 4 OK, Baelz 3 Good / 2 OK, Calli 2 Good / 1 OK / 1 Bad (earlier round: 01 and 04 Good). No Short felt forced, so the potential threshold is not needed yet. The user sees potential in both niches.
+- CaseOh's OKs were framing: gameplay "shots" last up to an hour (no camera cuts), and a game character's face 20+ minutes away made the whole stretch count as the full-screen cam, dropping his facecam. Fixed: only faces within 60 s of the piece count (render v14).
+- Calli's avatar sat right of center: her cam box was tightened to the avatar. Baelz 05's centered avatar is in the source stream.
+- Captions a little smaller (size 56, outline 3) so they don't steal the focus.
+- Still open: two endings felt cut off (Baelz 02, CaseOh 03); a few hooks were "normal".
+- The user asked whether to post both niches on one channel; the answer was separate channels (niche audiences), with posting still a later phase.
+- Before the commit, the simplifier and a code review ran. Applied:
+  - one `renderedShorts` reader shared by the eval and the judge page;
+  - Claude failures other than a twice-invalid answer (`SchemaError`) fail the design step, so a rerun retries it instead of caching a Short-less job;
+  - one `SENTENCE_END`;
+  - captions strip line breaks;
+  - loudnorm and WAV format errors carry context;
+  - the YouTube host check is anchored;
+  - the CLI lists declined Shorts.
+- Deferred:
+  - ASR chunk edges: a word crossing a 30-minute cut can be split; overlap the chunks by a few seconds;
+  - an oEmbed fallback is cached for good: the job keeps no description.
+
+**2026-09-30 (later): 18 Shorts ready to rate.** Kai (IRL) was dropped; the eval set is CaseOh, Baelz and Calli.
+- From the user's choices:
+  - clean captions: natural case, only the spoken word highlighted, no pop or emphasis colours;
+  - the title text only when it adds something (`hookText` may be null);
+  - Claude may decline a moment that is not Shorts material (`skip`), and discovery returns fewer, stronger candidates. This round Claude declined none. If Shorts still feel forced, next is a 1–10 Shorts-potential score with a code threshold (≥ 7).
+  - captions are hidden for words the transcription is unsure about (wrong English over Japanese speech);
+  - VTuber cam boxes are marked `avatar` (always the stream layout); facecam channels look for a full-screen face across the whole shot again (render v13), which fixes CaseOh's Just Chatting flipping to the dashboard.
+- Next: the user rates (`node packages/daemon/src/eval.ts judge`); then commit Phase 3.
+
+**2026-09-30: 24 Shorts ready to rate.** The eval set is Kai, CaseOh, Baelz (Yakuza 7) and Calli (Zelda), with cam boxes for CaseOh, Baelz and Calli.
+- Changes from the user's ratings:
+  - the audio bleep was removed (caption masking kept);
+  - stories are finished, up to 45 s;
+  - the stream layout: the cam crop stays inside the cam box, side-column layouts center the game, and hidden faces are looked for only within 8 s.
+- Robustness:
+  - metadata retries a 429, then falls back to YouTube oEmbed when YouTube's bot check blocks yt-dlp;
+  - reaping is disabled via `CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1` (low-memory stops).
+- Next: the user rates (`node packages/daemon/src/eval.ts judge`); then commit Phase 3.
+- Later:
+  - yt-dlp cookies for YouTube's bot check (Phase 7);
+  - chunked diarization for long streams;
+  - faster shots on 60 fps.
+
+**2026-09-29 ratings of the stream Shorts:**
+
+| Source | Good | OK | Bad |
+|---|---|---|---|
+| CaseOh (gaming) | 5 | 1 | 0 |
+| Kai (IRL) | 0 | 3 | 3 |
+| Goggins | 1 | 2 | 6 |
+| ASMR | 0 | 2 | 0 |
+
+- Gaming streams win. Focus: gaming streamers and VTubers.
+- The eval set is now CaseOh and Kai; an English VTuber VOD from the user is still needed. (The first VTuber link was a Japanese clip compilation by another clipper, so it was not used.)
+- Added since:
+  - swearing masked in captions and bleeped in the audio;
+  - edits must end on a finished sentence, and the Short holds 0.4 s and fades out;
+  - a context rule in the design prompt.
+- CaseOh and Kai were redesigned and re-rendered (12 Shorts). Next: the user rates them; then commit Phase 3.
+
+**Stopped again 2026-09-29 (low memory, during Ironmouse):** CaseOh finished (6 Shorts).
+- Its gaming parts used the fallback layout: the dim top-left facecam was too small for MediaPipe.
+- Fixed with a per-channel `cam` box (eval/set.json; later the Sources settings). With a cam box and no large face on screen, the stream layout is used.
+- Ironmouse was dropped: the VOD was still live (a 24/7 subathon, now 19 h; older VODs are 43–47 h). The fetch step now refuses live streams (`--match-filter !is_live`).
+- Next, when the user asks: `pnpm eval` re-renders CaseOh with its cam box (no Claude calls). Then the user rates. A VTuber with 2–4 h VODs is still needed.
+- Speed debt: shots (scdet) took 30 min on a 4.4 h 60 fps stream; sample fewer frames or decode on the GPU.
+
+**Stopped 2026-09-29 (low memory):** Claude Code stopped `pnpm eval` because the PC ran critically low on RAM while it transcribed CaseOh's 4.4 h stream.
+- The transcribe step now works in 30-minute chunks (constant memory); verified on Kai's 1 h stream: same words ±1%, faster.
+- Done: asr, kaicenat (6 Shorts), huberman-goggins (redesigned). Next: caseoh from transcribe, then ironmouse. Restart only when the user asks.
+
+**Earlier pause:** `pnpm eval` on the stream set (eval/set.json) was stopped during Kai Cenat's download; the partial download resumes.
+- asmr-girlfriend is done: 2 Shorts. All its speech is in the first 10 min.
+- huberman-goggins has 6 rated Shorts (1 good, 1 ok, 4 bad). Its design reruns because the design prompt changed.
+- Remaining: kaicenat-short-stream, caseoh-stream, ironmouse-mouseathon.
+- Resume with `pnpm eval`. Then the user rates the Shorts (`pnpm eval judge`); tune on the ratings; commit Phase 3.
 
 ## Next task
 1. Research what makes clip Shorts perform: hooks, length, structure, retention, clip-friendly niches. The findings go in docs/research/.

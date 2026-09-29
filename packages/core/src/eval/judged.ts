@@ -27,6 +27,7 @@ type RankedCandidate = { readonly spans: readonly Span[]; readonly lenses: reado
 export type JudgedScore = {
   readonly candidates: number;
   readonly rated: number;
+  readonly top3: readonly [value: number, rated: number];
   readonly top5: readonly [value: number, rated: number];
   readonly top8: readonly [value: number, rated: number];
   // Pairs rated differently: how many the ranking orders the way you do.
@@ -63,6 +64,7 @@ export function scoreJudged(ranked: readonly RankedCandidate[], judgments: Judgm
   return {
     candidates: ranked.length,
     rated: valueAndCount(values)[1],
+    top3: valueAndCount(values.slice(0, 3)),
     top5: valueAndCount(values.slice(0, 5)),
     top8: valueAndCount(values.slice(0, 8)),
     agreement: agreement(values),

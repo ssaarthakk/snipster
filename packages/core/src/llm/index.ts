@@ -1,6 +1,6 @@
 // Single entry point for every Claude call in the product.
 import { z } from 'zod';
-import { LlmError } from '../errors.ts';
+import { SchemaError } from '../errors.ts';
 import { type Runner, runProcess } from '../proc.ts';
 import { type Effort, runClaudeCli } from './claude-cli.ts';
 
@@ -43,7 +43,7 @@ export async function runLlm<T>(request: LlmRequest<T>, run: Runner = runProcess
   if (second.success) {
     return second.data;
   }
-  throw new LlmError(
+  throw new SchemaError(
     `Claude output did not match the schema twice:\n${z.prettifyError(second.error)}`,
   );
 }

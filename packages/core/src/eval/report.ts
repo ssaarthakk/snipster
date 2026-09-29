@@ -31,12 +31,13 @@ function totalJudged(scores: readonly JudgedScore[]): JudgedScore {
     (sum, s) => ({
       candidates: sum.candidates + s.candidates,
       rated: sum.rated + s.rated,
+      top3: add(sum.top3, s.top3),
       top5: add(sum.top5, s.top5),
       top8: add(sum.top8, s.top8),
       agreement: add(sum.agreement, s.agreement),
       byLens: LENSES.map((_, i) => add(sum.byLens[i] ?? zero, s.byLens[i] ?? zero)),
     }),
-    { candidates: 0, rated: 0, top5: zero, top8: zero, agreement: zero, byLens: [] },
+    { candidates: 0, rated: 0, top3: zero, top5: zero, top8: zero, agreement: zero, byLens: [] },
   );
 }
 
@@ -47,6 +48,30 @@ const judgedCells = (s: JudgedScore) => [
   rate(s.agreement),
   ...s.byLens.map(rate),
 ];
+
+// Finished Shorts (at most 6 per video, so 'All' is the top 8 figure).
+function shortsSection(
+  scored: readonly { id: string; kind: string; eval: EpisodeEval }[],
+): string[] {
+  const withShorts = scored.flatMap((r) => (r.eval.shorts ? [{ ...r, score: r.eval.shorts }] : []));
+  if (!withShorts.length) {
+    return [];
+  }
+  const cells = (s: JudgedScore) => [
+    `${s.rated}/${s.candidates}`,
+    rate(s.top8),
+    rate(s.top3),
+    rate(s.agreement),
+  ];
+  const rows = withShorts.map((r) => [r.id, r.kind, ...cells(r.score)]);
+  const total = ['**Total**', '', ...cells(totalJudged(withShorts.map((r) => r.score)))];
+  return [
+    '## Finished Shorts',
+    '',
+    ...table(['Video', 'Kind', 'Rated', 'All', 'Top 3', 'Agreement'], [...rows, total]),
+    '',
+  ];
+}
 
 function totalOfficial(scores: readonly EpisodeScore[]): EpisodeScore {
   const sum = (pick: (s: EpisodeScore) => number) => scores.reduce((n, s) => n + pick(s), 0);
@@ -100,7 +125,10 @@ export function formatReport(results: readonly EpisodeResult[], date: string): s
   return [
     `# Eval ${date}`,
     '',
-    'Your ratings: Good = 1, OK = ½, Bad = 0. Top 5/8 = average rating of the rated clips the ranking put there (count in brackets). Agreement = rated pairs the ranking orders the way you do. Lens columns = average rating of clips that lens found.',
+    'Your ratings: Good = 1, OK = ½, Bad = 0. Top N = average rating of the rated items the ranking put there (count in brackets). Agreement = rated pairs the ranking orders the way you do. Lens columns = average rating of moments that lens found.',
+    '',
+    ...shortsSection(scored),
+    '## Raw moments',
     '',
     ...table(header, [...rows, total]),
     ...officialSection(scored),

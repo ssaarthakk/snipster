@@ -46,7 +46,8 @@ export function discoverSchema(sentenceCount: number) {
   });
 }
 export const DiscoverOutputSchema = discoverSchema(Number.MAX_SAFE_INTEGER);
-export type Candidate = z.infer<typeof DiscoverOutputSchema>['candidates'][number];
+export type DiscoverOutput = z.infer<typeof DiscoverOutputSchema>;
+export type Candidate = DiscoverOutput['candidates'][number];
 
 const SpanSchema = z.object({ start: z.number(), end: z.number() });
 export type Span = z.infer<typeof SpanSchema>;
@@ -105,6 +106,17 @@ export const RankingSchema = z.object({
 });
 export type Ranking = z.infer<typeof RankingSchema>;
 
+const unit = z.number().min(0).max(1);
+const CamBoxSchema = z.object({
+  x: unit,
+  y: unit,
+  w: unit,
+  h: unit,
+  // A VTuber avatar never goes full screen: large faces on screen are game characters.
+  avatar: z.boolean().optional(),
+});
+export type CamBox = z.infer<typeof CamBoxSchema>;
+
 // eval/set.json: the videos the eval runs on (product-plan §13).
 export const EvalSetSchema = z.object({
   episodes: z.array(
@@ -115,6 +127,9 @@ export const EvalSetSchema = z.object({
       kind: z.string(),
       // Optional second signal: the creator's own Shorts cut from this video.
       clips: z.array(z.url()).default([]),
+      // A streamer's facecam or a VTuber's avatar (0..1 of the frame). Channels keep their overlay
+      // in one place, and a small or anime face is too hard to detect reliably.
+      cam: CamBoxSchema.optional(),
     }),
   ),
 });
@@ -138,9 +153,15 @@ export const JudgmentsSchema = z.object({
 export type Judgments = z.infer<typeof JudgmentsSchema>;
 
 // POST body of the local judge page (`pnpm eval judge`).
+// What is rated: a raw moment (Phase 2 previews) or a finished Short (Phase 3).
+const JUDGED_KINDS = ['moment', 'short'] as const;
+export type JudgedKind = (typeof JUDGED_KINDS)[number];
+
 export const RateRequestSchema = z.object({
   video: z.string(),
-  candidate: z.string(),
+  kind: z.enum(JUDGED_KINDS),
+  // Candidate id (c03) for a moment, rank number (02) for a Short.
+  item: z.string(),
   rating: z.enum(RATINGS),
   note: z.string().max(1000),
 });

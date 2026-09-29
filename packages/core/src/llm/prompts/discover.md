@@ -9,5 +9,5 @@ Your lens for this pass:
 
 Speakers: {speakerTask}
 
-Transcript ({sentenceCount} sentences, indices 0–{lastIndex}):
+Transcript (sentences {firstIndex}–{lastIndex}{part}):
 {transcript}

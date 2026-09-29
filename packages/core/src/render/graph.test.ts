@@ -1,0 +1,124 @@
+import type { Piece, RenderEdl } from '@snipster/shared';
+import { describe, expect, it } from 'vitest';
+import { loudnessArgs, parseLoudness } from './audio.ts';
+import { renderArgs, videoChains, zoomed } from './graph.ts';
+
+const piece = (
+  input: number,
+  srcStart: number,
+  srcEnd: number,
+  extra: Partial<Piece> = {},
+): Piece => ({
+  input,
+  srcStart,
+  srcEnd,
+  layout: 'single',
+  crops: [{ x: 600, y: 0, w: 606, h: 1080 }],
+  zoom: 1,
+  captionY: 1340,
+  hookY: 1060,
+  ...extra,
+});
+
+const edl: RenderEdl = {
+  source: { width: 1920, height: 1080 },
+  inputs: [
+    { srcStart: 100, srcEnd: 103 },
+    { srcStart: 40, srcEnd: 60 },
+  ],
+  pieces: [
+    piece(0, 100, 103),
+    piece(1, 40, 44),
+    piece(1, 44.5, 48, { zoom: 1.1 }),
+    piece(1, 50, 60, { layout: 'fallback', crops: [] }),
+  ],
+  captions: [],
+  hookText: 'Hook',
+  durationS: 20.5,
+  thumbnailS: 2,
+  meta: { title: 'T', description: '', hashtags: [] },
+};
+
+const files = { ass: 'shorts/01.ass', fontsDir: 'fonts', output: 'shorts/01.mp4' };
+const loudness = {
+  input_i: '-20.1',
+  input_tp: '-3.2',
+  input_lra: '5.0',
+  input_thresh: '-30.4',
+  target_offset: '0.3',
+};
+
+describe('videoChains', () => {
+  const chains = videoChains(edl, files);
+
+  it('seeks once per input and trims each piece relative to its input', () => {
+    expect(chains).toContain('[1:v]split=3[v1_0][v1_1][v1_2]');
+    expect(chains).toContain('[v1_1]trim=start=4.500:end=8.000,setpts=PTS-STARTPTS[r2]');
+  });
+
+  it('crops a single-layout piece, zoomed in for the punch-in', () => {
+    expect(chains).toContain('[r2]crop=550:980:628:50,scale=1080:1920[l2]');
+  });
+
+  it('fits a fallback piece over a blurred full-screen copy', () => {
+    expect(chains.some((c) => c.includes('boxblur') && c.startsWith('[f3]'))).toBe(true);
+  });
+
+  it('concatenates every piece and burns in the captions last', () => {
+    expect(chains.at(-2)).toBe('[vp0][vp1][vp2][vp3]concat=n=4:v=1:a=0[vcat]');
+    expect(chains.at(-1)).toBe('[vcat]ass=shorts/01.ass:fontsdir=fonts[vout]');
+  });
+});
+
+describe('renderArgs', () => {
+  const args = renderArgs(edl, files, loudness, 'h264_nvenc');
+
+  it('reads video then audio inputs with the same seeks', () => {
+    expect(args.join(' ')).toContain(
+      '-ss 100.000 -t 3.000 -i source.mp4 -ss 40.000 -t 20.000 -i source.mp4 -ss 100.000 -t 3.000 -i audio_48k.wav',
+    );
+  });
+
+  it('fades each audio piece, then normalizes with the measured loudness', () => {
+    const graph = args[args.indexOf('-filter_complex') + 1] ?? '';
+    expect(graph).toContain('[3:a]asplit=3[a1_0][a1_1][a1_2]');
+    expect(graph).toContain('afade=t=in:d=0.008,afade=t=out:st=3.492:d=0.008[ap2]');
+    expect(graph).toContain('measured_I=-20.1');
+  });
+
+  it('encodes 30 fps H.264 with fast start', () => {
+    expect(args.join(' ')).toContain('-c:v h264_nvenc');
+    expect(args.slice(-3)).toEqual(['-movflags', '+faststart', 'shorts/01.mp4']);
+  });
+});
+
+describe('loudness', () => {
+  it('measures loudness from the audio cuts alone', () => {
+    expect(loudnessArgs(edl).join(' ')).not.toContain('source.mp4');
+  });
+
+  it('reads the JSON that loudnorm prints last', () => {
+    const stderr = `[Parsed_loudnorm_0 @ 0x1]\n{\n "input_i" : "-20.1", "input_tp" : "-3.2", "input_lra" : "5.0", "input_thresh" : "-30.4", "output_i": "-14", "target_offset" : "0.3"\n}\n`;
+    expect(parseLoudness(stderr)).toEqual(loudness);
+  });
+});
+
+describe('zoomed', () => {
+  it('shrinks the crop around its center to even sizes', () => {
+    expect(zoomed({ x: 600, y: 0, w: 606, h: 1080 }, 1.1)).toEqual({
+      x: 628,
+      y: 50,
+      w: 550,
+      h: 980,
+    });
+  });
+});
+
+describe('ending', () => {
+  it('fades the audio out over the last quarter second, with no tone mixed in', () => {
+    const graph = renderArgs(edl, files, loudness, 'libx264');
+    const complex = graph[graph.indexOf('-filter_complex') + 1] ?? '';
+    expect(complex).toContain('[acat]afade=t=out:st=20.250:d=0.25,loudnorm=');
+    expect(complex).not.toContain('sine=');
+  });
+});

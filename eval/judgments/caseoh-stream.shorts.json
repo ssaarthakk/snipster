@@ -1,0 +1,334 @@
+{
+  "ratings": [
+    {
+      "spans": [
+        {
+          "start": 306.70533333333333,
+          "end": 317.9
+        },
+        {
+          "start": 329,
+          "end": 335.76666666666665
+        },
+        {
+          "start": 343,
+          "end": 344.86466666666666
+        },
+        {
+          "start": 355.6,
+          "end": 364.3666666666667
+        }
+      ],
+      "rating": "ok",
+      "note": "Nice one but kind of a middle of conversattion",
+      "ratedAt": "2026-09-29T15:07:39.832Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 1422.9333333333334,
+          "end": 1425.9333333333334
+        },
+        {
+          "start": 1391.4666666666667,
+          "end": 1394.1
+        },
+        {
+          "start": 1415.2,
+          "end": 1420.1666666666667
+        },
+        {
+          "start": 1444.3333333333333,
+          "end": 1453.4666666666667
+        },
+        {
+          "start": 1479.4333333333334,
+          "end": 1493.9333333333334
+        }
+      ],
+      "rating": "good",
+      "note": "Good one, him making fun can be viral",
+      "ratedAt": "2026-09-29T15:08:05.093Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 1085.2666666666667,
+          "end": 1102.2666666666667
+        },
+        {
+          "start": 1128.7,
+          "end": 1132.2666666666667
+        },
+        {
+          "start": 1142.2333333333333,
+          "end": 1144.5666666666666
+        },
+        {
+          "start": 1159.5333333333333,
+          "end": 1161.8666666666666
+        },
+        {
+          "start": 1168.1333333333334,
+          "end": 1170.8333333333333
+        }
+      ],
+      "rating": "good",
+      "note": "Good one, him doing bullshit can be good content",
+      "ratedAt": "2026-09-29T15:08:28.794Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 14210.2,
+          "end": 14219.933333333332
+        },
+        {
+          "start": 14282.336333333333,
+          "end": 14288.4
+        },
+        {
+          "start": 14296.533333333333,
+          "end": 14312.3
+        },
+        {
+          "start": 14318.066666666668,
+          "end": 14321.5
+        },
+        {
+          "start": 14336.966666666667,
+          "end": 14343.166666666666
+        }
+      ],
+      "rating": "good",
+      "note": "Good hook at the start, him screaming definitely caught my attention",
+      "ratedAt": "2026-09-29T15:08:48.740Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 13565.533333333333,
+          "end": 13572.7
+        },
+        {
+          "start": 13581.166666666666,
+          "end": 13586.366666666667
+        },
+        {
+          "start": 13590.533333333333,
+          "end": 13601.166666666666
+        },
+        {
+          "start": 13630.366666666667,
+          "end": 13636.233333333334
+        }
+      ],
+      "rating": "good",
+      "note": "Him making fun can be good, also the short formatting is good too",
+      "ratedAt": "2026-09-29T15:09:14.533Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 1085.2666666666667,
+          "end": 1102.2666666666667
+        },
+        {
+          "start": 1112.5666666666666,
+          "end": 1120.3666666666666
+        },
+        {
+          "start": 1142.2333333333333,
+          "end": 1146.3666666666666
+        },
+        {
+          "start": 1159.5333333333333,
+          "end": 1161.8666666666666
+        },
+        {
+          "start": 1168.1333333333334,
+          "end": 1171.2
+        }
+      ],
+      "rating": "ok",
+      "note": "Good one nice catch, remove the sound effect like blast and stuff is it is you that is adding it, do not bleep curse words",
+      "ratedAt": "2026-09-29T15:41:01.206Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 1422.9333333333334,
+          "end": 1425.9333333333334
+        },
+        {
+          "start": 1380.8,
+          "end": 1384.6666666666667
+        },
+        {
+          "start": 1415.2,
+          "end": 1420.1666666666667
+        },
+        {
+          "start": 1444.3333333333333,
+          "end": 1468.2
+        },
+        {
+          "start": 1479.4333333333334,
+          "end": 1494.3
+        }
+      ],
+      "rating": "ok",
+      "note": "good hook, good story, and good framing, kind of incomplete ending",
+      "ratedAt": "2026-09-29T20:56:53.331Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 6464.633333333333,
+          "end": 6467.7
+        },
+        {
+          "start": 6452.033333333334,
+          "end": 6464.3
+        },
+        {
+          "start": 6468.033333333334,
+          "end": 6469.633333333333
+        },
+        {
+          "start": 6490.866666666667,
+          "end": 6492.566666666667
+        }
+      ],
+      "rating": "good",
+      "note": "Good hook, and framing and ending and story, nice",
+      "ratedAt": "2026-09-29T20:56:54.021Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 14210.2,
+          "end": 14211.933333333332
+        },
+        {
+          "start": 14282.336333333333,
+          "end": 14288.4
+        },
+        {
+          "start": 14296.533333333333,
+          "end": 14313.833333333334
+        },
+        {
+          "start": 14329.4,
+          "end": 14343.5
+        }
+      ],
+      "rating": "good",
+      "note": "good hook, he screamed so that might be hook and then the further dialogue adds humour, and nice framing",
+      "ratedAt": "2026-09-29T20:57:25.136Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 6452.033333333334,
+          "end": 6483.333333333333
+        },
+        {
+          "start": 6491.333333333333,
+          "end": 6492.566666666667
+        }
+      ],
+      "rating": "ok",
+      "note": "Wasn't there caseoh face before in this now it is gone?",
+      "ratedAt": "2026-09-29T21:48:42.115Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 400.3333333333333,
+          "end": 445.5
+        },
+        {
+          "start": 474.6666666666667,
+          "end": 481.26666666666665
+        }
+      ],
+      "rating": "ok",
+      "note": "Can be good short, nice hook and story but ending felt off",
+      "ratedAt": "2026-09-29T21:49:28.969Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 9760.6,
+          "end": 9769.133333333333
+        },
+        {
+          "start": 9775.933333333332,
+          "end": 9780.466666666667
+        },
+        {
+          "start": 9796.066666666668,
+          "end": 9798.166666666666
+        },
+        {
+          "start": 9806.966666666667,
+          "end": 9819.066666666668
+        },
+        {
+          "start": 9824.366666666667,
+          "end": 9845.766666666666
+        }
+      ],
+      "rating": "ok",
+      "note": "Good short, but can the caseoh face be included here if it is availble?",
+      "ratedAt": "2026-09-29T21:49:58.270Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 7312.266666666666,
+          "end": 7317.333333333333
+        },
+        {
+          "start": 7330.033333333334,
+          "end": 7333.166666666667
+        },
+        {
+          "start": 7346.733333333334,
+          "end": 7363.7
+        },
+        {
+          "start": 7378.766666666666,
+          "end": 7385.3
+        },
+        {
+          "start": 7390.3,
+          "end": 7393
+        }
+      ],
+      "rating": "good",
+      "note": "Nice hook and story, but can caseoh face be included here if possible?",
+      "ratedAt": "2026-09-29T21:50:32.353Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 13022.733333333334,
+          "end": 13035.766666666666
+        },
+        {
+          "start": 13036.033333333333,
+          "end": 13046.333333333334
+        },
+        {
+          "start": 13074.404333333334,
+          "end": 13081.466666666667
+        }
+      ],
+      "rating": "ok",
+      "note": "Normal hook, but good content and ending",
+      "ratedAt": "2026-09-29T21:51:01.660Z"
+    }
+  ]
+}

@@ -198,37 +198,32 @@ jobs/<jobId>/
 
 Claude never writes timestamps or crop geometry. It writes an **EDL intent** keyed by **global word indices** from `transcript.json`. A pure compiler (`core/src/edl/compile.ts`) turns the intent into the **render EDL** that ffmpeg follows.
 
-**EDL intent (Claude writes this):**
+**EDL intent (Claude writes this; one per Short):**
 
 ```json
 {
-  "clip_id": "03",
-  "teaser": { "from_word": 2291, "to_word": 2299 },
+  "hook": { "from": 2291, "to": 2299 },
   "segments": [
-    { "from_word": 2210, "to_word": 2236 },
-    { "from_word": 2241, "to_word": 2305 }
+    { "from": 2210, "to": 2236 },
+    { "from": 2241, "to": 2305 }
   ],
-  "shot_overrides": [
-    { "at_word": 2262, "layout": "split", "faces": ["track_3", "track_5"], "why": "reaction matters" }
-  ],
-  "zooms": [ { "at_word": 2270, "scale": 1.15 } ],
-  "emphasis_words": [2214, 2272, 2273],
-  "hook_overlay": { "text": "10 investors said no", "until_word": 2216 },
-  "sfx": [ { "at_word": 2210, "name": "whoosh" } ],
-  "filler_cuts": { "approve": [0, 1, 3], "reject": [2] },
+  "hookText": "10 investors said no",
+  "emphasis": [2214, 2272, 2273],
+  "keepPauses": [2272],
   "meta": {
     "title": "The brutal truth about raising money",
     "description": "…",
-    "hashtags": ["#Shorts", "#startups", "#fundraising"],
-    "thumbnail_word": 2272
+    "hashtags": ["#shorts", "#startups", "#fundraising"]
   },
-  "why": "Strong contrarian hook, clear payoff, laughter after the payoff."
+  "thumbnailWord": 2272,
+  "why": "Opens on the rejection count, then the setup, ends on the payoff."
 }
 ```
 
-- `teaser` is optional. It's a **cold open**: at most 4 s, taken from later in the clip, and played before the in-order body.
-- `filler_cuts` approves or rejects the pause and filler cuts that code proposed (numbered in the prompt).
-- `shot_overrides` change the default reframing plan from `reframe.ts` (§9). Each one needs a reason.
+- `hook` is optional. It's a **cold open** of at most 3.5 s, taken from the punchiest line of the moment and played before the in-order body.
+- Hook plus segments last 15–35 s (the hard limit is 60 s). The schema is built per moment, so an out-of-range index or a wrong length goes back to Claude through `runLlm`'s repair retry.
+- `keepPauses` keeps a beat before a key line. Code turns every other pause over 0.3 s into a jump cut and drops lone "um/uh"; Claude doesn't list cuts.
+- There are no shot overrides, zooms or SFX yet (ADR-0004 amendment). The reframer (§9) decides the framing, and a punch-in alternates at cuts so something changes on screen every 2–4 s.
 
 **Compilation (code, pure and unit-tested):**
 1. Word ranges → source times from word timings. Cuts land in the gap between words, then snap to the 30 fps frame grid.
@@ -334,7 +329,9 @@ One-call scores are poorly calibrated; comparisons are consistent.
 - Prompt: "Which clip would a viewer of *this channel* be more likely to watch to the end and share? Answer per pair with a reason."
 - The top **N** (default 6) go to design. More are designed than will be posted, because QA rejects some.
 
-### S8 Design the EDL intent (one call per clip)
+### S8 Design the EDL intent (one call per Short)
+Each of the top 6 ranked moments becomes a **15–35 s, hook-first edit**, not a straight cut. This follows the Phase 2 eval and docs/research/2026-09-28-viral-clips.md.
+
 Inputs:
 - the candidate's sentences ±30, with word indices;
 - the default shot plan from `reframe.ts`, and the audio events for that range, as compact text;
@@ -506,7 +503,9 @@ The rules are an algorithm, so code computes the default shot plan from shots, f
 - **Single layout:** a 9:16 crop around the speaking face. The face centre sits at about 35% from the top, and the face is about 30–40% of the frame height.
 - **Split layout:** when two visible people alternate within about 3 s, or react to each other. The speaker goes on top.
 - **Wide single:** when two faces are close together, a crop that contains both.
-- **Fallback layout:** no face, or slides/screen share → the full frame scaled to width over a blurred background.
+- **Stream layout:** a small face (< 4% of the frame) that stays in the same corner in most shots is a streamer's facecam. The content goes on top (1080×1152) and the facecam below (1080×768).
+- **Fallback layout:** no face, slides/screen share, or (for now) a VTuber avatar → the full frame scaled to width over a blurred background.
+- **Punch-in:** within one camera shot, the crop alternates between 1.0 and 1.1 scale at each jump cut, and pieces are split at least every 4 s.
 - **Stable camera:** within a shot the crop stays fixed unless the face drifts out of the central 60%. Then it repositions hard at the next word boundary (no slow pans).
 - **Minimum shot length** in the output: 1.2 s.
 - If the speaker-map confidence is low for a stretch, prefer the fallback or wide layout over guessing.

@@ -14,9 +14,13 @@ const OUTPUT_FPS = 30;
 
 export const isUrl = (source: string) => /^https?:\/\//i.test(source);
 
+// Twitch VODs arrive as thousands of HLS segments; one at a time is ~3 MB/s (80+ min for a 4 h
+// stream), so 8 are fetched in parallel. A stopped download resumes from its .part file.
 const ytDlpArgs = (url: string) => [
-  ...['-f', 'bv*[height<=1080]+ba/b', '--merge-output-format', 'mp4'],
+  ...['-f', 'bv*[height<=1080]+ba/b', '--merge-output-format', 'mp4', '-N', '8'],
   ...['--no-playlist', '--no-progress', '-o', 'download.%(ext)s'],
+  // A stream that is still live would be downloaded half-finished (and grows for hours).
+  ...['--match-filter', '!is_live'],
   ...['--print', 'after_move:filepath', url],
 ];
 
@@ -31,7 +35,10 @@ async function download(ctx: WorkerContext, url: string, jobDir: string): Promis
   });
   const path = result.stdout.trim().split('\n').at(-1)?.trim();
   if (!path) {
-    throw new ProcessError('yt-dlp did not report the downloaded file');
+    // yt-dlp skips a live stream quietly (--match-filter), so no file is the usual reason.
+    throw new ProcessError(
+      'Nothing was downloaded: the stream may still be live. Try again when it ends.',
+    );
   }
   return resolve(jobDir, path);
 }

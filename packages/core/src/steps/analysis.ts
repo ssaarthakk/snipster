@@ -57,7 +57,8 @@ export const transcriptStep: Step = {
 
 export const speakersStep: Step = {
   name: 'speakers',
-  version: 1,
+  // 2: uncontrasted mappings (one speaker in the shot) get low confidence.
+  version: 2,
   inputs: ['transcript.json', 'faces.json'],
   outputs: ['speakers.json'],
   run: async (jobDir) => {

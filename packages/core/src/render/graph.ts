@@ -1,0 +1,110 @@
+// Render EDL → one ffmpeg command for a 1080×1920 Short (product-plan §6 S9). Pure builders;
+// ffmpeg runs with cwd = the job folder, so every path is relative (no Windows `C\:` escaping).
+import type { Box, Piece, RenderEdl } from '@snipster/shared';
+import { even } from '../edl/reframe.ts';
+import { audioChains, audioInputArgs, finishChains, type Loudness } from './audio.ts';
+
+const W = 1080;
+const H = 1920;
+const FPS = 30;
+
+export type Encoder = 'h264_nvenc' | 'libx264';
+export type RenderFiles = {
+  readonly ass: string;
+  readonly fontsDir: string;
+  readonly output: string;
+};
+
+// The punch-in: the same crop, zoomed around its center.
+export function zoomed(box: Box, zoom: number): Box {
+  const w = even(box.w / zoom);
+  const h = even(box.h / zoom);
+  return { x: Math.round(box.x + (box.w - w) / 2), y: Math.round(box.y + (box.h - h) / 2), w, h };
+}
+
+const crop = (b: Box) => `crop=${b.w}:${b.h}:${b.x}:${b.y}`;
+
+// Chains from [in] to [out] that turn one trimmed piece into a 1080×1920 frame.
+function layoutChains(piece: Piece, n: number, input: string, output: string): string[] {
+  const [a, b] = piece.crops.map((c) => zoomed(c, piece.zoom));
+  const stack = (top: Box, bottom: Box, topH: number) => [
+    `${input}split=2[t${n}][u${n}]`,
+    `[t${n}]${crop(top)},scale=${W}:${topH}[tt${n}]`,
+    `[u${n}]${crop(bottom)},scale=${W}:${H - topH}[uu${n}]`,
+    `[tt${n}][uu${n}]vstack${output}`,
+  ];
+  if (piece.layout === 'single' && a) {
+    return [`${input}${crop(a)},scale=${W}:${H}${output}`];
+  }
+  if ((piece.layout === 'split' || piece.layout === 'stream') && a && b) {
+    return stack(a, b, piece.layout === 'split' ? H / 2 : 1152);
+  }
+  // Fallback: the whole frame, fitted to the width, over a blurred copy that fills the screen.
+  return [
+    `${input}split=2[f${n}][g${n}]`,
+    `[f${n}]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=24:2[bg${n}]`,
+    `[g${n}]scale=${W}:-2[fg${n}]`,
+    `[bg${n}][fg${n}]overlay=(W-w)/2:(H-h)/2${output}`,
+  ];
+}
+
+export function videoChains(edl: RenderEdl, files: RenderFiles): string[] {
+  const perInput = edl.inputs.map((_, i) => edl.pieces.filter((p) => p.input === i).length);
+  const splits = perInput.flatMap((count, i) => {
+    const outs = Array.from({ length: count }, (_, k) => `[v${i}_${k}]`).join('');
+    return count ? [`[${i}:v]split=${count}${outs}`] : [];
+  });
+  const used = perInput.map(() => 0);
+  const pieces = edl.pieces.flatMap((piece, n) => {
+    const k = used[piece.input] ?? 0;
+    used[piece.input] = k + 1;
+    const base = edl.inputs[piece.input]?.srcStart ?? 0;
+    const trim = `trim=start=${(piece.srcStart - base).toFixed(3)}:end=${(piece.srcEnd - base).toFixed(3)}`;
+    return [
+      `[v${piece.input}_${k}]${trim},setpts=PTS-STARTPTS[r${n}]`,
+      ...layoutChains(piece, n, `[r${n}]`, `[l${n}]`),
+      `[l${n}]fps=${FPS},format=yuv420p,setsar=1[vp${n}]`,
+    ];
+  });
+  const labels = edl.pieces.map((_, n) => `[vp${n}]`).join('');
+  return [
+    ...splits,
+    ...pieces,
+    `${labels}concat=n=${edl.pieces.length}:v=1:a=0[vcat]`,
+    `[vcat]ass=${files.ass}:fontsdir=${files.fontsDir}[vout]`,
+  ];
+}
+
+const encoderArgs = (encoder: Encoder) =>
+  encoder === 'h264_nvenc'
+    ? ['-c:v', 'h264_nvenc', '-preset', 'p5', '-cq', '19', '-b:v', '0']
+    : ['-c:v', 'libx264', '-preset', 'medium', '-crf', '19'];
+
+export function renderArgs(
+  edl: RenderEdl,
+  files: RenderFiles,
+  loudness: Loudness,
+  encoder: Encoder,
+): string[] {
+  const videoInputs = edl.inputs.flatMap((input) => [
+    ...['-ss', input.srcStart.toFixed(3), '-t', (input.srcEnd - input.srcStart).toFixed(3)],
+    ...['-i', 'source.mp4'],
+  ]);
+  const graph = [
+    ...videoChains(edl, files),
+    ...audioChains(edl, edl.inputs.length),
+    ...finishChains(edl, loudness),
+  ].join(';');
+  return [
+    ...['-y', '-hide_banner', '-loglevel', 'error', ...videoInputs, ...audioInputArgs(edl)],
+    ...['-filter_complex', graph, '-map', '[vout]', '-map', '[aout]'],
+    ...encoderArgs(encoder),
+    ...['-r', String(FPS), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k'],
+    ...['-movflags', '+faststart', files.output],
+  ];
+}
+
+export const thumbnailArgs = (short: string, atS: number, output: string) => [
+  ...['-y', '-hide_banner', '-loglevel', 'error', '-ss', atS.toFixed(3), '-i', short],
+  ...['-frames:v', '1', '-q:v', '2', output],
+];

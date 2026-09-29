@@ -1,7 +1,8 @@
-// The pipeline in run order: media analysis (S1–S4), then the moment engine (S5–S7).
+// The pipeline in run order: media analysis (S1–S4), the moment engine (S5–S7), then the
+// finished Shorts (S8 design, S9 render).
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { LENSES } from '@snipster/shared';
+import { type CamBox, LENSES } from '@snipster/shared';
 import type { Step } from './jobs/manifest.ts';
 import {
   audioEventsStep,
@@ -12,10 +13,12 @@ import {
   transcriptStep,
 } from './steps/analysis.ts';
 import { audioStep } from './steps/audio.ts';
+import { designStep } from './steps/design.ts';
 import { discoverStep, mergeStep } from './steps/discover.ts';
 import { fetchStep, isUrl } from './steps/fetch.ts';
 import { metadataStep } from './steps/metadata.ts';
 import { rankStep } from './steps/rank.ts';
+import { renderStep } from './steps/shorts.ts';
 import { shotsStep } from './steps/shots.ts';
 import { signalsStep } from './steps/signals.ts';
 import type { WorkerContext } from './worker.ts';
@@ -26,7 +29,12 @@ export function jobIdFor(source: string): string {
   return createHash('sha256').update(key).digest('hex').slice(0, 12);
 }
 
-export async function pipelineSteps(source: string, ctx: WorkerContext): Promise<Step[]> {
+// `cam`: the channel's facecam or VTuber avatar box, when known (see eval/README.md).
+export async function pipelineSteps(
+  source: string,
+  ctx: WorkerContext,
+  cam: CamBox | null = null,
+): Promise<Step[]> {
   return [
     await fetchStep(source, ctx),
     audioStep(ctx),
@@ -42,6 +50,8 @@ export async function pipelineSteps(source: string, ctx: WorkerContext): Promise
     ...LENSES.map((lens) => discoverStep(lens, ctx)),
     mergeStep,
     rankStep(ctx),
+    designStep(ctx),
+    renderStep(ctx, cam),
   ];
 }
 

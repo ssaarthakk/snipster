@@ -1,0 +1,12 @@
+Video: {title}
+Channel: {channel}
+Speakers: {speakers}
+
+The moment to turn into a Short (found earlier):
+- Hook idea: {hook}
+- Payoff: {payoff}
+- Why it works: {reasons}
+- It spans sentences {from}–{to}. You may use any words shown below, but stay close to this moment.
+
+Transcript around the moment (word indices {firstWord}–{lastWord}):
+{words}

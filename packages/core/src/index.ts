@@ -12,3 +12,4 @@ export { clock } from './moments/tagged-transcript.ts';
 export { clipSteps, jobIdFor, pipelineSteps } from './pipeline.ts';
 export { runProcess } from './proc.ts';
 export { previewFile, previewsStep } from './steps/previews.ts';
+export { renderedShorts, shortFile } from './steps/shorts.ts';
