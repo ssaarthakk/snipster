@@ -17,6 +17,7 @@ import { AsrOutputSchema } from '@snipster/shared';
 import { evalDir, loadJudgments, readEvalSet, type Video } from './eval-files.ts';
 import { print, runJob, stepContext } from './job-console.ts';
 import { serveJudge } from './judge.ts';
+import { readProfile } from './style.ts';
 
 async function officialClip(url: string): Promise<OfficialClip> {
   const { jobDir, status } = await runJob(url, await clipSteps(url, stepContext));
@@ -37,8 +38,9 @@ const judgmentsOf = async (id: string) => ({
 async function evaluateVideo(video: Video): Promise<EpisodeResult> {
   print(`\n== ${video.id} (${video.kind})`);
   const { id, kind } = video;
+  const style = video.style ? await readProfile(video.style) : null;
   const steps = [
-    ...(await pipelineSteps(video.url, stepContext, video.cam ?? null)),
+    ...(await pipelineSteps(video.url, stepContext, { cam: video.cam ?? null, style })),
     previewsStep(stepContext),
   ];
   const { jobDir, status } = await runJob(video.url, steps);

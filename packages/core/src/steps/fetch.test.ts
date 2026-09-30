@@ -111,6 +111,21 @@ describe('fetchStep', () => {
     ).toEqual(['-f', '-U', '-f']);
   });
 
+  it('retries with the mobile web client when YouTube asks to confirm it is not a bot', async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'download.mp4'), 'video');
+    const ctx = scripted((command, args) => {
+      if (command === 'yt-dlp') {
+        return args.includes('youtube:player_client=mweb')
+          ? ok('download.mp4\n')
+          : { code: 1, stdout: '', stderr: 'ERROR: Sign in to confirm you’re not a bot.' };
+      }
+      return ok(command === 'ffprobe' ? probe('30/1') : '');
+    });
+    await (await fetchStep('https://www.youtube.com/shorts/abc', ctx)).run(dir);
+    expect(ctx.calls.filter((call) => call.startsWith('yt-dlp'))).toHaveLength(2);
+  });
+
   it('skips a stream that is still live and says so', async () => {
     // yt-dlp exits 0 and prints nothing when --match-filter rejects a live stream.
     const ctx = scripted(() => ok(''));

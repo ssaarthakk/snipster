@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeJson } from '../json-file.ts';
 import type { Row } from '../test-transcript.ts';
 import { designStep, intentFile, pickDistinct } from './design.ts';
-import { fakeClaude, jobWithAnalysis, stepContext } from './test-job.ts';
+import { fakeClaude, jobWithAnalysis, stepContext, testProfile } from './test-job.ts';
 
 // 60 sentences of 10 s with 5 words each: word i spans [2 i, 2 i + 2].
 const rows: Row[] = Array.from({ length: 60 }, (_, i) => [
@@ -139,6 +139,39 @@ describe('designStep', () => {
     expect(first?.error).toBe('skipped: Only reads a game menu aloud.');
     expect(second?.error).toBeNull();
     expect(prompts).toHaveLength(2);
+  });
+});
+
+describe('designStep with a niche style profile', () => {
+  it('shows Claude the niche style and its example Shorts', async () => {
+    const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
+    await designStep(stepContext(run), testProfile()).run(jobDir);
+    expect(prompts[0]).toContain('aim for 20–30 s');
+    expect(prompts[0]).toContain('creator name + reaction (e.g. "CaseOh Lost It 😭")');
+    expect(prompts[0]).toContain('Why it works: Instant scream.\nno way no way');
+  });
+
+  it('keeps the niche length within the design rules', async () => {
+    const long = testProfile();
+    const profile = {
+      ...long,
+      stats: { ...long.stats, lengthS: { p25: 18, median: 29, p75: 82 } },
+    };
+    const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
+    await designStep(stepContext(run), profile).run(jobDir);
+    expect(prompts[0]).toContain('aim for 18–45 s (median 29 s)');
+  });
+
+  it('shows no style block without a profile', async () => {
+    const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
+    await designStep(stepContext(run)).run(jobDir);
+    expect(prompts[0]).not.toContain("This channel's style");
+  });
+
+  it('designs again when the profile changes', () => {
+    const params = (notes: string) =>
+      designStep(stepContext(fakeClaude([]).run), testProfile(notes)).params;
+    expect(params('Short and loud.')).not.toEqual(params('Long stories.'));
   });
 });
 

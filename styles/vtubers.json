@@ -1,0 +1,31 @@
+{
+  "channels": [
+    { "name": "Kumi", "url": "https://www.youtube.com/channel/UCZkJFlXmKThJMZWgDzMKavQ/shorts" },
+    {
+      "name": "Average VTuber Enjoyer",
+      "url": "https://www.youtube.com/channel/UCuvHgST19EZOtvEmAvZC8jw/shorts"
+    },
+    {
+      "name": "hololive English",
+      "url": "https://www.youtube.com/channel/UCotXwY6s8pWmuWd_snKYjhg/shorts"
+    },
+    {
+      "name": "ironmouse",
+      "url": "https://www.youtube.com/channel/UChgPVLjqugDQpRLWvC7zzig/shorts"
+    },
+    {
+      "name": "hololive English Shorts",
+      "url": "https://www.youtube.com/channel/UCNoxM_Kxoa-_gOtoyjbux7Q/shorts"
+    },
+    {
+      "name": "Sashimi Clips",
+      "url": "https://www.youtube.com/channel/UCTEKkDX7lafQVnJrqu55jrA/shorts"
+    },
+    {
+      "name": "IronMouseClips",
+      "url": "https://www.youtube.com/channel/UCDHMCEGHauesbtj5I7NCEhA/shorts"
+    }
+  ],
+  "recent": 100,
+  "perChannel": 4
+}

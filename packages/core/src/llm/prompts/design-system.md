@@ -18,6 +18,8 @@ What makes the Short work
    - One Short, one topic.
    - Streams and gaming: the reaction is often the payoff. Open on (or build straight to) the loudest moment — screaming, laughter, a wild line — and keep 1–2 seconds of the reaction after it.
 5. End on the payoff, or on a line that loops back to the hook so the Short rewatches seamlessly. The last segment must end on a finished sentence — never mid-thought, never on a setup, never cut off.
+   - A question to chat or to a friend is a setup: include the reaction or answer that follows it ("Alright, well, what do you want from me?").
+   - When a story trails off after its punchline ("Kind of strange.", "Anyway."), end on the punchline instead.
    - A viewer who never saw the stream must understand it. If the moment depends on something earlier (who someone is, what just happened, what chat asked), include the shortest line that explains it, or give that context in `hookText`. Skip moments that need more than one line of context: pick different words, or keep the Short about a clearer part.
 6. `keepPauses`: rarely. Only for a dramatic beat right before a punchline (the index of the punchline's first word).
 7. `hookText`: on-screen text for the first 3 seconds, at most 6 words — or null. Use it only when it adds something the opening words do not: missing context ("A fan mailed this with no note") or real curiosity. It must not give away the payoff or repeat the first spoken line. When the opening line works on its own, set it to null.

@@ -8,7 +8,7 @@ import type { Pairing } from '../moments/tournament.ts';
 import type { Row } from '../test-transcript.ts';
 import { discoverStep, mergeStep } from './discover.ts';
 import { judgeRound, rankStep } from './rank.ts';
-import { fakeClaude, jobWithAnalysis, stepContext } from './test-job.ts';
+import { fakeClaude, jobWithAnalysis, stepContext, testProfile } from './test-job.ts';
 
 // 30 sentences of 10 s: candidates of 2–4 sentences are valid clips.
 const rows: Row[] = Array.from({ length: 30 }, (_, i) => [
@@ -136,6 +136,21 @@ describe('discover cache key', () => {
     expect(params).toMatchObject(uses('speakers-skip'));
     expect(params).not.toMatchObject(uses('speakers-name'));
     expect(params).not.toMatchObject(uses('lens-story'));
+  });
+});
+
+describe('discovery with a niche style profile', () => {
+  it('turns the shorts pass into a lens for what goes viral in the niche', async () => {
+    const { run, prompts } = fakeClaude([{ speakers: [], candidates: [] }]);
+    await discoverStep('shorts', ctx(run), testProfile()).run(jobDir);
+    expect(prompts[0]).toContain('- rages after a close loss');
+    expect(prompts[0]).not.toContain(promptText('lens-shorts'));
+  });
+
+  it('leaves the story and emotion passes as they are', () => {
+    const { params: plain } = discoverStep('story', ctx(fakeClaude([]).run));
+    const { params: styled } = discoverStep('story', ctx(fakeClaude([]).run), testProfile());
+    expect(styled).toEqual(plain);
   });
 });
 

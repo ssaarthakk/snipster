@@ -23,3 +23,8 @@ export class QuotaError extends LlmError {
 export class EdlError extends Error {
   override readonly name: string = 'EdlError';
 }
+
+// Too few reference Shorts could be listed or downloaded to describe a niche.
+export class StyleError extends Error {
+  override readonly name: string = 'StyleError';
+}

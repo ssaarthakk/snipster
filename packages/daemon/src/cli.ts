@@ -6,6 +6,7 @@ import { pipelineSteps, readJson, runChecks, runClaudeCli, runProcess } from '@s
 import { type CheckResult, ShortsSchema } from '@snipster/shared';
 import { print, runJob, stepContext } from './job-console.ts';
 import { workerDir, ytDlp } from './paths.ts';
+import { buildStyle, readProfile } from './style.ts';
 
 function formatCheck(check: CheckResult): string {
   const mark = check.ok ? 'ok  ' : check.required ? 'FAIL' : 'warn';
@@ -64,15 +65,16 @@ async function printShorts(jobDir: string): Promise<void> {
 async function runPipeline(): Promise<number> {
   const { values, positionals } = parseArgs({
     args: process.argv.slice(3),
-    options: { force: { type: 'string' } },
+    options: { force: { type: 'string' }, style: { type: 'string' } },
     allowPositionals: true,
   });
   const source = positionals[0];
   if (!source) {
-    print('usage: pnpm snip run <url|file> [--force <step>]');
+    print('usage: pnpm snip run <url|file> [--style <niche>] [--force <step>]');
     return 1;
   }
-  const steps = await pipelineSteps(source, stepContext);
+  const style = values.style ? await readProfile(values.style) : null;
+  const steps = await pipelineSteps(source, stepContext, { style });
   const names = steps.map((step) => step.name);
   if (values.force && !names.includes(values.force)) {
     print(`unknown step '${values.force}'; steps: ${names.join(', ')}`);
@@ -90,6 +92,7 @@ const commands: Record<string, () => Promise<number>> = {
   checks,
   'probe-llm': probeLlm,
   run: runPipeline,
+  style: buildStyle,
 };
 const command = commands[process.argv[2] ?? ''];
 if (!command) {

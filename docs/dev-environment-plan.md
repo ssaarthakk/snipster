@@ -30,8 +30,7 @@ Claude Code cannot do these for you:
 2. Log in: `gh auth login` and `claude` (log in with your Pro/Max account).
 3. Create an **empty private GitHub repository** named `clipper` and clone it.
 4. Copy the product plan into the repo as `docs/product-plan.md`, and this file as `docs/dev-environment-plan.md`.
-5. After Claude finishes step 9 (GitHub), run `/install-github-app` inside Claude Code and choose the **subscription token** option, or run `claude setup-token` and add it as the repo secret `CLAUDE_CODE_OAUTH_TOKEN`.
-6. Optional now, needed later: a free **Hugging Face** token (for pyannote) saved in a local `.env` (never committed).
+5. Optional now, needed later: a free **Hugging Face** token (for pyannote) saved in a local `.env` (never committed).
 
 Then start Claude Code in the repo and say:
 > "Read `docs/dev-environment-plan.md` and execute it step by step. Use plan mode first and show me the plan."
@@ -80,7 +79,7 @@ Use the **latest stable** versions at setup time. Before writing any config file
 | Git hooks | **lefthook** | Single binary, fast, cross-platform (replaces husky + lint-staged) |
 | Secret scanning | **gitleaks** (lefthook + CI) | Blocks committed tokens |
 | Large test files | **Git LFS** for `fixtures/**/*.mp4|wav` | Keeps the repo small |
-| CI | **GitHub Actions** | Free tier; Claude Code Action for `@claude` and PR review |
+| CI | **GitHub Actions** | Free tier; runs `pnpm check` (no Claude on GitHub) |
 | Dependency updates | **Dependabot** (grouped, weekly) | Built in, no extra service |
 
 **Deliberately not used** (KISS): Docker for development, Nx/Turborepo (pnpm scripts are enough for 4 packages), ORMs (plain SQL with `better-sqlite3`), state-management libraries (React state + a small hook), logging frameworks (a 30-line logger module), class-based dependency injection.
@@ -104,7 +103,7 @@ clipper/
 │  ├─ skills/                     # repeatable workflows (/name)
 │  └─ agents/                     # subagents (reviewer, simplifier, researcher)
 ├─ .github/
-│  ├─ workflows/ci.yml  claude.yml  claude-review.yml
+│  ├─ workflows/ci.yml
 │  ├─ dependabot.yml
 │  ├─ pull_request_template.md
 │  └─ ISSUE_TEMPLATE/task.yml
@@ -820,35 +819,6 @@ Verify the latest major versions of the actions at setup time.
 
 A packaging job (`electron-builder` on macOS/Windows runners) is added later, in the product plan's packaging phase, not now.
 
-### `.github/workflows/claude.yml` (@claude in issues and PRs)
-Use the official example from `anthropics/claude-code-action` (v1) with subscription auth:
-```yaml
-name: claude
-on:
-  issue_comment: { types: [created] }
-  pull_request_review_comment: { types: [created] }
-  issues: { types: [opened] }
-jobs:
-  claude:
-    if: contains(github.event.comment.body, '@claude') || contains(github.event.issue.body, '@claude')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions: { contents: write, pull-requests: write, issues: write, id-token: write, actions: read }
-    steps:
-      - uses: actions/checkout@v5
-        with: { fetch-depth: 1 }
-      - uses: jdx/mise-action@v2
-      - run: pnpm install --frozen-lockfile
-      - uses: anthropics/claude-code-action@v1
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          claude_args: "--max-turns 30"
-```
-The checked-out `CLAUDE.md`, rules, skills, and hooks apply in CI too.
-
-### `.github/workflows/claude-review.yml` (automatic PR review)
-Use the official code-review plugin workflow from the Claude Code docs, with `claude_code_oauth_token` instead of the API key, and `--comment` so findings appear on the PR. Add a second step or prompt line asking it to also apply the `simplifier` perspective (bloat, duplication, unneeded abstraction).
-
 ### `.github/dependabot.yml`
 Weekly, grouped: one group for npm (all packages), one for `uv` (worker), one for GitHub Actions. Label `deps`.
 
@@ -865,7 +835,7 @@ Weekly, grouped: one group for npm (all packages), one for `uv` (worker), one fo
 ```
 
 ### `.github/ISSUE_TEMPLATE/task.yml`
-Fields: goal, acceptance criteria, product-plan section, out of scope. This gives `@claude` enough context to work well.
+Fields: goal, acceptance criteria, product-plan section, out of scope. Use block-style YAML: in a flow mapping (`{ label: …, description: … }`) a comma inside the text starts a new key, and GitHub rejects the template.
 
 ---
 
@@ -914,7 +884,7 @@ Do these in order. After each step, run the verification and fix problems before
 | 6 | `worker/` with uv, Ruff, Pyright, pytest, the CLI no-op test | `pnpm py:check` passes |
 | 7 | `scripts/check-fast.ts`, `scripts/commit-msg.ts`; lefthook + gitleaks | `pnpm check:fast` passes; run `node scripts/commit-msg.ts` on sample message files (valid, too long, with body + Co-Authored-By) and check the results |
 | 8 | `CLAUDE.md`, `.claude/rules/*`, `.claude/settings.json`, hooks, skills, agents, `.mcp.json`, `.worktreeinclude` | Each hook tested with sample JSON; `/hooks`, `/memory`, `/mcp`, `/doctor` look right |
-| 9 | GitHub: add the remote, workflows, templates, dependabot; ask the human to run `/install-github-app` (subscription token). Push happens after the single setup commit in §16 | Workflow files validate (`gh workflow list` after push); ask before setting branch protection and merge settings |
+| 9 | GitHub: add the remote, the CI workflow, templates, dependabot (no Claude on GitHub). Push happens after the single setup commit in §16 | Workflow files validate (`gh workflow list` after push); ask before setting branch protection and merge settings |
 | 10 | Docs: `PROGRESS.md`, `architecture.md`, 3 ADRs, fixture READMEs | Files exist; PROGRESS "Next task" = product Phase 0 |
 | 11 | Electron shell via electron-vite in `packages/app` (window opens, typed preload bridge with one `ping`), nothing else | `pnpm dev` opens a window; `pnpm check` passes |
 | 12 | **Acceptance test** (below) | All pass |
@@ -933,11 +903,10 @@ Run each and confirm the expected result, then report a table of results to the 
 6. Add an unused export → `pnpm knip` fails.
 7. Commit messages: run `node scripts/commit-msg.ts <file>` on three sample message files. "stuff" → rejected; a message with a body and a `Co-Authored-By:` line → file rewritten to the subject line only; a 60-character subject → rejected. After the real setup commit (below), `git log -1 --format=%B` must show exactly one line.
 8. Commit a fake token string (e.g. a string shaped like an API key) → gitleaks blocks it. (Then remove it.)
-9. Open a throwaway test PR (branch `test/ci`, a one-line docs change) → `ci` runs and passes; the review workflow comments. Close it without merging and delete the branch.
-10. Comment `@claude explain the package boundaries` on the PR → Claude replies.
-11. `/implement-task` dry run on a trivial docs task → it follows plan → test → check → PROGRESS, and does **not** commit.
+9. Open a throwaway test PR (branch `test/ci`, a one-line docs change) → `ci` runs and passes. Close it without merging and delete the branch.
+10. `/implement-task` dry run on a trivial docs task → it follows plan → test → check → PROGRESS, and does **not** commit.
 
-When all pass: update `docs/PROGRESS.md` ("Dev environment: done. Next task: Product Phase 0 – Scaffold"), make the **single** setup commit (`chore: set up dev environment`, you'll be asked to approve it), push `main`, confirm CI is green, and tell the human the environment is ready for the product plan. Tests 9 and 10 run after this push.
+When all pass: update `docs/PROGRESS.md` ("Dev environment: done. Next task: Product Phase 0 – Scaffold"), make the **single** setup commit (`chore: set up dev environment`, you'll be asked to approve it), push `main`, confirm CI is green, and tell the human the environment is ready for the product plan. Test 9 runs after this push.
 
 ---
 

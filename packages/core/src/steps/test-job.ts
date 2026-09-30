@@ -3,6 +3,7 @@
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { StyleProfile } from '@snipster/shared';
 import { writeJson } from '../json-file.ts';
 import type { Runner } from '../proc.ts';
 import { type Row, transcriptOf } from '../test-transcript.ts';
@@ -72,3 +73,31 @@ export const stepContext = (run: Runner) => ({
   ytDlp: 'yt-dlp',
   log: () => {},
 });
+
+// A niche style profile as `pnpm snip style` writes it.
+export function testProfile(notes = 'Payoff in the last 3 seconds.'): StyleProfile {
+  const spread = (median: number) => ({ p25: median * 0.8, median, p75: median * 1.2 });
+  const reference = {
+    url: 'https://www.youtube.com/shorts/abc',
+    channel: 'Clips',
+    title: 'He lost it 😭',
+    views: 9_800_000,
+  };
+  return {
+    niche: 'streamers',
+    builtAt: '2026-09-30T12:00:00.000Z',
+    references: [reference],
+    stats: {
+      lengthS: spread(25),
+      cutsPer10s: spread(2),
+      wordsPerSecond: spread(3),
+      firstWordS: spread(0.2),
+      pauseS: spread(0.4),
+    },
+    momentTypes: ['rages after a close loss', 'misreads chat', 'eats something wild'],
+    hookPatterns: [{ pattern: 'yells mid-sentence', example: 'NO WAY he just did that' }],
+    titlePatterns: [{ pattern: 'creator name + reaction', example: 'CaseOh Lost It 😭' }],
+    notes,
+    examples: [{ ...reference, transcript: 'no way no way', why: 'Instant scream.' }],
+  };
+}

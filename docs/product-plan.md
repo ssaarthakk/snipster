@@ -153,7 +153,7 @@ worker/src/snipster_worker/
   cli.py                 subcommands: transcribe | shots | faces | speakers | audio-events | signals | reference
   transcribe.py  shots.py  faces.py  speaker_map.py  audio_events.py  signals.py  reference.py
 assets/fonts/  assets/sfx/
-references/              viral reference clips (gitignored; analysis only)
+styles/                  niche style sources + profiles (reference Shorts stay in the local jobs folder)
 eval/                    eval set definition + reports
 fixtures/                short test media (your own content, LFS), llm/ and youtube/ replays
 ```
@@ -311,7 +311,7 @@ Sources can be any kind of video (podcasts, interviews, challenge and stunt vide
 Three lenses, one schema:
 1. **Insight/story:** lessons, stories, surprising facts, strong opinions.
 2. **Emotion/entertainment:** laughter, conflict, banter, reactions.
-3. **Your channel:** the current style profile plus the best-performing examples from your analytics. Until the style profile exists (Phase 4), this pass is a **Shorts-native** lens: instant hook, one idea, quotable line or visual payoff.
+3. **Your niche:** with a style profile (Phase 4), this pass looks for the moment types and hooks that go viral in the channel's niche. Phase 8 adds your own best-performing examples. Without a profile, it is a **Shorts-native** lens: instant hook, one idea, quotable line or visual payoff.
 
 Each pass returns 12–20 candidates as **sentence-index ranges**. Each candidate has a score, hook, payoff, `needs_context` (bool), and why. Non-contiguous candidates (setup + payoff) list several ranges.
 Pass 1 also maps `SPEAKER_n` to names where the title, description or transcript makes them clear. Titles and overlays can then name people.
@@ -336,7 +336,7 @@ Inputs:
 - the candidate's sentences ±30, with word indices;
 - the default shot plan from `reframe.ts`, and the audio events for that range, as compact text;
 - the numbered filler and pause cuts that code proposes: pauses over 0.45 s, and edge fillers ("um", "uh", "you know");
-- the **style profile** (§8) and 3 annotated reference examples;
+- the niche **style profile** (§8) with its 3 annotated example Shorts;
 - the EDL intent schema and rules from §5.
 
 Claude decides the segments, the optional teaser, shot overrides, zooms, emphasis words, the hook overlay, SFX, filler approvals, and the meta (title, description, hashtags, thumbnail word). Code compiles and validates the result.
@@ -460,39 +460,26 @@ If you hit limits regularly, change `review_model` to Sonnet first, then `rank_m
 
 ---
 
-## 8. Style profile from reference clips
+## 8. Style profile per niche (ADR-0007)
 
-**Input:** 20–40 viral Shorts in your niche, saved in `references/` (gitignored; for analysis only, never reposted).
+There is one profile per channel niche: **streamers** (famous Twitch/Kick streamers) and **vtubers** (famous VTubers). Each channel covers many creators.
 
-**Automatic measurement (`snipster-worker reference`):**
-- length, cuts per 10 s, average shot length;
-- words per second, pauses kept vs trimmed;
-- time to hook (first strong statement), position of the payoff;
-- zoom frequency and strength (frame-to-frame scale change);
-- layout mix (single / split / full-frame);
-- face size and vertical position;
-- music under speech (AST), SFX on cuts.
+**Input:** `styles/<niche>.json` lists clip channels. `pnpm snip style <niche>` builds `styles/<niche>.profile.json` in five steps:
+1. It lists each channel's latest Shorts with yt-dlp (flat listing, no download).
+2. It takes the most-viewed few per channel, so no channel dominates.
+3. It downloads, transcribes and cut-detects each reference. These are the same cached steps as the eval's official Shorts.
+4. It measures length, cuts per 10 s, words per second, first-word time and pause length. Code keeps p25/median/p75 per niche.
+5. One Claude call reads the transcripts, titles, views and measurements. It returns the moment types that go viral in the niche, hook patterns, title patterns, notes, and 3 annotated examples.
 
-**Claude's description (with images):** 4 frames per reference → caption style (words per line, case, colours, emphasis, position), hook-overlay style, overall look.
+References are analyzed only and never reposted. Their files live in the local jobs folder.
 
-**Output:** a `style_profile` (Zod schema in `shared/src/style.ts`):
+**Used by:**
+- **S8 design:** a style block with the length and pacing, hook and title patterns, notes and the 3 examples. It follows the design rules and never overrides them.
+- **S5 discovery:** the third pass becomes a niche lens built from the moment types and hook patterns.
 
-```json
-{
-  "length_s": { "target": 38, "min": 22, "max": 58 },
-  "cuts_per_10s": 2.8,
-  "zoom_every_s": 6.5, "zoom_scale": 1.12,
-  "trim_pauses_over_s": 0.4,
-  "hook_by_s": 1.5,
-  "captions": { "words_per_line": 3, "case": "upper", "highlight": "#FFD400", "emphasis_per_10s": 2 },
-  "layouts": { "single": 0.7, "split": 0.25, "fallback": 0.05 },
-  "sfx": { "hook_whoosh": true, "emphasis_pop": false },
-  "hook_patterns": ["contrarian claim", "number + surprise", "direct question"],
-  "notes": "Fast pacing, conclusion first, then explanation."
-}
-```
+**Not used by:** captions, colours, zooms and code bounds, which stay your settings (Phase 3 choices). There is no frame or caption analysis. `pnpm snip style` prints the niche's pacing next to Snipster's, so a render change stays your decision.
 
-The profile and 3 annotated examples go into every S8 design prompt. From week 3 on, S13 blends in what **your own** winners show, and your data gradually outweighs the references.
+From week 3 on, S13 blends in what **your own** winners show, and your data gradually outweighs the references.
 
 ---
 
@@ -591,7 +578,7 @@ Each phase gets a one-page plan (`/plan-feature`), is built test-first for pure 
 | 1 | Media analysis | S1–S4 from the CLI: fetch, CFR, conditional denoise, transcript + diarization, shots, faces, speaker map, audio events, signals, with caching; ML dependency batch (torch cu128 via the uv index) |
 | 2 | Moment engine + eval | S5–S7: tagged transcript, three passes + speaker naming, merge, bias-controlled tournament; eval harness (official-clip matching) + `pnpm eval` |
 | 3 | EDL + renderer | EDL intent schema, compiler, validator, `reframe.ts`, filler proposals, ASS captions, ffmpeg graph builder, audio chain, S8 design with a default style; `pnpm snip`. **First postable clips.** |
-| 4 | Style profile | Reference analyzer + Claude caption description → profile; S8 uses it |
+| 4 | Style profile | Per-niche profile from the top Shorts of clip channels (measurements + Claude's description); S8 design and the niche discovery lens use it |
 | 5 | Review + judge | Contact sheets, S10 patch loop, S11 judge, hold queue, judge calibration |
 | 6 | App UI | Home, queue, clips, sources, settings, startup-check screen (through the daemon API) |
 | 7 | YouTube + daemon autonomy | OAuth, upload scheduling, quota ledger, RSS sources, nightly window, tray, kill switch, notifications |

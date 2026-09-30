@@ -1,0 +1,29 @@
+{
+  "channels": [
+    { "name": "Kai Cenat Live", "url": "https://www.youtube.com/@KaiCenatLive/shorts" },
+    {
+      "name": "Clips Delivery",
+      "url": "https://www.youtube.com/channel/UCcP00WZInHaIj3hlmWdc1dA/shorts"
+    },
+    {
+      "name": "Jynxzi Live",
+      "url": "https://www.youtube.com/channel/UCyNzZ1wgkOWkzYE0zbs7zhA/shorts"
+    },
+    { "name": "CaseOh", "url": "https://www.youtube.com/@caseoh_/shorts" },
+    { "name": "CaseOh Moments", "url": "https://www.youtube.com/@CaseOh_moments/shorts" },
+    {
+      "name": "SpeedKaiClip",
+      "url": "https://www.youtube.com/channel/UCJU2qtReArkmAIFXBp0cyvg/shorts"
+    },
+    {
+      "name": "Live Speedy",
+      "url": "https://www.youtube.com/channel/UC2bW_AY9BlbYLGJSXAbjS4Q/shorts"
+    },
+    {
+      "name": "Adin Live",
+      "url": "https://www.youtube.com/channel/UCey-eDTR5J6xU6pZ2f4guoA/shorts"
+    }
+  ],
+  "recent": 100,
+  "perChannel": 4
+}

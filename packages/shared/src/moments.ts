@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NicheSchema } from './style.ts';
 
 // Moment engine files (product-plan §6 S5–S7). Claude answers with sentence indices only.
 
@@ -10,7 +11,7 @@ export const MetadataSchema = z.object({
 });
 export type Metadata = z.infer<typeof MetadataSchema>;
 
-// Discovery lenses. "shorts" becomes the "your channel" lens once a style profile exists.
+// Discovery lenses. With a style profile, "shorts" looks for what goes viral in the niche.
 export const LENSES = ['story', 'emotion', 'shorts'] as const;
 export type Lens = (typeof LENSES)[number];
 
@@ -130,6 +131,8 @@ export const EvalSetSchema = z.object({
       // A streamer's facecam or a VTuber's avatar (0..1 of the frame). Channels keep their overlay
       // in one place, and a small or anime face is too hard to detect reliably.
       cam: CamBoxSchema.optional(),
+      // The niche (styles/<niche>.profile.json) whose style the Shorts follow.
+      style: NicheSchema.optional(),
     }),
   ),
 });

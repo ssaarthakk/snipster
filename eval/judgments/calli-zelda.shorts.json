@@ -214,6 +214,125 @@
       "rating": "good",
       "note": "Nice hook, good content and end",
       "ratedAt": "2026-09-29T21:55:46.758Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 598.1666666666666,
+          "end": 601.5256666666667
+        },
+        {
+          "start": 583.2,
+          "end": 590.7333333333333
+        },
+        {
+          "start": 601.4723333333334,
+          "end": 606.3
+        },
+        {
+          "start": 645.5666666666667,
+          "end": 650.8
+        },
+        {
+          "start": 681.6,
+          "end": 686.9666666666667
+        },
+        {
+          "start": 705.3666666666667,
+          "end": 719.036
+        }
+      ],
+      "rating": "good",
+      "note": "Good content, can be good shorts content, can be story type short",
+      "ratedAt": "2026-09-30T00:21:01.533Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 313.9,
+          "end": 316.7
+        },
+        {
+          "start": 319.1333333333333,
+          "end": 328.23333333333335
+        },
+        {
+          "start": 331.56666666666666,
+          "end": 343.4
+        },
+        {
+          "start": 349.56666666666666,
+          "end": 355.46666666666664
+        },
+        {
+          "start": 360.6333333333333,
+          "end": 367.06666666666666
+        }
+      ],
+      "rating": "good",
+      "note": "Good content, can be good shorts content, can be story type short",
+      "ratedAt": "2026-09-30T00:21:11.293Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 9666.766666666666,
+          "end": 9672.7
+        },
+        {
+          "start": 9676.366666666667,
+          "end": 9681.8
+        },
+        {
+          "start": 9693.366666666667,
+          "end": 9701.7
+        }
+      ],
+      "rating": "ok",
+      "note": "Good content, can be good shorts content, can be story type short, but abrupt ending",
+      "ratedAt": "2026-09-30T00:22:06.118Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 592.4333333333333,
+          "end": 606.3
+        },
+        {
+          "start": 629.1,
+          "end": 636.2
+        },
+        {
+          "start": 645.5666666666667,
+          "end": 650.8
+        },
+        {
+          "start": 681.6,
+          "end": 686.9666666666667
+        },
+        {
+          "start": 705.3666666666667,
+          "end": 719.036
+        }
+      ],
+      "rating": "good",
+      "note": "Good title and good short, can be viral",
+      "ratedAt": "2026-09-30T16:37:58.323Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 9666.766666666666,
+          "end": 9681.8
+        },
+        {
+          "start": 9693.366666666667,
+          "end": 9711.366666666667
+        }
+      ],
+      "rating": "good",
+      "note": "Good title and good short, can be viral",
+      "ratedAt": "2026-09-30T16:38:24.075Z"
     }
   ]
 }

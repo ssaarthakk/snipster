@@ -24,6 +24,7 @@ import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
 import { runChecked } from '../proc.ts';
 import { loudnessArgs, parseLoudness } from '../render/audio.ts';
+import { avatarChecker } from '../render/avatar-check.ts';
 import { buildAss, CAPTION_FONT } from '../render/captions.ts';
 import { type RenderFiles, renderArgs, thumbnailArgs } from '../render/graph.ts';
 import type { WorkerContext } from '../worker.ts';
@@ -102,9 +103,8 @@ export async function renderShort(ctx: WorkerContext, jobDir: string, nn: string
 export function renderStep(ctx: WorkerContext, cam: CamBox | null): Step {
   return {
     name: 'render',
-    // 15: smaller captions; the full-screen cam is detected from faces within a minute of the
-    // piece, down to a streamer sitting back from the camera.
-    version: 15,
+    // 16: a VTuber Short is skipped when the avatar is away from its usual box.
+    version: 16,
     params: { font: CAPTION_FONT, cam },
     inputs: [
       'shorts/index.json',
@@ -122,11 +122,17 @@ export function renderStep(ctx: WorkerContext, cam: CamBox | null): Step {
       await copyFile(FONT_FILE, join(jobDir, 'fonts', 'Montserrat-ExtraBold.ttf'));
       const { shorts } = await readJson(join(jobDir, 'shorts', 'index.json'), ShortsSchema);
       const loaded = await loadFrame(jobDir, cam);
+      const { durationS } = await readJson(join(jobDir, 'probe.json'), SourceInfoSchema);
+      const avatarAway = cam?.avatar ? await avatarChecker(ctx, jobDir, cam, durationS) : null;
       const rendered: Shorts['shorts'] = [];
       for (const entry of shorts.filter((s) => s.error === null)) {
         const intent = await readJson(join(jobDir, intentFile(entry.nn)), EdlIntentSchema);
         try {
           const edl = compileIntent({ ...loaded, intent });
+          if (await avatarAway?.(edl.pieces)) {
+            rendered.push({ ...entry, error: 'skipped: the avatar is away from its usual place' });
+            continue;
+          }
           await renderShort(ctx, jobDir, entry.nn, edl);
           rendered.push({ ...entry, durationS: edl.durationS });
         } catch (error) {

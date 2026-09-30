@@ -69,6 +69,17 @@ export {
   type Span,
 } from './moments.ts';
 export {
+  type Measures,
+  NicheSchema,
+  type Reference,
+  type Spread,
+  type StyleProfile,
+  StyleProfileSchema,
+  type StyleSources,
+  StyleSourcesSchema,
+  styleAnswerSchema,
+} from './style.ts';
+export {
   type AsrOutput,
   AsrOutputSchema,
   DiarizationOutputSchema,

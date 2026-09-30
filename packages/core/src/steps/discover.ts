@@ -12,6 +12,7 @@ import {
   ShotsSchema,
   SignalsSchema,
   SourceInfoSchema,
+  type StyleProfile,
   TranscriptSchema,
 } from '@snipster/shared';
 import type { Step } from '../jobs/manifest.ts';
@@ -21,6 +22,7 @@ import { promptText, renderPrompt } from '../llm/prompts.ts';
 import { discoveryParts } from '../moments/chunks.ts';
 import { mergeCandidates } from '../moments/merge.ts';
 import { clock, TAGGER_VERSION, type TagInputs, tagger } from '../moments/tagged-transcript.ts';
+import { nicheLens } from '../style/prompt.ts';
 import type { WorkerContext } from '../worker.ts';
 
 // Per-step model settings until the Settings screen exists (product-plan §7).
@@ -68,7 +70,12 @@ export async function freshLog(jobDir: string, name: string): Promise<string> {
 }
 
 // One prompt per discovery part: the whole video, or ~2 h parts of a long stream.
-async function discoverPrompts(jobDir: string, lens: Lens, inputs: TagInputs): Promise<string[]> {
+async function discoverPrompts(
+  jobDir: string,
+  lens: Lens,
+  lensPrompt: string,
+  inputs: TagInputs,
+): Promise<string[]> {
   const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
   const { durationS } = await readJson(join(jobDir, 'probe.json'), SourceInfoSchema);
   const text = tagger(inputs);
@@ -79,7 +86,7 @@ async function discoverPrompts(jobDir: string, lens: Lens, inputs: TagInputs): P
       channel: metadata.channel ?? 'unknown',
       duration: clock(durationS),
       description: metadata.description.slice(0, MAX_DESCRIPTION) || '(none)',
-      lens: promptText(`lens-${lens}`),
+      lens: lensPrompt,
       speakerTask: promptText(speakerTemplate(lens)),
       part:
         parts.length > 1
@@ -92,12 +99,21 @@ async function discoverPrompts(jobDir: string, lens: Lens, inputs: TagInputs): P
   );
 }
 
-export function discoverStep(lens: Lens, ctx: WorkerContext): Step {
-  const templates = ['discover-system', 'discover', `lens-${lens}`, speakerTemplate(lens)];
+// With a style profile, the "shorts" lens looks for what goes viral in the channel's niche.
+export function discoverStep(
+  lens: Lens,
+  ctx: WorkerContext,
+  style: StyleProfile | null = null,
+): Step {
+  const niche = lens === 'shorts' ? style : null;
+  const lensTemplate = niche ? 'lens-niche' : `lens-${lens}`;
+  const lensPrompt = niche ? nicheLens(niche) : promptText(lensTemplate);
+  const templates = ['discover-system', 'discover', lensTemplate, speakerTemplate(lens)];
   return {
     name: `discover-${lens}`,
     version: 1,
-    params: promptParams(templates),
+    // Only the lens that uses the profile reruns when it changes.
+    params: { ...promptParams(templates), ...(niche ? { style: niche } : {}) },
     inputs: ['metadata.json', 'probe.json', ...TAG_INPUT_FILES],
     outputs: [candidatesFile(lens)],
     run: async (jobDir) => {
@@ -113,7 +129,7 @@ export function discoverStep(lens: Lens, ctx: WorkerContext): Step {
         ...LLM_SETTINGS,
       };
       const answers: DiscoverOutput[] = [];
-      for (const prompt of await discoverPrompts(jobDir, lens, inputs)) {
+      for (const prompt of await discoverPrompts(jobDir, lens, lensPrompt, inputs)) {
         answers.push(await runLlm({ ...request, prompt }, ctx.run));
       }
       const speakers = [

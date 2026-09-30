@@ -49,33 +49,6 @@
     {
       "spans": [
         {
-          "start": 15145.6,
-          "end": 15147.666666666666
-        },
-        {
-          "start": 15125.266666666666,
-          "end": 15140.4
-        },
-        {
-          "start": 15202.966666666667,
-          "end": 15203.833333333334
-        },
-        {
-          "start": 15208.3,
-          "end": 15214.666666666666
-        },
-        {
-          "start": 15216.3,
-          "end": 15220.933333333332
-        }
-      ],
-      "rating": "bad",
-      "note": "There is no framing for the character in the video, plus she spoke japanese in the end and the caption was in english and wrong so it is better to remove captionsremov",
-      "ratedAt": "2026-09-29T20:53:57.348Z"
-    },
-    {
-      "spans": [
-        {
           "start": 13217.035333333333,
           "end": 13218.566666666668
         },
@@ -176,25 +149,6 @@
     {
       "spans": [
         {
-          "start": 2887.8,
-          "end": 2905.7
-        },
-        {
-          "start": 2918.9666666666667,
-          "end": 2932.1
-        },
-        {
-          "start": 2940.7,
-          "end": 2941.6666666666665
-        }
-      ],
-      "rating": "ok",
-      "note": "Good content and hook, but some dialogues are missed i think and the ending is cut off not compelted",
-      "ratedAt": "2026-09-29T21:52:10.827Z"
-    },
-    {
-      "spans": [
-        {
           "start": 6107.7,
           "end": 6111
         },
@@ -233,21 +187,105 @@
     {
       "spans": [
         {
+          "start": 2100.7,
+          "end": 2102.9666666666667
+        },
+        {
+          "start": 2107.3,
+          "end": 2117.866666666667
+        },
+        {
+          "start": 2122.1,
+          "end": 2137.8333333333335
+        }
+      ],
+      "rating": "good",
+      "note": "Nice, good content, just need catchy title",
+      "ratedAt": "2026-09-30T00:20:28.494Z"
+    },
+    {
+      "spans": [
+        {
           "start": 13106.533333333333,
           "end": 13115.3
         },
         {
-          "start": 13116.733333333334,
-          "end": 13119.833333333334
-        },
-        {
-          "start": 13125.1,
+          "start": 13120.533333333333,
           "end": 13140.633333333333
         }
       ],
       "rating": "ok",
-      "note": "Okayish hook but mid video the charater was in the middle of the screen, was it the video or the edits?",
-      "ratedAt": "2026-09-29T21:53:46.596Z"
+      "note": "Okayish hook but mid video the charater was in the middle of the screen, was it the video or the edits?\n\nremove this type of video where the character is not correctly placed",
+      "ratedAt": "2026-09-30T00:22:57.752Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 15202.966666666667,
+          "end": 15203.833333333334
+        },
+        {
+          "start": 15125.266666666666,
+          "end": 15147.666666666666
+        },
+        {
+          "start": 15208.3,
+          "end": 15220.933333333332
+        }
+      ],
+      "rating": "bad",
+      "note": "There is no framing for the character in the video, plus she spoke japanese in the end and the caption was in english and wrong so it is better to remove captions\n\nremove this type of video where the character is not correctly placed",
+      "ratedAt": "2026-09-30T00:23:09.032Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 2887.8,
+          "end": 2894.4
+        },
+        {
+          "start": 2894.5666666666666,
+          "end": 2905.7
+        },
+        {
+          "start": 2918.9666666666667,
+          "end": 2927.4333333333334
+        },
+        {
+          "start": 2929.1,
+          "end": 2932.1
+        },
+        {
+          "start": 2940.7,
+          "end": 2941.6666666666665
+        }
+      ],
+      "rating": "ok",
+      "note": "Good content and hook, but some dialogues are missed i think and the ending is cut off not completed",
+      "ratedAt": "2026-09-30T00:25:38.052Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 6021.266666666666,
+          "end": 6026.966666666666
+        },
+        {
+          "start": 6031.533333333334,
+          "end": 6053
+        },
+        {
+          "start": 6073.933333333333,
+          "end": 6075.2
+        },
+        {
+          "start": 6097.233333333334,
+          "end": 6111.333333333333
+        }
+      ],
+      "rating": "good",
+      "note": "Hmm, good short, can be viral, nice framing and hook and storyline end kind of felt like cliffhanger but its ok",
+      "ratedAt": "2026-09-30T16:37:33.701Z"
     }
   ]
 }

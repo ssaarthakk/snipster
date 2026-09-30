@@ -10,6 +10,7 @@ import {
   MetadataSchema,
   RankingSchema,
   type Shorts,
+  type StyleProfile,
   TranscriptSchema,
 } from '@snipster/shared';
 import { SchemaError } from '../errors.ts';
@@ -18,6 +19,7 @@ import { readJson, writeJson } from '../json-file.ts';
 import { runLlm } from '../llm/index.ts';
 import { promptText, renderPrompt } from '../llm/prompts.ts';
 import { tagger } from '../moments/tagged-transcript.ts';
+import { styleBlock } from '../style/prompt.ts';
 import type { WorkerContext } from '../worker.ts';
 import {
   candidatesFile,
@@ -33,7 +35,7 @@ const CONTEXT_SENTENCES = 30;
 
 export const intentFile = (nn: string) => `shorts/${nn}.intent.json`;
 
-async function designer(jobDir: string) {
+async function designer(jobDir: string, style: StyleProfile | null) {
   const inputs = await loadTagInputs(jobDir);
   const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
   const story = await readJson(join(jobDir, candidatesFile('story')), DiscoverOutputSchema);
@@ -53,6 +55,7 @@ async function designer(jobDir: string) {
       title: metadata.title,
       channel: metadata.channel ?? 'unknown',
       speakers: [...names].map(([id, name]) => `${id} = ${name}`).join(', ') || 'not named',
+      style: style ? `\n${styleBlock(style)}\n` : '',
       hook: c.hook,
       payoff: c.payoff,
       reasons: c.reasons.join(' / '),
@@ -103,11 +106,13 @@ async function topCandidates(jobDir: string): Promise<MergedCandidate[]> {
   );
 }
 
-export function designStep(ctx: WorkerContext): Step {
+// `style`: the niche's style profile; without one, the design prompt is niche-neutral.
+export function designStep(ctx: WorkerContext, style: StyleProfile | null = null): Step {
+  const templates = ['design-system', 'design', ...(style ? ['design-style'] : [])];
   return {
     name: 'design',
     version: 1,
-    params: { ...promptParams(['design-system', 'design']), top: TOP },
+    params: { ...promptParams(templates), top: TOP, ...(style ? { style } : {}) },
     inputs: [
       'metadata.json',
       'merged.json',
@@ -117,7 +122,7 @@ export function designStep(ctx: WorkerContext): Step {
     ],
     outputs: ['shorts/index.json'],
     run: async (jobDir) => {
-      const { prompt, words } = await designer(jobDir);
+      const { prompt, words } = await designer(jobDir, style);
       await mkdir(join(jobDir, 'shorts'), { recursive: true });
       const shorts: Shorts['shorts'] = [];
       for (const [i, candidate] of (await topCandidates(jobDir)).entries()) {

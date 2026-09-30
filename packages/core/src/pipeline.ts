@@ -2,7 +2,7 @@
 // finished Shorts (S8 design, S9 render).
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { type CamBox, LENSES } from '@snipster/shared';
+import { type CamBox, LENSES, type StyleProfile } from '@snipster/shared';
 import type { Step } from './jobs/manifest.ts';
 import {
   audioEventsStep,
@@ -29,11 +29,17 @@ export function jobIdFor(source: string): string {
   return createHash('sha256').update(key).digest('hex').slice(0, 12);
 }
 
-// `cam`: the channel's facecam or VTuber avatar box, when known (see eval/README.md).
+type PipelineOptions = {
+  // The channel's facecam or VTuber avatar box, when known (see eval/README.md).
+  readonly cam?: CamBox | null;
+  // The niche style profile the Shorts follow (styles/<niche>.profile.json).
+  readonly style?: StyleProfile | null;
+};
+
 export async function pipelineSteps(
   source: string,
   ctx: WorkerContext,
-  cam: CamBox | null = null,
+  { cam = null, style = null }: PipelineOptions = {},
 ): Promise<Step[]> {
   return [
     await fetchStep(source, ctx),
@@ -47,10 +53,10 @@ export async function pipelineSteps(
     audioEventsStep(ctx),
     signalsStep(ctx),
     metadataStep(source, ctx),
-    ...LENSES.map((lens) => discoverStep(lens, ctx)),
+    ...LENSES.map((lens) => discoverStep(lens, ctx, style)),
     mergeStep,
     rankStep(ctx),
-    designStep(ctx),
+    designStep(ctx, style),
     renderStep(ctx, cam),
   ];
 }
@@ -58,4 +64,9 @@ export async function pipelineSteps(
 // An official Short in the eval set only needs its words (product-plan §13).
 export async function clipSteps(url: string, ctx: WorkerContext): Promise<Step[]> {
   return [await fetchStep(url, ctx), audioStep(ctx), transcribeStep(ctx)];
+}
+
+// A style reference Short also needs its camera cuts, for its pacing (product-plan §8).
+export async function referenceSteps(url: string, ctx: WorkerContext): Promise<Step[]> {
+  return [...(await clipSteps(url, ctx)), shotsStep(ctx)];
 }

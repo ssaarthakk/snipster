@@ -24,11 +24,24 @@ const ytDlpArgs = (url: string) => [
   ...['--print', 'after_move:filepath', url],
 ];
 
+// YouTube's bot check ("confirm you're not a bot") blocks its default clients for a flagged
+// connection; the mobile web client still gets through, at lower resolution. Cookies are the real
+// fix (Phase 7).
+const BOT_CHECK = /confirm you.re not a bot/i;
+const MOBILE_WEB = ['--extractor-args', 'youtube:player_client=mweb'];
+
 async function download(ctx: WorkerContext, url: string, jobDir: string): Promise<string> {
-  const attempt = () =>
-    runChecked(ctx.run, ctx.ytDlp, ytDlpArgs(url), { cwd: jobDir, timeoutMs: 60 * MINUTE });
-  // YouTube changes often break yt-dlp until it updates itself.
+  const attempt = (extra: readonly string[] = []) =>
+    runChecked(ctx.run, ctx.ytDlp, [...extra, ...ytDlpArgs(url)], {
+      cwd: jobDir,
+      timeoutMs: 60 * MINUTE,
+    });
   const result = await attempt().catch(async (error: unknown) => {
+    if (BOT_CHECK.test(String(error))) {
+      ctx.log("YouTube's bot check blocked the download; retrying with its mobile web client");
+      return attempt(MOBILE_WEB);
+    }
+    // YouTube changes often break yt-dlp until it updates itself.
     ctx.log(`yt-dlp failed, updating it and retrying once: ${String(error)}`);
     await ctx.run(ctx.ytDlp, ['-U'], { timeoutMs: 5 * MINUTE });
     return attempt();
