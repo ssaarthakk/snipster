@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { LlmError, QuotaError } from '../errors.ts';
 import type { Runner, RunOptions } from '../proc.ts';
@@ -27,7 +28,7 @@ const options: CliOptions = {
 
 describe('buildArgs', () => {
   it('isolates the call from the user setup and allows no tools', () => {
-    const args = buildArgs(options);
+    const args = buildArgs(options, 'C:/tmp/system-prompt.md');
     expect(args).toEqual(
       expect.arrayContaining(['--strict-mcp-config', '--disable-slash-commands']),
     );
@@ -38,7 +39,10 @@ describe('buildArgs', () => {
   });
 
   it('allows only the Read tool on the images directory for visual review', () => {
-    const args = buildArgs({ ...options, imagesDir: 'C:/jobs/1/review' });
+    const args = buildArgs(
+      { ...options, imagesDir: 'C:/jobs/1/review' },
+      'C:/tmp/system-prompt.md',
+    );
     expect(args[args.indexOf('--tools') + 1]).toBe('Read');
     expect(args.join(' ')).toContain('--add-dir C:/jobs/1/review --allowedTools Read');
   });
@@ -68,6 +72,17 @@ describe('runClaudeCli', () => {
     expect(call?.args.some((arg) => arg.includes('long transcript'))).toBe(false);
     expect(call?.options?.cwd).toMatch(/snipster-claude-/);
     expect(call?.options?.env).not.toHaveProperty('ANTHROPIC_API_KEY');
+  });
+
+  it('passes the system prompt as a file, so a long one fits and is cached across calls', async () => {
+    let sent = '';
+    const run: Runner = async (_command, args) => {
+      sent = await readFile(String(args[args.indexOf('--system-prompt-file') + 1]), 'utf8');
+      return { code: 0, stdout: stream('success'), stderr: '' };
+    };
+    const systemPrompt = 'long transcript '.repeat(5000);
+    await runClaudeCli('hi', { ...options, systemPrompt }, run);
+    expect(sent).toBe(systemPrompt);
   });
 
   it('returns the structured output and the init event of a recorded call', async () => {

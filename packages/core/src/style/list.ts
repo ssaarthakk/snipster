@@ -45,6 +45,17 @@ export async function listChannel(
   return parseListing(stdout, channel);
 }
 
+// A channel's newest Shorts are still gathering views (listings carry no dates, newest first).
+const SETTLING = 15;
+
+// The judge benchmark: one channel's most- and least-viewed Shorts among those whose views have
+// settled. Within one channel and period, channel size and timing don't explain the difference.
+export function pickBenchmark(listing: readonly Reference[], perSide: number) {
+  const settled = [...listing.slice(SETTLING)].sort((a, b) => b.views - a.views);
+  const count = Math.min(perSide, Math.floor(settled.length / 2));
+  return { hits: settled.slice(0, count), flops: settled.slice(settled.length - count) };
+}
+
 // The most-viewed Shorts of each channel, so no single channel shapes the whole profile.
 // A Short that two channels share (a repost) counts once.
 export function pickReferences(

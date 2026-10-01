@@ -380,6 +380,11 @@ Claude gets these images through `--add-dir <review dir> --tools Read`, with the
 
 It returns `pass` or a list of **intent patches**, which use word indices. Code applies the patches, recompiles, re-validates and re-renders, then reviews once more at most.
 
+*As built (Phase 5):*
+- The review answers `pass`, `fix` (a whole revised EDL intent, validated exactly like a design) or `drop`.
+- A fix is saved as `shorts/NN.fix.json`, re-rendered through the same renderer (including the VTuber avatar check), and reviewed once more. A second fix drops the Short.
+- The frames are 720 px wide, to save tokens.
+
 ### S11 Final judge
 A separate, strict call sees the transcript excerpt, the EDL intent, the contact sheet and the title. It has a different prompt and no memory of the design call. It returns:
 - `post`: publish-ready;
@@ -390,6 +395,17 @@ Rubric (each scored 1–5): hook in the first 2 s, standalone clarity, payoff, v
 - Default rule: **post only if every item is ≥ 4**; hold if the average is ≥ 3.5; otherwise reject.
 - Post at most **K** clips per episode (default 4).
 - The thresholds are calibrated on the eval set and against 2 weeks of your own verdicts, because same-model judging tends to be lenient.
+
+*As built (Phase 5): the judge is a safety gate, not a critic.*
+- **The audience benchmark:** the rubric above was tested on real data. For each streamer clip channel, its 4 most- and 4 least-viewed settled Shorts were judged blind. The rubric's average told the hit from the flop only **57%** of the time (50% = chance). Payoff was the best item at 60% and hook was 50%. It would have rejected half of the real hits, such as absurd meme loops with ~10 M views.
+- **So the judge now lists only concrete editing failures:** `framing`, `ending`, `captions`, `title` (misleading) and `context`. No failures means post, in ranking order, at most 4 per video. Any failure means hold, with the reasons, for you to decide.
+- **Who picks what goes viral:** ranking plus the niche style profile, and later your own channel's analytics (S13).
+- **Inputs:** the judge sees the review images, the Short's words in playing order, the title, the hook text and the description. It never sees the design's `why` or the review notes.
+- **Outputs:** `shorts/judged.json` is the hold queue's data until the app screen exists (Phase 6).
+- **Measured by:**
+  - `pnpm snip benchmark <niche>`: how often the gate holds real, published Shorts (false alarms);
+  - the eval report's "Safety gate vs your ratings": Bad Shorts posted, and liked ones held.
+- **The judge page** shows the verdict only after you rate.
 
 ### S12 Publish
 - Uploads use the YouTube Data API: a vertical video with `#Shorts` in the title or description, `containsSyntheticMedia: false`, and `privacyStatus: private` + `publishAt` for scheduling.
@@ -421,7 +437,7 @@ const args = [
   '-p', '--output-format', 'stream-json', '--verbose',
   '--json-schema', JSON.stringify(z.toJSONSchema(schema, { target: 'draft-7' })),
   '--model', model, '--effort', effort,          // per-step settings (defaults: opus, high)
-  '--system-prompt', systemPrompt,               // replaces the coding-agent prompt
+  '--system-prompt-file', systemPromptPath,      // replaces the coding-agent prompt; cached across calls
   '--tools', imagesDir ? 'Read' : '',            // allowlist; nothing else is available
   '--setting-sources', 'project',                 // no user plugins, hooks or settings
   '--strict-mcp-config',                         // no MCP servers

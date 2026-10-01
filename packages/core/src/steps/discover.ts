@@ -69,13 +69,10 @@ export async function freshLog(jobDir: string, name: string): Promise<string> {
   return path;
 }
 
-// One prompt per discovery part: the whole video, or ~2 h parts of a long stream.
-async function discoverPrompts(
-  jobDir: string,
-  lens: Lens,
-  lensPrompt: string,
-  inputs: TagInputs,
-): Promise<string[]> {
+// The video and its transcript, once per discovery part (the whole video, or ~2 h parts of a long
+// stream). They go in the system prompt, which all three passes share: Claude caches it, so the
+// second and third pass read the transcript from the cache.
+async function discoverContexts(jobDir: string, inputs: TagInputs): Promise<string[]> {
   const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
   const { durationS } = await readJson(join(jobDir, 'probe.json'), SourceInfoSchema);
   const text = tagger(inputs);
@@ -86,8 +83,6 @@ async function discoverPrompts(
       channel: metadata.channel ?? 'unknown',
       duration: clock(durationS),
       description: metadata.description.slice(0, MAX_DESCRIPTION) || '(none)',
-      lens: lensPrompt,
-      speakerTask: promptText(speakerTemplate(lens)),
       part:
         parts.length > 1
           ? `, part ${i + 1} of ${parts.length}: pick moments inside this part only`
@@ -99,16 +94,25 @@ async function discoverPrompts(
   );
 }
 
-// With a style profile, the "shorts" lens looks for what goes viral in the channel's niche.
+// A pass's own prompt: its lens and speaker task. With a style profile, the "shorts" lens looks for
+// what goes viral in the channel's niche.
+function passTask(lens: Lens, niche: StyleProfile | null) {
+  const lensTemplate = niche ? 'lens-niche' : `lens-${lens}`;
+  const task = renderPrompt('discover-task', {
+    lens: niche ? nicheLens(niche) : promptText(lensTemplate),
+    speakerTask: promptText(speakerTemplate(lens)),
+  });
+  const templates = ['discover-system', 'discover', 'discover-task', lensTemplate];
+  return { task, templates: [...templates, speakerTemplate(lens)] };
+}
+
 export function discoverStep(
   lens: Lens,
   ctx: WorkerContext,
   style: StyleProfile | null = null,
 ): Step {
   const niche = lens === 'shorts' ? style : null;
-  const lensTemplate = niche ? 'lens-niche' : `lens-${lens}`;
-  const lensPrompt = niche ? nicheLens(niche) : promptText(lensTemplate);
-  const templates = ['discover-system', 'discover', lensTemplate, speakerTemplate(lens)];
+  const { task, templates } = passTask(lens, niche);
   return {
     name: `discover-${lens}`,
     version: 1,
@@ -124,13 +128,14 @@ export function discoverStep(
       }
       const request = {
         schema: discoverSchema(count),
-        systemPrompt: promptText('discover-system'),
+        prompt: task,
         logPath: await freshLog(jobDir, `discover-${lens}`),
         ...LLM_SETTINGS,
       };
       const answers: DiscoverOutput[] = [];
-      for (const prompt of await discoverPrompts(jobDir, lens, lensPrompt, inputs)) {
-        answers.push(await runLlm({ ...request, prompt }, ctx.run));
+      for (const context of await discoverContexts(jobDir, inputs)) {
+        const systemPrompt = `${promptText('discover-system')}\n\n${context}`;
+        answers.push(await runLlm({ ...request, systemPrompt }, ctx.run));
       }
       const speakers = [
         ...new Map(answers.flatMap((a) => a.speakers).map((s) => [s.id, s])).values(),

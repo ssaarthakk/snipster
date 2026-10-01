@@ -36,10 +36,20 @@ export {
   type RenderEdl,
   RenderEdlSchema,
   SENTENCE_END,
+  type ShortEntry,
   type Shorts,
   ShortsSchema,
 } from './edl.ts';
 export { type Job, JobSchema, type Status, type StepState } from './job.ts';
+export {
+  FAILURES,
+  type Failure,
+  type JudgeAnswer,
+  JudgeAnswerSchema,
+  type Judgement,
+  JudgementSchema,
+  type Verdict,
+} from './judge.ts';
 export {
   type CamBox,
   type Candidate,
@@ -68,6 +78,7 @@ export {
   type SentenceRange,
   type Span,
 } from './moments.ts';
+export { reviewSchema } from './review.ts';
 export {
   type Measures,
   NicheSchema,

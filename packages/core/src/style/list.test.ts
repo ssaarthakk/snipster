@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseListing, pickReferences } from './list.ts';
+import { parseListing, pickBenchmark, pickReferences } from './list.ts';
 
 const channel = { name: 'Clips', url: 'https://www.youtube.com/@clips/shorts' };
 
@@ -33,6 +33,29 @@ describe('parseListing', () => {
 
   it('counts a Short without a view count as unviewed', () => {
     expect(parseListing(listing([['abc', null]]), channel)[0]?.views).toBe(0);
+  });
+});
+
+describe('pickBenchmark', () => {
+  // 15 newest Shorts (huge views: still a trend) and then 10 settled ones, views 10..100.
+  const listed = parseListing(
+    listing([
+      ...Array.from({ length: 15 }, (_, i): [string, number] => [`new${i}`, 9_000_000]),
+      ...Array.from({ length: 10 }, (_, i): [string, number] => [`old${i}`, (i + 1) * 10]),
+    ]),
+    channel,
+  );
+  const ids = (refs: { url: string }[]) => refs.map((r) => r.url.split('/').at(-1));
+
+  it('compares the most- and least-viewed settled Shorts, ignoring the 15 newest', () => {
+    const { hits, flops } = pickBenchmark(listed, 2);
+    expect(ids(hits)).toEqual(['old9', 'old8']);
+    expect(ids(flops)).toEqual(['old1', 'old0']);
+  });
+
+  it('never puts one Short on both sides of a small channel', () => {
+    const { hits, flops } = pickBenchmark(listed.slice(0, 18), 4);
+    expect([hits.length, flops.length]).toEqual([1, 1]);
   });
 });
 

@@ -35,14 +35,15 @@ const CONTEXT_SENTENCES = 30;
 
 export const intentFile = (nn: string) => `shorts/${nn}.intent.json`;
 
-async function designer(jobDir: string, style: StyleProfile | null) {
+// The words Claude edits a moment from: its sentences ±30, each word with its global index.
+// The review step shows the same window, so a fix is checked against the same bounds.
+export async function momentWords(jobDir: string) {
   const inputs = await loadTagInputs(jobDir);
-  const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
   const story = await readJson(join(jobDir, candidatesFile('story')), DiscoverOutputSchema);
   const names = new Map(story.speakers.map((s) => [s.id, s.name]));
   const text = tagger(inputs, names);
   const { sentences, words } = inputs.transcript;
-  const prompt = (c: MergedCandidate) => {
+  const around = (c: MergedCandidate) => {
     const from = Math.min(...c.ranges.map((r) => r.from));
     const to = Math.max(...c.ranges.map((r) => r.to));
     const window = {
@@ -51,6 +52,16 @@ async function designer(jobDir: string, style: StyleProfile | null) {
     };
     const first = sentences[window.from]?.firstWord ?? 0;
     const last = sentences[window.to]?.lastWord ?? 0;
+    return { from, to, first, last, text: text.wordRange(window) };
+  };
+  return { words, names, around };
+}
+
+async function designer(jobDir: string, style: StyleProfile | null) {
+  const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
+  const { words, names, around } = await momentWords(jobDir);
+  const prompt = (c: MergedCandidate) => {
+    const { from, to, first, last, text } = around(c);
     const rendered = renderPrompt('design', {
       title: metadata.title,
       channel: metadata.channel ?? 'unknown',
@@ -63,7 +74,7 @@ async function designer(jobDir: string, style: StyleProfile | null) {
       to,
       firstWord: first,
       lastWord: last,
-      words: text.wordRange(window),
+      words: text,
     });
     return { prompt: rendered, first, last };
   };

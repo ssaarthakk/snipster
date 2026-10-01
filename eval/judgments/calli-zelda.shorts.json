@@ -176,29 +176,6 @@
     {
       "spans": [
         {
-          "start": 471,
-          "end": 474.96666666666664
-        },
-        {
-          "start": 480.1,
-          "end": 486.4
-        },
-        {
-          "start": 497.3,
-          "end": 507.93333333333334
-        },
-        {
-          "start": 521.3666666666667,
-          "end": 525.7
-        }
-      ],
-      "rating": "bad",
-      "note": "Average content i would say and the character should be centered but if it from the video and cant be fixed then its alright",
-      "ratedAt": "2026-09-29T21:55:05.796Z"
-    },
-    {
-      "spans": [
-        {
           "start": 11436.566666666668,
           "end": 11441.133333333333
         },
@@ -276,25 +253,6 @@
     {
       "spans": [
         {
-          "start": 9666.766666666666,
-          "end": 9672.7
-        },
-        {
-          "start": 9676.366666666667,
-          "end": 9681.8
-        },
-        {
-          "start": 9693.366666666667,
-          "end": 9701.7
-        }
-      ],
-      "rating": "ok",
-      "note": "Good content, can be good shorts content, can be story type short, but abrupt ending",
-      "ratedAt": "2026-09-30T00:22:06.118Z"
-    },
-    {
-      "spans": [
-        {
           "start": 592.4333333333333,
           "end": 606.3
         },
@@ -333,6 +291,75 @@
       "rating": "good",
       "note": "Good title and good short, can be viral",
       "ratedAt": "2026-09-30T16:38:24.075Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 9666.766666666666,
+          "end": 9672.7
+        },
+        {
+          "start": 9676.366666666667,
+          "end": 9681.8
+        },
+        {
+          "start": 9693.366666666667,
+          "end": 9701.366666666667
+        },
+        {
+          "start": 9706.066666666668,
+          "end": 9709.571
+        }
+      ],
+      "rating": "ok",
+      "note": "Good content, can be good shorts content, can be story type short, but abrupt ending",
+      "ratedAt": "2026-10-01T16:21:17.958Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 852,
+          "end": 852.9186666666667
+        },
+        {
+          "start": 844.5033333333333,
+          "end": 850.8666666666667
+        },
+        {
+          "start": 852.8666666666667,
+          "end": 882.3
+        },
+        {
+          "start": 892.8333333333334,
+          "end": 894.3333333333334
+        }
+      ],
+      "rating": "good",
+      "note": "Can be nice story, because i like the storyline",
+      "ratedAt": "2026-10-01T16:38:16.021Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 469.58233333333334,
+          "end": 474.96666666666664
+        },
+        {
+          "start": 480.1,
+          "end": 483.81766666666664
+        },
+        {
+          "start": 497.3,
+          "end": 507.93333333333334
+        },
+        {
+          "start": 521.3666666666667,
+          "end": 525.7
+        }
+      ],
+      "rating": "ok",
+      "note": "Avg storyline imo but the content overall is ok",
+      "ratedAt": "2026-10-01T16:38:55.069Z"
     }
   ]
 }

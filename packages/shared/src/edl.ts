@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { JudgementSchema, ReviewNoteSchema } from './judge.ts';
 import type { Word } from './transcript.ts';
 
 // EDL intent (Claude) → render EDL (code). ADR-0004: Claude only writes word indices.
@@ -146,7 +147,8 @@ export const RenderEdlSchema = z.object({
 });
 export type RenderEdl = z.infer<typeof RenderEdlSchema>;
 
-// shorts/index.json (design) and shorts/rendered.json (render): one entry per top-ranked moment.
+// shorts/index.json (design), rendered.json (render), reviewed.json (review) and judged.json
+// (judge): one entry per top-ranked moment.
 // A Short that Claude declined, could not design, or that compiles to an unusable edit keeps its
 // error; the others still ship. A failing ffmpeg run fails the step instead, so a rerun retries it.
 export const ShortsSchema = z.object({
@@ -157,7 +159,11 @@ export const ShortsSchema = z.object({
       error: z.string().nullable(),
       durationS: z.number().optional(),
       title: z.string().optional(),
+      // Set by the review step (shorts/reviewed.json) and the judge step (shorts/judged.json).
+      review: ReviewNoteSchema.optional(),
+      judge: JudgementSchema.optional(),
     }),
   ),
 });
 export type Shorts = z.infer<typeof ShortsSchema>;
+export type ShortEntry = Shorts['shorts'][number];

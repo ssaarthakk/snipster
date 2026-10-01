@@ -230,21 +230,6 @@
     {
       "spans": [
         {
-          "start": 6452.033333333334,
-          "end": 6483.333333333333
-        },
-        {
-          "start": 6491.333333333333,
-          "end": 6492.566666666667
-        }
-      ],
-      "rating": "ok",
-      "note": "Wasn't there caseoh face before in this now it is gone?",
-      "ratedAt": "2026-09-29T21:48:42.115Z"
-    },
-    {
-      "spans": [
-        {
           "start": 7312.266666666666,
           "end": 7317.333333333333
         },
@@ -437,6 +422,121 @@
       "rating": "good",
       "note": "Hmm, good short, can be viral",
       "ratedAt": "2026-09-30T16:36:42.928Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 6464.633333333333,
+          "end": 6467.7
+        },
+        {
+          "start": 6452.033333333334,
+          "end": 6464.3
+        },
+        {
+          "start": 6468.033333333334,
+          "end": 6483.666666666667
+        }
+      ],
+      "rating": "good",
+      "note": "Wasn't there caseoh face before in this now it is gone?",
+      "ratedAt": "2026-10-01T16:15:55.691Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 3205.733333333333,
+          "end": 3212.266666666667
+        },
+        {
+          "start": 3249.9666666666667,
+          "end": 3253.133333333333
+        },
+        {
+          "start": 3261.9666666666667,
+          "end": 3268.6
+        },
+        {
+          "start": 3285.633333333333,
+          "end": 3295.7
+        },
+        {
+          "start": 3308.8,
+          "end": 3309.9
+        }
+      ],
+      "rating": "good",
+      "note": "Storyline might not be hooking but short is good",
+      "ratedAt": "2026-10-01T16:16:28.446Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 398.43333333333334,
+          "end": 404.43333333333334
+        },
+        {
+          "start": 415.76666666666665,
+          "end": 432.5
+        },
+        {
+          "start": 472.56666666666666,
+          "end": 481.26666666666665
+        }
+      ],
+      "rating": "good",
+      "note": "",
+      "ratedAt": "2026-10-01T16:16:33.327Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 13426.366666666667,
+          "end": 13429.633333333333
+        },
+        {
+          "start": 13403.233333333334,
+          "end": 13408.7
+        },
+        {
+          "start": 13424.2,
+          "end": 13425.966666666667
+        },
+        {
+          "start": 13456.833333333334,
+          "end": 13468.4
+        },
+        {
+          "start": 13502.733333333334,
+          "end": 13505.2
+        },
+        {
+          "start": 13523.233333333334,
+          "end": 13528.033333333333
+        }
+      ],
+      "rating": "good",
+      "note": "Storyline might not be hooking but short is good",
+      "ratedAt": "2026-10-01T16:17:07.825Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 1969.8,
+          "end": 1981.6
+        },
+        {
+          "start": 1985.0333333333333,
+          "end": 1986.3
+        },
+        {
+          "start": 1989,
+          "end": 2002.4
+        }
+      ],
+      "rating": "good",
+      "note": "Storyline might not be hooking but short is good",
+      "ratedAt": "2026-10-01T16:17:10.543Z"
     }
   ]
 }

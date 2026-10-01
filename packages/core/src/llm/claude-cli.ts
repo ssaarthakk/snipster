@@ -1,5 +1,5 @@
 // The only place that spawns `claude` (ADR-0005). Check `claude --help` after Claude Code updates.
-import { appendFile, mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LlmError, QuotaError } from '../errors.ts';
@@ -20,8 +20,10 @@ export type CliOptions = {
   readonly logPath?: string;
 };
 
-// The prompt never goes in argv: it is sent on stdin (Windows caps a command line at ~32K chars).
-export function buildArgs(options: CliOptions): string[] {
+// Nothing long goes in argv (Windows caps a command line at ~32K chars): the prompt is sent on
+// stdin and the system prompt is read from a file. A system prompt shared by several calls is
+// also cached by Claude, so text common to them (a transcript) belongs there.
+export function buildArgs(options: CliOptions, systemPromptPath: string): string[] {
   const images = options.imagesDir;
   return [
     '-p',
@@ -29,7 +31,7 @@ export function buildArgs(options: CliOptions): string[] {
     ...['--json-schema', JSON.stringify(options.jsonSchema)],
     ...['--model', options.model],
     ...(options.effort ? ['--effort', options.effort] : []),
-    ...['--system-prompt', options.systemPrompt],
+    ...['--system-prompt-file', systemPromptPath],
     ...['--tools', images ? 'Read' : ''],
     // Isolation from the user's own Claude Code setup: no user plugins, hooks, MCP servers or skills.
     ...['--setting-sources', 'project'],
@@ -71,7 +73,9 @@ export async function runClaudeCli(
   // A fresh empty directory, so no project CLAUDE.md or settings load.
   const cwd = await mkdtemp(join(tmpdir(), 'snipster-claude-'));
   try {
-    const result = await run('claude', buildArgs(options), {
+    const systemPromptPath = join(cwd, 'system-prompt.md');
+    await writeFile(systemPromptPath, options.systemPrompt);
+    const result = await run('claude', buildArgs(options, systemPromptPath), {
       cwd,
       env: claudeEnv(process.env),
       input: prompt,

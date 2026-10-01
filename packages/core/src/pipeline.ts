@@ -1,5 +1,5 @@
-// The pipeline in run order: media analysis (S1–S4), the moment engine (S5–S7), then the
-// finished Shorts (S8 design, S9 render).
+// The pipeline in run order: media analysis (S1–S4), the moment engine (S5–S7), the finished
+// Shorts (S8 design, S9 render), then the checks before posting (S10 review, S11 judge).
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { type CamBox, LENSES, type StyleProfile } from '@snipster/shared';
@@ -16,8 +16,10 @@ import { audioStep } from './steps/audio.ts';
 import { designStep } from './steps/design.ts';
 import { discoverStep, mergeStep } from './steps/discover.ts';
 import { fetchStep, isUrl } from './steps/fetch.ts';
+import { judgeStep } from './steps/judge.ts';
 import { metadataStep } from './steps/metadata.ts';
 import { rankStep } from './steps/rank.ts';
+import { reviewStep } from './steps/review.ts';
 import { renderStep } from './steps/shorts.ts';
 import { shotsStep } from './steps/shots.ts';
 import { signalsStep } from './steps/signals.ts';
@@ -58,6 +60,8 @@ export async function pipelineSteps(
     rankStep(ctx),
     designStep(ctx, style),
     renderStep(ctx, cam),
+    reviewStep(ctx, cam),
+    judgeStep(ctx),
   ];
 }
 

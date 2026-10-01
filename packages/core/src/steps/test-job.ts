@@ -1,5 +1,6 @@
 // Test helpers for Claude steps: a temp job folder with analysis files, and a fake `claude`
 // (process boundary) that replays queued answers.
+import { readFileSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -42,13 +43,14 @@ export async function jobWithAnalysis(rows: readonly Row[]): Promise<string> {
 }
 
 // Ranking calls prefer the earlier clip of each pair; every other call gets the next queued answer.
+// `prompts` holds what Claude sees per call: the system prompt file, then the prompt.
 export function fakeClaude(answers: unknown[]) {
   const prompts: string[] = [];
   const run: Runner = async (_command, args, options) => {
-    const prompt = options?.input ?? '';
-    prompts.push(prompt);
-    const ranking = args.join(' ').includes('compare candidate clips');
-    const output = ranking ? pickEarlier(prompt) : answers.shift();
+    const system = readFileSync(String(args[args.indexOf('--system-prompt-file') + 1]), 'utf8');
+    prompts.push(`${system}\n\n${options?.input ?? ''}`);
+    const ranking = system.includes('compare candidate clips');
+    const output = ranking ? pickEarlier(options?.input ?? '') : answers.shift();
     const event = { type: 'result', is_error: false, structured_output: output };
     return { code: 0, stdout: `${JSON.stringify(event)}\n`, stderr: '' };
   };

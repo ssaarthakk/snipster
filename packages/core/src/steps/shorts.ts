@@ -1,15 +1,17 @@
 // S9 render: compile each designed intent into a render EDL and render it with ffmpeg
 // (product-plan §6 S9). A Short that fails to compile is skipped; the others still render.
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type CamBox,
+  type EdlIntent,
   EdlIntentSchema,
   FacesSchema,
   type RenderEdl,
   RenderEdlSchema,
+  type ShortEntry,
   type Shorts,
   ShortsSchema,
   ShotsSchema,
@@ -36,17 +38,36 @@ const FONT_FILE = fileURLToPath(
   new URL('../../../../assets/fonts/Montserrat-ExtraBold.ttf', import.meta.url),
 );
 
-export const shortFile = (nn: string) => `shorts/${nn}.mp4`;
-const edlFile = (nn: string) => `shorts/${nn}.edl.json`;
-const RENDERED = 'shorts/rendered.json';
+// ffmpeg runs in the job folder and finds the bundled font at fonts/ (captions, contact sheets).
+export async function installFont(jobDir: string): Promise<void> {
+  await mkdir(join(jobDir, 'fonts'), { recursive: true });
+  await copyFile(FONT_FILE, join(jobDir, 'fonts', 'Montserrat-ExtraBold.ttf'));
+}
 
-// The rendered Shorts in rank order (null before this step ran), each with the source spans it
-// cuts: ratings are keyed by them.
+export const shortFile = (nn: string) => `shorts/${nn}.mp4`;
+export const edlFile = (nn: string) => `shorts/${nn}.edl.json`;
+// A review fix of the design's intent. It exists only while the Short's video was rendered from it,
+// so the render step removes it before rendering the design again.
+export const fixFile = (nn: string) => `shorts/${nn}.fix.json`;
+// Each step after design writes the whole list again: render, then review (S10), then judge (S11).
+export const SHORTS_LISTS = {
+  rendered: 'shorts/rendered.json',
+  reviewed: 'shorts/reviewed.json',
+  judged: 'shorts/judged.json',
+} as const;
+// The latest list: judged, else reviewed, else rendered (null before render ran).
+export async function latestShorts(jobDir: string): Promise<ShortEntry[] | null> {
+  const { judged, reviewed, rendered } = SHORTS_LISTS;
+  const latest = [judged, reviewed, rendered].find((file) => existsSync(join(jobDir, file)));
+  return latest ? (await readJson(join(jobDir, latest), ShortsSchema)).shorts : null;
+}
+
+// The finished Shorts in rank order, each with the source spans it cuts: ratings are keyed by them.
 export async function renderedShorts(jobDir: string) {
-  if (!existsSync(join(jobDir, RENDERED))) {
+  const shorts = await latestShorts(jobDir);
+  if (!shorts) {
     return null;
   }
-  const { shorts } = await readJson(join(jobDir, RENDERED), ShortsSchema);
   return Promise.all(
     shorts
       .filter((s) => s.error === null)
@@ -57,10 +78,7 @@ export async function renderedShorts(jobDir: string) {
   );
 }
 
-async function loadFrame(
-  jobDir: string,
-  cam: CamBox | null,
-): Promise<Omit<CompileInput, 'intent'>> {
+async function loadFrame(jobDir: string, cam: CamBox | null) {
   const [probe, faces, speakers, shots, transcript] = await Promise.all([
     readJson(join(jobDir, 'probe.json'), SourceInfoSchema),
     readJson(join(jobDir, 'faces.json'), FacesSchema),
@@ -75,7 +93,8 @@ async function loadFrame(
     : detectStreamCam(faces, shots, W, H);
   const streamAvatar = cam?.avatar === true;
   const frame = { width: W, height: H, faces, speakers, streamCam, streamAvatar };
-  return { frame, words: transcript.words, shots };
+  const input: Omit<CompileInput, 'intent'> = { frame, words: transcript.words, shots };
+  return { input, durationS: probe.durationS };
 }
 
 export async function renderShort(ctx: WorkerContext, jobDir: string, nn: string, edl: RenderEdl) {
@@ -100,6 +119,34 @@ export async function renderShort(ctx: WorkerContext, jobDir: string, nn: string
   );
 }
 
+type Rendered = { readonly durationS: number } | { readonly error: string };
+
+// Compiles and renders one job's Shorts: the render step, and the review step's fixes. A Short
+// that compiles to an unusable edit, or whose VTuber avatar is away from its box, is skipped.
+export async function shortRenderer(ctx: WorkerContext, jobDir: string, cam: CamBox | null) {
+  await installFont(jobDir);
+  const { input, durationS } = await loadFrame(jobDir, cam);
+  let avatarAway: Awaited<ReturnType<typeof avatarChecker>> | undefined;
+  return async (nn: string, intent: EdlIntent): Promise<Rendered> => {
+    try {
+      const edl = compileIntent({ ...input, intent });
+      if (cam?.avatar) {
+        avatarAway ??= await avatarChecker(ctx, jobDir, cam, durationS);
+        if (await avatarAway(edl.pieces)) {
+          return { error: 'skipped: the avatar is away from its usual place' };
+        }
+      }
+      await renderShort(ctx, jobDir, nn, edl);
+      return { durationS: edl.durationS };
+    } catch (error) {
+      if (!(error instanceof EdlError)) {
+        throw error;
+      }
+      return { error: error.message };
+    }
+  };
+}
+
 export function renderStep(ctx: WorkerContext, cam: CamBox | null): Step {
   return {
     name: 'render',
@@ -116,33 +163,17 @@ export function renderStep(ctx: WorkerContext, cam: CamBox | null): Step {
       'speakers.json',
       'probe.json',
     ],
-    outputs: [RENDERED],
+    outputs: [SHORTS_LISTS.rendered],
     run: async (jobDir) => {
-      await mkdir(join(jobDir, 'fonts'), { recursive: true });
-      await copyFile(FONT_FILE, join(jobDir, 'fonts', 'Montserrat-ExtraBold.ttf'));
       const { shorts } = await readJson(join(jobDir, 'shorts', 'index.json'), ShortsSchema);
-      const loaded = await loadFrame(jobDir, cam);
-      const { durationS } = await readJson(join(jobDir, 'probe.json'), SourceInfoSchema);
-      const avatarAway = cam?.avatar ? await avatarChecker(ctx, jobDir, cam, durationS) : null;
+      const render = await shortRenderer(ctx, jobDir, cam);
       const rendered: Shorts['shorts'] = [];
       for (const entry of shorts.filter((s) => s.error === null)) {
         const intent = await readJson(join(jobDir, intentFile(entry.nn)), EdlIntentSchema);
-        try {
-          const edl = compileIntent({ ...loaded, intent });
-          if (await avatarAway?.(edl.pieces)) {
-            rendered.push({ ...entry, error: 'skipped: the avatar is away from its usual place' });
-            continue;
-          }
-          await renderShort(ctx, jobDir, entry.nn, edl);
-          rendered.push({ ...entry, durationS: edl.durationS });
-        } catch (error) {
-          if (!(error instanceof EdlError)) {
-            throw error;
-          }
-          rendered.push({ ...entry, error: error.message });
-        }
+        await rm(join(jobDir, fixFile(entry.nn)), { force: true });
+        rendered.push({ ...entry, ...(await render(entry.nn, intent)) });
       }
-      await writeJson(join(jobDir, RENDERED), { shorts: rendered });
+      await writeJson(join(jobDir, SHORTS_LISTS.rendered), { shorts: rendered });
     },
   };
 }

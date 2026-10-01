@@ -16,7 +16,7 @@ Checked against `claude --help` (2.1.283) and the headless-mode docs:
 - **Flags:**
   - `-p --output-format stream-json --verbose --json-schema <Zod → JSON Schema, draft-07>`
   - `--model <step setting> --effort <step setting>`
-  - `--system-prompt <ours>`
+  - `--system-prompt-file <temp dir>/system-prompt.md` (was `--system-prompt <ours>`; see the amendment)
   - `--tools ""` (or `Read` for image review, with `--add-dir <review dir>`)
   - `--setting-sources project --strict-mcp-config --disable-slash-commands --no-session-persistence --max-turns <n>`
 - **Process:** cwd is a fresh temp dir; env is `process.env` without `ANTHROPIC_API_KEY`.
@@ -27,6 +27,15 @@ Checked against `claude --help` (2.1.283) and the headless-mode docs:
   - Tools = `[StructuredOutput]`, no MCP servers, about 1.3K input tokens per call.
   - The CLI rejects Zod's default draft 2020-12 schema (`no schema with key or ref`), so schemas are generated with `target: 'draft-7'`.
   - The stream includes a `rate_limit_event` with the status and utilisation of the 5-hour and 7-day windows.
+
+## Amendment (Phase 5, 2026-09-30): system prompt from a file
+- `--system-prompt-file` replaces `--system-prompt`. Claude Code 2.1.285 lists it in the `--help` text of `--bare`, though not as its own flag.
+- **Why:**
+  - A system prompt passed in argv hits Windows' ~32K command-line limit.
+  - More importantly, Claude caches the system prompt **across calls**. A probe with three Haiku calls sharing a ~31K-token system prompt file showed:
+    - call 1: cache write 31.5K;
+    - calls 2 and 3: cache read 62K and 31K.
+- **Discovery uses this:** the video info and tagged transcript go in the system prompt, and only the lens and speaker task go in the stdin prompt. The three passes over one video share the transcript, so passes 2 and 3 read it from the cache instead of paying for it again. The cache lives about 5 minutes, and the passes run back to back.
 
 ## Consequences
 - Much smaller context per call. Calls are reproducible, and the user's personal Claude Code setup can't leak into them.

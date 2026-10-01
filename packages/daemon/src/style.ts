@@ -15,6 +15,7 @@ import {
   readJson,
   referenceSteps,
   runProcess,
+  type Step,
 } from '@snipster/core';
 import {
   AsrOutputSchema,
@@ -38,28 +39,33 @@ const PAUSE_MS = 5_000;
 export const readProfile = (niche: string): Promise<StyleProfile> =>
   readJson(join(stylesDir, `${NicheSchema.parse(niche)}.profile.json`), StyleProfileSchema);
 
-async function listReferences(niche: string): Promise<Reference[]> {
+// Each clip channel's latest Shorts with their views, in channel order (the style profile and the
+// judge benchmark both start here).
+export async function channelListings(niche: string): Promise<Reference[][]> {
   const sources = await readJson(join(stylesDir, `${niche}.json`), StyleSourcesSchema);
   const listings: Reference[][] = [];
   for (const channel of sources.channels) {
-    // One unreachable channel leaves the others; the profile checks there are enough references.
+    // One unreachable channel leaves the others; each user checks there are enough Shorts.
     try {
       listings.push(await listChannel(stepContext, channel, sources.recent));
     } catch (error) {
       print(`could not list ${channel.name}: ${String(error)}`);
     }
   }
-  return pickReferences(listings, sources.perChannel);
+  return listings;
 }
 
-async function analyze(reference: Reference): Promise<AnalyzedReference | null> {
+// A reference Short as a cached mini job, downloaded slowly the first time.
+export async function runReference(reference: Reference, extra: readonly Step[] = []) {
   if (!existsSync(join(jobDirOf(reference.url), 'probe.json'))) {
     await sleep(PAUSE_MS);
   }
-  const { jobDir, status } = await runJob(
-    reference.url,
-    await referenceSteps(reference.url, stepContext),
-  );
+  const steps = [...(await referenceSteps(reference.url, stepContext)), ...extra];
+  return runJob(reference.url, steps);
+}
+
+async function analyze(reference: Reference): Promise<AnalyzedReference | null> {
+  const { jobDir, status } = await runReference(reference);
   if (status !== 'done') {
     return null;
   }
@@ -93,7 +99,8 @@ export async function buildStyle(): Promise<number> {
     print('usage: pnpm snip style <niche>   (reads styles/<niche>.json)');
     return 1;
   }
-  const references = await listReferences(niche.data);
+  const sources = await readJson(join(stylesDir, `${niche.data}.json`), StyleSourcesSchema);
+  const references = pickReferences(await channelListings(niche.data), sources.perChannel);
   const analyzed: AnalyzedReference[] = [];
   for (const [i, reference] of references.entries()) {
     print(`\n== reference ${i + 1}/${references.length}: ${reference.channel}: ${reference.title}`);

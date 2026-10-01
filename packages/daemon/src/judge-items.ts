@@ -13,6 +13,7 @@ import {
 } from '@snipster/core';
 import {
   type JudgedKind,
+  type Judgement,
   MergedSchema,
   MetadataSchema,
   RateRequestSchema,
@@ -27,6 +28,8 @@ type Item = {
   // Relative to the job folder.
   readonly file: string;
   readonly label: string;
+  // The final judge's verdict (Shorts only); the page shows it after you rate, so it can't bias you.
+  readonly judge: string | null;
 };
 
 // Only videos that `pnpm eval` has processed.
@@ -42,8 +45,12 @@ async function moments(jobDir: string): Promise<Item[]> {
     spans: c.spans,
     file: previewFile(c.id),
     label: `${c.id} · starts ${clock(c.spans[0]?.start ?? 0)} · ${Math.round(c.durationS)} s`,
+    judge: null,
   }));
 }
+
+const judgeText = (j: Judgement) =>
+  `Judge: ${j.verdict}${j.failures.map((f) => ` · ${f.kind}: ${f.detail}`).join('')}`;
 
 // Shorts in rank order (01 = ranked best); a Short is identified by the source spans it cuts.
 async function shorts(jobDir: string): Promise<Item[]> {
@@ -52,6 +59,7 @@ async function shorts(jobDir: string): Promise<Item[]> {
     spans: s.spans,
     file: shortFile(s.nn),
     label: `${s.title ?? s.nn} · ${Math.round(s.durationS ?? 0)} s`,
+    judge: s.judge ? judgeText(s.judge) : null,
   }));
 }
 
@@ -67,6 +75,7 @@ async function listed(video: Video, kind: JudgedKind) {
       label: item.label,
       rating: rated?.rating ?? null,
       note: rated?.note ?? '',
+      judge: item.judge,
       media: `/media/${video.id}/${kind}/${item.id}.mp4`,
     };
   });

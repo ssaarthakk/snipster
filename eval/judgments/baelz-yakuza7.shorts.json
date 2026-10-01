@@ -240,33 +240,6 @@
     {
       "spans": [
         {
-          "start": 2887.8,
-          "end": 2894.4
-        },
-        {
-          "start": 2894.5666666666666,
-          "end": 2905.7
-        },
-        {
-          "start": 2918.9666666666667,
-          "end": 2927.4333333333334
-        },
-        {
-          "start": 2929.1,
-          "end": 2932.1
-        },
-        {
-          "start": 2940.7,
-          "end": 2941.6666666666665
-        }
-      ],
-      "rating": "ok",
-      "note": "Good content and hook, but some dialogues are missed i think and the ending is cut off not completed",
-      "ratedAt": "2026-09-30T00:25:38.052Z"
-    },
-    {
-      "spans": [
-        {
           "start": 6021.266666666666,
           "end": 6026.966666666666
         },
@@ -286,6 +259,71 @@
       "rating": "good",
       "note": "Hmm, good short, can be viral, nice framing and hook and storyline end kind of felt like cliffhanger but its ok",
       "ratedAt": "2026-09-30T16:37:33.701Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 2887.8,
+          "end": 2905.7
+        },
+        {
+          "start": 2918.9666666666667,
+          "end": 2932.1
+        },
+        {
+          "start": 2940.7,
+          "end": 2941.6666666666665
+        }
+      ],
+      "rating": "ok",
+      "note": "Good content and hook, but some dialogues are missed i think and the ending is cut off not completed\n\nStoryline might not be hooking but short is good",
+      "ratedAt": "2026-10-01T16:17:35.734Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 6118.933333333333,
+          "end": 6120.766666666666
+        },
+        {
+          "start": 6123.4,
+          "end": 6126.366666666667
+        },
+        {
+          "start": 6134.333333333333,
+          "end": 6140.533333333334
+        },
+        {
+          "start": 6147.8,
+          "end": 6159.156666666667
+        }
+      ],
+      "rating": "ok",
+      "note": "Avg storyline, short might be good but story might not be hooky",
+      "ratedAt": "2026-10-01T16:18:44.538Z"
+    },
+    {
+      "spans": [
+        {
+          "start": 10290.766666666666,
+          "end": 10297.2
+        },
+        {
+          "start": 10301.6,
+          "end": 10303.866666666667
+        },
+        {
+          "start": 10335.338333333333,
+          "end": 10343.233333333334
+        },
+        {
+          "start": 10370.766666666666,
+          "end": 10386.8
+        }
+      ],
+      "rating": "ok",
+      "note": "I think it was good crashout but can be boring story",
+      "ratedAt": "2026-10-01T16:41:51.513Z"
     }
   ]
 }

@@ -1,6 +1,7 @@
 // The `pnpm eval` report as Markdown: your ratings first, official Shorts when listed
 // (product-plan §13).
 import { LENSES } from '@snipster/shared';
+import type { Calibration } from './calibration.ts';
 import type { EpisodeEval } from './evaluate.ts';
 import type { JudgedScore } from './judged.ts';
 import type { EpisodeScore } from './score.ts';
@@ -73,6 +74,43 @@ function shortsSection(
   ];
 }
 
+// The safety gate vs your ratings (product-plan §6 S11).
+function judgeSection(scored: readonly { id: string; eval: EpisodeEval }[]): string[] {
+  const withJudge = scored.flatMap((r) => (r.eval.judge ? [{ id: r.id, c: r.eval.judge }] : []));
+  if (!withJudge.length) {
+    return [];
+  }
+  const sum = (pick: (c: Calibration) => number) => withJudge.reduce((n, r) => n + pick(r.c), 0);
+  const cells = (c: Omit<Calibration, 'disagreements'>) => [
+    String(c.compared),
+    rate([c.agreeing, c.compared]),
+    String(c.badPassed),
+    String(c.likedFlagged),
+  ];
+  const rows = withJudge.map(({ id, c }) => [id, ...cells(c)]);
+  const total = [
+    '**Total**',
+    ...cells({
+      compared: sum((c) => c.compared),
+      agreeing: sum((c) => c.agreeing),
+      badPassed: sum((c) => c.badPassed),
+      likedFlagged: sum((c) => c.likedFlagged),
+    }),
+  ];
+  const disagreements = withJudge.flatMap(({ id, c }) =>
+    c.disagreements.map((d) => `- ${id} ${d}`),
+  );
+  return [
+    '## Safety gate vs your ratings',
+    '',
+    'The gate should flag a failure in what you rated Bad and in nothing else. Holds from the 4-posts-per-video cap are not counted.',
+    '',
+    ...table(['Video', 'Compared', 'Agree', 'Bad passed', 'Liked flagged'], [...rows, total]),
+    ...(disagreements.length ? ['', ...disagreements] : []),
+    '',
+  ];
+}
+
 function totalOfficial(scores: readonly EpisodeScore[]): EpisodeScore {
   const sum = (pick: (s: EpisodeScore) => number) => scores.reduce((n, s) => n + pick(s), 0);
   return {
@@ -128,6 +166,7 @@ export function formatReport(results: readonly EpisodeResult[], date: string): s
     'Your ratings: Good = 1, OK = ½, Bad = 0. Top N = average rating of the rated items the ranking put there (count in brackets). Agreement = rated pairs the ranking orders the way you do. Lens columns = average rating of moments that lens found.',
     '',
     ...shortsSection(scored),
+    ...judgeSection(scored),
     '## Raw moments',
     '',
     ...table(header, [...rows, total]),

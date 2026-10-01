@@ -40,6 +40,7 @@
   .ratings button[data-rating="good"][aria-pressed="true"] { background: var(--good); border-color: var(--good); color: var(--on-color); }
   .ratings button[data-rating="ok"][aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--on-color); }
   .ratings button[data-rating="bad"][aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: var(--on-color); }
+  .judge { margin: 0; font-size: 12px; color: var(--muted); }
   textarea { width: 100%; resize: vertical; min-height: 38px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); padding: 6px 8px; font: inherit; font-size: 13px; }
   .empty { color: var(--muted); padding: 40px 0; text-align: center; }
   #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--bad); color: var(--on-color); padding: 8px 14px; border-radius: 8px; display: none; }
@@ -118,16 +119,21 @@
           <button data-rating='good'>Good</button><button data-rating='ok'>OK</button><button data-rating='bad'>Bad</button>
         </div>
         <textarea rows='1' placeholder='Why? (optional)'></textarea>
+        <p class='judge' hidden></p>
       </div>`;
     el.querySelector('video').src = item.media;
     el.querySelector('.meta').textContent = item.label;
     const note = el.querySelector('textarea');
     note.value = item.note;
     const buttons = [...el.querySelectorAll('.ratings button')];
+    const verdict = el.querySelector('.judge');
+    verdict.textContent = item.judge ?? '';
     const paint = () => {
       for (const b of buttons) {
         b.setAttribute('aria-pressed', String(b.dataset.rating === item.rating));
       }
+      // The judge's verdict only after you rate, so it can't sway you.
+      verdict.hidden = !item.judge || !item.rating;
     };
     paint();
     for (const b of buttons) {

@@ -2,8 +2,16 @@
 
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { pipelineSteps, readJson, runChecks, runClaudeCli, runProcess } from '@snipster/core';
+import {
+  latestShorts,
+  pipelineSteps,
+  readJson,
+  runChecks,
+  runClaudeCli,
+  runProcess,
+} from '@snipster/core';
 import { type CheckResult, ShortsSchema } from '@snipster/shared';
+import { runBenchmark } from './benchmark.ts';
 import { print, runJob, stepContext } from './job-console.ts';
 import { workerDir, ytDlp } from './paths.ts';
 import { buildStyle, readProfile } from './style.ts';
@@ -47,15 +55,18 @@ async function probeLlm(): Promise<number> {
 }
 
 async function printShorts(jobDir: string): Promise<void> {
-  // Design errors (declined or failed moments) are only in index.json; rendered.json has the rest.
-  const read = (file: string) => readJson(join(jobDir, 'shorts', file), ShortsSchema);
-  const [designed, rendered] = await Promise.all([read('index.json'), read('rendered.json')]);
-  const byNn = new Map(rendered.shorts.map((s) => [s.nn, s]));
+  // Declined or failed designs are only in index.json; the latest list (judged, else reviewed, else
+  // rendered) has the rest, with the judge's verdict.
+  const designed = await readJson(join(jobDir, 'shorts', 'index.json'), ShortsSchema);
+  const finished = (await latestShorts(jobDir)) ?? [];
+  const byNn = new Map(finished.map((s) => [s.nn, s]));
   print('\nShorts (best first):');
   for (const s of designed.shorts.map((d) => byNn.get(d.nn) ?? d)) {
+    const failures = s.judge?.failures.map((f) => f.kind).join(', ');
+    const verdict = s.judge ? `  [${s.judge.verdict}${failures ? `: ${failures}` : ''}]` : '';
     const detail = s.error
       ? `not rendered: ${s.error}`
-      : `${Math.round(s.durationS ?? 0)} s  ${s.title ?? ''}`;
+      : `${Math.round(s.durationS ?? 0)} s  ${s.title ?? ''}${verdict}`;
     print(`${s.nn}. ${detail}`);
   }
   print(`Files: ${join(jobDir, 'shorts')}`);
@@ -89,6 +100,7 @@ async function runPipeline(): Promise<number> {
 }
 
 const commands: Record<string, () => Promise<number>> = {
+  benchmark: runBenchmark,
   checks,
   'probe-llm': probeLlm,
   run: runPipeline,

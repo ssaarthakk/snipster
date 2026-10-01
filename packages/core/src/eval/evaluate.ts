@@ -15,6 +15,7 @@ import { readJson } from '../json-file.ts';
 import { spansOf } from '../moments/merge.ts';
 import { candidatesFile } from '../steps/discover.ts';
 import { renderedShorts } from '../steps/shorts.ts';
+import { type Calibration, calibrate } from './calibration.ts';
 import { type JudgedScore, scoreJudged } from './judged.ts';
 import { matchClip } from './match.ts';
 import { type EpisodeScore, scoreEpisode } from './score.ts';
@@ -24,6 +25,8 @@ export type OfficialClip = { readonly url: string; readonly words: readonly stri
 export type EpisodeEval = {
   // Your ratings of the finished Shorts (null before Phase 3 output exists) and of raw moments.
   readonly shorts: JudgedScore | null;
+  // The final judge's verdicts against your ratings of the same Shorts (null before Phase 5).
+  readonly judge: Calibration | null;
   readonly judged: JudgedScore;
   readonly official: EpisodeScore | null;
   readonly unmatched: readonly string[];
@@ -36,13 +39,22 @@ async function rankedCandidates(jobDir: string): Promise<MergedCandidate[]> {
   return order.flatMap((entry) => byId.get(entry.id) ?? []);
 }
 
-// Finished Shorts in rank order, each identified by the source spans it cuts.
-async function rankedShorts(jobDir: string, merged: readonly MergedCandidate[]) {
+// Finished Shorts: your ratings of them in rank order, and the judge's verdicts against them.
+async function scoreShorts(
+  jobDir: string,
+  merged: readonly MergedCandidate[],
+  judgments: Judgments,
+): Promise<Pick<EpisodeEval, 'shorts' | 'judge'>> {
+  const finished = await renderedShorts(jobDir);
+  if (!finished) {
+    return { shorts: null, judge: null };
+  }
   const lenses = new Map(merged.map((c) => [c.id, c.lenses]));
-  const rendered = await renderedShorts(jobDir);
-  return (
-    rendered?.map((s) => ({ spans: s.spans, lenses: lenses.get(s.candidateId) ?? [] })) ?? null
-  );
+  const ranked = finished.map((s) => ({ spans: s.spans, lenses: lenses.get(s.candidateId) ?? [] }));
+  return {
+    shorts: scoreJudged(ranked, judgments),
+    judge: finished.some((s) => s.judge) ? calibrate(finished, judgments) : null,
+  };
 }
 
 async function scoreOfficial(
@@ -75,12 +87,11 @@ export async function evaluateJob(
 ): Promise<EpisodeEval> {
   const ranked = await rankedCandidates(jobDir);
   const judged = scoreJudged(ranked, judgments.moments);
-  const finished = await rankedShorts(jobDir, ranked);
-  const shorts = finished ? scoreJudged(finished, judgments.shorts) : null;
+  const shorts = await scoreShorts(jobDir, ranked, judgments.shorts);
   if (!clips.length) {
-    return { shorts, judged, official: null, unmatched: [] };
+    return { ...shorts, judged, official: null, unmatched: [] };
   }
   const transcript = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
   const official = await scoreOfficial(jobDir, transcript, ranked, clips);
-  return { shorts, judged, official: official.score, unmatched: official.unmatched };
+  return { ...shorts, judged, official: official.score, unmatched: official.unmatched };
 }

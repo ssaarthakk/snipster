@@ -31,12 +31,18 @@ describe('formatReport', () => {
       {
         id: 'pod-1',
         kind: 'podcast',
-        outcome: { shorts: null, judged: judged(4, 2), official: null, unmatched: [] },
+        outcome: { shorts: null, judge: null, judged: judged(4, 2), official: null, unmatched: [] },
       },
       {
         id: 'beast-1',
         kind: 'challenge',
-        outcome: { shorts: null, judged: judged(4, 4), official, unmatched: ['https://y/s1'] },
+        outcome: {
+          shorts: null,
+          judge: null,
+          judged: judged(4, 4),
+          official,
+          unmatched: ['https://y/s1'],
+        },
       },
       { id: 'pod-2', kind: 'podcast', outcome: { error: 'failed' } },
     ],
@@ -76,7 +82,7 @@ describe('formatReport with finished Shorts', () => {
       {
         id: 'pod-1',
         kind: 'podcast',
-        outcome: { shorts, judged: judged(4, 2), official: null, unmatched: [] },
+        outcome: { shorts, judge: null, judged: judged(4, 2), official: null, unmatched: [] },
       },
     ],
     '2026-09-29',
@@ -85,5 +91,29 @@ describe('formatReport with finished Shorts', () => {
   it('puts the finished Shorts table before the raw moments', () => {
     expect(report).toContain('| pod-1 | podcast | 6/6 | 67% (6) | 83% (3) | 63% (8) |');
     expect(report.indexOf('## Finished Shorts')).toBeLessThan(report.indexOf('## Raw moments'));
+  });
+});
+
+describe('formatReport with judged Shorts', () => {
+  it('shows how often the judge agrees with you and lists where it does not', () => {
+    const judge = {
+      compared: 5,
+      agreeing: 4,
+      badPassed: 1,
+      likedFlagged: 0,
+      disagreements: ["03 'X': you bad, gate: no failures"],
+    };
+    const report = formatReport(
+      [
+        {
+          id: 'pod-1',
+          kind: 'podcast',
+          outcome: { shorts: null, judge, judged: judged(4, 2), official: null, unmatched: [] },
+        },
+      ],
+      '2026-09-30',
+    );
+    expect(report).toContain('| pod-1 | 5 | 80% (5) | 1 | 0 |');
+    expect(report).toContain("- pod-1 03 'X': you bad, gate: no failures");
   });
 });

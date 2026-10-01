@@ -1,45 +1,73 @@
 # Progress
 
 ## Current phase
-Phase 4 – niche style profiles (plan: docs/plans/2026-09-30-phase-4-style-profile.md, ADR-0007). Done, ready to commit.
+Phase 5 – visual review and final judge (plan: docs/plans/2026-09-30-phase-5-review-judge.md). Done, ready to commit.
 
-There are two channels, each covering many creators: **streamers** (famous Twitch/Kick streamers) and **vtubers** (famous VTubers).
+**Claude usage per video, measured 2026-09-30 from the eval logs:** about 24 calls, ~1 M tokens read and ~50 K written. At API prices on Opus that's about $6–8. About 75% of it is the three discovery passes, which each read the whole transcript. Phase 5 adds an estimated ~12–18 smaller calls, about +150–250 K tokens.
 
-**2026-09-30: built and green.**
-- `pnpm snip style <niche>` builds `styles/<niche>.profile.json` from `styles/<niche>.json`:
-  - it lists clip channels' latest Shorts;
-  - it takes the 4 most-viewed per channel;
-  - it downloads, transcribes and cut-detects each one (cached mini jobs);
-  - it measures pacing (p25/median/p75);
-  - one Claude call describes moment types, hook and title patterns, notes, and 3 examples.
-- The design step gets a style block. With a profile, the `shorts` discovery pass becomes a niche lens. `pnpm snip run <url> --style <niche>`; eval videos have `style` in eval/set.json.
-- Captions, zooms and code bounds are unchanged (your Phase 3 choices).
-- Findings while building:
-  - yt-dlp returns nothing from YouTube's Shorts search filter for most queries, so the sources are channel `/shorts` tabs. The channels were found with YouTube's channel search and scored by median views of their latest 100 Shorts.
-  - YouTube's bot check now blocks yt-dlp's default clients on this connection. Fetch retries with the mobile web client (360×640 for Shorts, which is fine for analysis).
-- **Profiles built:**
-  - streamers: 32 Shorts from 8 channels. Two modes work: 8–27 s single beats, and 45–140 s stories.
-  - vtubers: 28 Shorts from 7 channels. Chat reads, persona slips and collab confusion; 20–45 s.
-  - The style block keeps the niche's length within the design rules (15–45 s).
-- **18 Shorts rendered with the profiles**, ready to rate. The titles follow the niche patterns (for example "CaseOh Finally Sold His $4,500 Card 😭💀"). All 6 CaseOh titles end in 😭💀; check whether that feels repetitive.
-- **Ratings with the profiles: 14 Good / 3 OK / 1 Bad of 18** (Phase 3: 6 Good of 14).
-  - CaseOh 6 Good; Baelz 3 Good / 2 OK / 1 Bad; Calli 5 Good / 1 OK.
-  - The hooks and stories landed. What's left is framing and endings.
-- **Fixes from those ratings** (render v16):
-  - Baelz moves her avatar out of its corner for cutscenes and menus (Baelz 03, 04), which left an empty patch of game in the cam panel.
-    - Face detection doesn't see anime faces, so the render step now compares the cam box's colours with the avatar's usual look: the most typical of 30 frames sampled across the stream.
-    - A Short whose median piece distance exceeds 0.95 is skipped. Measured: 0.2–0.75 in place, 1.1–1.4 moved.
-    - The user asked to drop such Shorts. Following the avatar to its new place could come later.
-  - CaseOh's webcam frames him low, and the cam crop took the top of the box, clipping his chin. His cam box is now tightened to y 0.14–0.39.
-  - Design prompt:
-    - a question to chat is a setup, so include the reaction (Calli 06);
-    - a story that trails off ("Kind of strange.") ends on its punchline (Baelz 02).
-- **Final ratings after the fixes: 15 Good / 1 OK / 0 Bad of 16**, with Baelz 03 and 04 skipped by the avatar check.
-  - The one OK is Baelz 02, not re-rated; its ending still stops on "Kind of strange.".
-  - Calli 06 now keeps the reaction after the question, and CaseOh's face sits fully in the cam panel.
-  - User verdict: "good and can be viral shorts material for sure". Posting starts once the pipeline is finalized.
-- Open, minor: Baelz 05 could use a catchier title; every CaseOh title ends in 😭💀.
-- Phase 4 is done. Next: commit with `/commit`, then Phase 5 (review + judge) when the user asks.
+**Token cuts:**
+1. **Done:**
+   - The system prompt is sent as a file and is cached across calls (ADR-0005 amendment).
+   - Discovery now puts the video info and transcript in the system prompt and only the lens in the prompt, so passes 2 and 3 read the transcript from the cache.
+   - Measure the saving in the next eval's logs.
+2. **Later (user's call):** Sonnet for discovery, rank and review; Opus stays for design and judge.
+3. **Later (user's call):** one discovery call with all three lenses. This is a quality risk, so the eval has to check it.
+
+**Built (2026-09-30), green:**
+- review images (contact sheet, first frame, 4 caption frames);
+- the S10 review step (pass / fix / drop, ≤ 2 rounds, fixes in `NN.fix.json`, re-rendered through the shared `shortRenderer`);
+- the S11 judge (6-item rubric; code verdict: post if all ≥ 4, hold if the average is ≥ 3.5, otherwise reject; at most 4 posts per video);
+- "Judge vs your ratings" in the eval report;
+- verdicts on the judge page (after you rate) and in `pnpm snip run`.
+
+**Trial on the rated Phase 4 Shorts:**
+- The review caught real problems: CaseOh slumping out of the frame at the end of 04, and an empty facecam panel in 02. Both were fixed and re-rendered.
+- **Calibration was off.** Of the 13 Shorts you rated Good, the judge posted 1, held 6 and rejected 6. The review also dropped Calli 04, which you rated Good.
+- The cause: they scored the source's look (a dark webcam, a static menu behind a story, gameplay) and ordinary hooks.
+- Both prompts now state what is normal for stream clips and score only what the edit controls.
+- **Re-run with the recalibrated prompts (2026-10-01).** Of the 13 Shorts you rated Good, the judge posted 6, held 7 and rejected 0. Your OK one was rejected (3.33). The review no longer drops Calli 04.
+- **Thresholds set from that:**
+  - post: average ≥ 3.8 and no item below 3;
+  - hold: average ≥ 3.25;
+  - reject: otherwise.
+- **Full eval (eval/reports/2026-10-01T1557.md), with new moments because discovery re-ran:**
+  - Verdicts: 9 post, 5 hold, 1 reject of 15 judged; Baelz 04 was skipped by the avatar check.
+  - Two moments you rated Bad in earlier rounds (Baelz hostess, Calli Elgato) were held at 3.33, not posted.
+  - Bad posted: 0. Good rejected: 0.
+  - Many ratings in that report are inherited from older edits of the same moments.
+- **Discovery cache saving (measured):** discovery cost per video fell from $5.28 / $4.61 / $6.42 to $2.58 / $2.06 / $2.82 (API prices), about −55%. Even with review and judge added (~36 calls), a whole video now costs less than in Phase 4: $5.91 / $5.12 / $6.15, against $6.94 / $6.17 / $8.09.
+- **The user's fresh ratings (2026-10-01):**
+  - CaseOh 6 Good; Baelz 1 Good / 3 OK / 1 Bad; Calli 4 Good / 2 OK.
+  - Judge vs user: 10 of 17 agree, 0 Bad posted, 0 Good rejected.
+  - Several notes say "Storyline might not be hooking"; the judge's lowest item is also usually the hook.
+- **The user's point:** the user's ratings and Claude's are both guesses, so calibrating one on the other proves little.
+  - The judge is now measured against real audiences: `pnpm snip benchmark <niche>` (plan amendment). Per clip channel it takes the 4 most- and 4 least-viewed settled Shorts, judges them blind, and reports how often the judge prefers the Short with more views (50% = chance), per rubric item too.
+  - The judge page keeps showing the verdict after rating (user's choice).
+- **Streamers benchmark (eval/benchmarks/streamers-2026-10-01T1735.md):**
+  - The rubric judge preferred the hit in only **57%** of 128 within-channel hit/flop pairs (50% = chance). Payoff 60%, hook 50%.
+  - It rejected 16 of 32 real hits (absurd meme loops, a freestyle without captions).
+  - Conclusion: Claude can't predict views from content here.
+- **Decision (user): the judge is a safety gate.**
+  - It lists concrete failures: framing, ending, captions, a misleading title, no context.
+  - No failures means post (ranking order, at most 4 per video). Any failure means hold with the reasons.
+- **Gate vs the user's ratings:** 15 of 17 agree, 0 Bad passed. The 2 Shorts it flagged that the user liked:
+  - Baelz 03 ends on "Let's do it" before the chair attack;
+  - Calli 01's tight avatar crop loses her face for seconds.
+- **Gate on the streamers benchmark (eval/benchmarks/streamers-2026-10-01T1807.md):**
+  - It held 4 of 32 hits (13%) and 6 of 32 flops (19%) among real published Shorts.
+  - Every hold names a real flaw: an empty chair for the last 20 s, a title promising a skin that never appears, captions frozen for 37 s, a Short ending mid-sentence on a loading screen.
+  - A hold only means the user decides, so this rate is acceptable.
+- **Phase 5 done.** Next: commit it with `/commit`.
+- **Optional later:**
+  - the vtubers benchmark (`pnpm snip benchmark vtubers`);
+  - re-run benchmarks after prompt changes;
+  - the Calli avatar crop is too tight (the gate flags it).
+
+**Follow-ups:**
+- In CaseOh's desktop segments (his whole screen with the webcam overlaid), the full-height crop shows the browser bar at the top and the Windows taskbar at the bottom.
+- The Calli avatar crop cuts off the top of her head.
+
+Phase 4 notes are in the log below.
 
 **Eval expansion (only if needed):** the eval stays CaseOh, Baelz and Calli. If the user reports a problem a wider eval would catch (for example a creator only the profile has seen, or Shorts that overfit to CaseOh or Hololive habits), add 1–2 creators per niche. Candidates: a Kai Cenat or Jynxzi VOD, and an Ironmouse or Kobo VOD (finished, 2–4 h).
 
@@ -66,7 +94,7 @@ Other agencies and streamers have their own rules; check them per creator.
 - [x] Phase 2 – Moment engine + eval: S5–S7, `pnpm eval` + `pnpm eval judge` (your ratings; official Shorts optional)
 - [x] Phase 3 – EDL + renderer: EDL intent, compiler, validator, reframe, captions, ffmpeg render, S8 (first clips)
 - [x] Phase 4 – Style profile: per-niche profiles from clip channels, used by S8 design and the niche discovery lens
-- [ ] Phase 5 – Review + judge: contact sheets, S10 patch loop, S11 judge, hold queue
+- [x] Phase 5 – Review + judge: contact sheets, S10 patch loop, S11 judge as a safety gate (audience benchmark), hold queue data
 - [ ] Phase 6 – App UI: home, queue, clips, sources, settings, startup checks
 - [ ] Phase 7 – YouTube + daemon autonomy: OAuth, uploads, quota, RSS, nightly window, tray, notifications
 - [ ] Phase 8 – Learning loop: analytics, weekly style updates, rollback, stats
@@ -123,3 +151,13 @@ Other agencies and streamers have their own rules; check them per creator.
   - Removed the `claude` and `claude-review` workflows: no Claude Code on GitHub.
   - Fixed the task issue template. GitHub rejected its flow-style YAML because a comma inside a description started a new key.
 - 2026-09-30: Phase 4 done: niche style profiles (streamers, vtubers) guide the design step and the niche discovery lens; the VTuber avatar check; fetch falls back to YouTube's mobile web client on the bot check. Ratings 15 Good / 1 OK of 16 (Phase 3: 6 Good of 14).
+- 2026-09-30: Phase 4 committed (dd0b33b).
+  - Niche profiles: streamers (8 channels, 32 Shorts) and vtubers (7 channels, 28 Shorts).
+  - The avatar check skips VTuber Shorts whose avatar has left its box.
+  - The fetch step falls back to YouTube's mobile web client when the bot check blocks it.
+  - Final ratings: 15 Good / 1 OK of 16.
+- 2026-10-01: Phase 5 done.
+  - S10 visual review (pass / fix / drop, ≤ 2 rounds).
+  - S11 judge as a safety gate. The rubric judge scored only 57% on real hit/flop pairs, about chance, which led to the switch.
+  - The discovery transcript is cached across passes: about −55% Claude cost on discovery.
+  - `pnpm snip benchmark`.
