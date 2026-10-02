@@ -43,10 +43,13 @@ export async function jobWithAnalysis(rows: readonly Row[]): Promise<string> {
 }
 
 // Ranking calls prefer the earlier clip of each pair; every other call gets the next queued answer.
-// `prompts` holds what Claude sees per call: the system prompt file, then the prompt.
+// `prompts` holds what Claude sees per call: the system prompt file, then the prompt; `models` the
+// model each call asked for.
 export function fakeClaude(answers: unknown[]) {
   const prompts: string[] = [];
+  const models: string[] = [];
   const run: Runner = async (_command, args, options) => {
+    models.push(String(args[args.indexOf('--model') + 1]));
     const system = readFileSync(String(args[args.indexOf('--system-prompt-file') + 1]), 'utf8');
     prompts.push(`${system}\n\n${options?.input ?? ''}`);
     const ranking = system.includes('compare candidate clips');
@@ -54,7 +57,7 @@ export function fakeClaude(answers: unknown[]) {
     const event = { type: 'result', is_error: false, structured_output: output };
     return { code: 0, stdout: `${JSON.stringify(event)}\n`, stderr: '' };
   };
-  return { run, prompts };
+  return { run, prompts, models };
 }
 
 function pickEarlier(prompt: string) {

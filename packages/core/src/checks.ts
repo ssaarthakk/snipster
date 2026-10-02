@@ -1,4 +1,6 @@
 // Startup checks: which external tools the pipeline can use on this machine (product-plan §12.7).
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { CheckResult } from '@snipster/shared';
 import { z } from 'zod';
 import type { Runner, RunResult } from './proc.ts';
@@ -146,14 +148,23 @@ async function runCheck(check: Check, run: Runner): Promise<CheckResult> {
   }
 }
 
+// `hf auth login` saves the token in <HF_HOME>/token; the worker reads it there too. Only its
+// presence is checked.
+function savedHfLogin(env: NodeJS.ProcessEnv): boolean {
+  const user = env.USERPROFILE ?? env.HOME;
+  const hfHome = env.HF_HOME ?? (user ? join(user, '.cache', 'huggingface') : null);
+  return hfHome !== null && existsSync(join(hfHome, 'token'));
+}
+
 function hfTokenCheck(env: NodeJS.ProcessEnv): CheckResult {
-  const ok = Boolean(env.HF_TOKEN?.trim());
-  return {
-    name: 'Hugging Face token',
-    required: true,
-    ok,
-    detail: ok ? 'HF_TOKEN is set' : 'HF_TOKEN is not set (needed for speaker diarization)',
-  };
+  const fromEnv = Boolean(env.HF_TOKEN?.trim());
+  const ok = fromEnv || savedHfLogin(env);
+  const detail = fromEnv
+    ? 'HF_TOKEN is set'
+    : ok
+      ? 'saved Hugging Face login'
+      : 'no Hugging Face token: set HF_TOKEN or run `hf auth login` (needed for speaker diarization)';
+  return { name: 'Hugging Face token', required: true, ok, detail };
 }
 
 export async function runChecks(

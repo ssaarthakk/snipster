@@ -4,6 +4,7 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  DEFAULT_SETTINGS,
   type EdlIntent,
   JudgeAnswerSchema,
   type Judgement,
@@ -11,6 +12,7 @@ import {
   MetadataSchema,
   type ShortEntry,
   ShortsSchema,
+  type StepModel,
   TranscriptSchema,
   type Word,
 } from '@snipster/shared';
@@ -38,7 +40,11 @@ function spokenText(words: readonly Word[], intent: EdlIntent): string {
     .join('\n');
 }
 
-type Source = { readonly metadata: Metadata; readonly words: readonly Word[] };
+type Source = {
+  readonly metadata: Metadata;
+  readonly words: readonly Word[];
+  readonly llm: StepModel;
+};
 
 // The order the review looks at them too: the contact sheet, the first frame, then caption frames.
 const imageOrder = (name: string) => (name === 'sheet.jpg' ? 0 : name === 'first.jpg' ? 1 : 2);
@@ -57,7 +63,11 @@ export type JudgeInput = {
   readonly logPath: string;
 };
 
-export async function askJudge(ctx: WorkerContext, input: JudgeInput): Promise<Judgement> {
+export async function askJudge(
+  ctx: WorkerContext,
+  input: JudgeInput,
+  llm: StepModel = LLM_SETTINGS,
+): Promise<Judgement> {
   const names = (await readdir(input.imagesDir)).sort(
     (a, b) => imageOrder(a) - imageOrder(b) || a.localeCompare(b),
   );
@@ -77,7 +87,7 @@ export async function askJudge(ctx: WorkerContext, input: JudgeInput): Promise<J
       }),
       imagesDir: input.imagesDir,
       logPath: input.logPath,
-      ...LLM_SETTINGS,
+      ...llm,
     },
     ctx.run,
   );
@@ -86,24 +96,33 @@ export async function askJudge(ctx: WorkerContext, input: JudgeInput): Promise<J
 
 async function judgeShort(ctx: WorkerContext, jobDir: string, source: Source, entry: ShortEntry) {
   const intent = await finalIntent(jobDir, entry.nn);
-  return askJudge(ctx, {
-    video: source.metadata.title,
-    channel: source.metadata.channel ?? 'unknown',
-    durationS: entry.durationS ?? 0,
-    title: intent.meta.title,
-    hookText: intent.hookText,
-    description: intent.meta.description,
-    spoken: spokenText(source.words, intent),
-    imagesDir: join(jobDir, reviewDir(entry.nn)),
-    logPath: await freshLog(jobDir, `judge-${entry.nn}`),
-  });
+  return askJudge(
+    ctx,
+    {
+      video: source.metadata.title,
+      channel: source.metadata.channel ?? 'unknown',
+      durationS: entry.durationS ?? 0,
+      title: intent.meta.title,
+      hookText: intent.hookText,
+      description: intent.meta.description,
+      spoken: spokenText(source.words, intent),
+      imagesDir: join(jobDir, reviewDir(entry.nn)),
+      logPath: await freshLog(jobDir, `judge-${entry.nn}`),
+    },
+    source.llm,
+  );
 }
 
-export function judgeStep(ctx: WorkerContext): Step {
+// `llm` and `maxPosts` come from the app's settings: the model, and posts per video.
+export function judgeStep(
+  ctx: WorkerContext,
+  llm: StepModel = LLM_SETTINGS,
+  maxPosts: number = DEFAULT_SETTINGS.postsPerVideo,
+): Step {
   return {
     name: 'judge',
     version: 1,
-    params: promptParams(['judge-system', 'judge']),
+    params: { ...promptParams(['judge-system', 'judge'], llm), maxPosts },
     inputs: [SHORTS_LISTS.reviewed, 'metadata.json', 'transcript.json'],
     outputs: [SHORTS_LISTS.judged],
     run: async (jobDir) => {
@@ -113,10 +132,12 @@ export function judgeStep(ctx: WorkerContext): Step {
       const judgements: (Judgement | null)[] = [];
       for (const entry of shorts) {
         judgements.push(
-          entry.error === null ? await judgeShort(ctx, jobDir, { metadata, words }, entry) : null,
+          entry.error === null
+            ? await judgeShort(ctx, jobDir, { metadata, words, llm }, entry)
+            : null,
         );
       }
-      const capped = capPosts(judgements);
+      const capped = capPosts(judgements, maxPosts);
       const judged = shorts.map((entry, i) => {
         const judge = capped[i];
         return judge ? { ...entry, judge } : entry;

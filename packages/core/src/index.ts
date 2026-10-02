@@ -1,6 +1,20 @@
 export { runChecks } from './checks.ts';
-export { insertJob, listJobs } from './db/jobs.ts';
+export { listDecisions, setDecision } from './db/decisions.ts';
+export {
+  getJob,
+  insertJob,
+  jobExists,
+  listJobs,
+  nextPendingJob,
+  requeueStoppedJobs,
+  setJobFreed,
+  setJobStatus,
+  setStepState,
+} from './db/jobs.ts';
 export { openDb } from './db/open.ts';
+export { readSettings, writeSettings } from './db/settings.ts';
+export { deleteSource, getSource, listSources, saveSource } from './db/sources.ts';
+export { QuotaError } from './errors.ts';
 export {
   type BenchmarkResult,
   formatBenchmark,
@@ -9,6 +23,8 @@ export {
 export { evaluateJob, type OfficialClip } from './eval/evaluate.ts';
 export { rate, ratingFor } from './eval/judged.ts';
 export { type EpisodeResult, formatReport } from './eval/report.ts';
+export { grabFrame } from './frame.ts';
+export { freeSourceFiles } from './jobs/free.ts';
 export type { Step } from './jobs/manifest.ts';
 export { runSteps } from './jobs/run-steps.ts';
 export { readJson } from './json-file.ts';

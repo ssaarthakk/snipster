@@ -1,7 +1,7 @@
 // S1 fetch: URL (yt-dlp) or local file → job/source.mp4 + probe.json (product-plan §6 S1).
-import { rm, stat } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import type { SourceInfo } from '@snipster/shared';
+import { rename, rm, stat } from 'node:fs/promises';
+import { extname, join, resolve } from 'node:path';
+import { formatDuration, type SourceInfo } from '@snipster/shared';
 import { z } from 'zod';
 import { ProcessError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
@@ -14,11 +14,17 @@ const OUTPUT_FPS = 30;
 
 export const isUrl = (source: string) => /^https?:\/\//i.test(source);
 
+// One machine-readable line per progress update: bytes done, total (NA for HLS), yt-dlp's estimate
+// of the total, seconds left.
+const PROGRESS = 'snipster-progress';
+const PROGRESS_TEMPLATE = `download:${PROGRESS} %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.eta)s`;
+
 // Twitch VODs arrive as thousands of HLS segments; one at a time is ~3 MB/s (80+ min for a 4 h
 // stream), so 8 are fetched in parallel. A stopped download resumes from its .part file.
 const ytDlpArgs = (url: string) => [
   ...['-f', 'bv*[height<=1080]+ba/b', '--merge-output-format', 'mp4', '-N', '8'],
-  ...['--no-playlist', '--no-progress', '-o', 'download.%(ext)s'],
+  ...['--no-playlist', '-o', 'download.%(ext)s'],
+  ...['--progress', '--newline', '--progress-template', PROGRESS_TEMPLATE],
   // A stream that is still live would be downloaded half-finished (and grows for hours).
   ...['--match-filter', '!is_live'],
   ...['--print', 'after_move:filepath', url],
@@ -27,14 +33,41 @@ const ytDlpArgs = (url: string) => [
 // YouTube's bot check ("confirm you're not a bot") blocks its default clients for a flagged
 // connection; the mobile web client still gets through, at lower resolution. Cookies are the real
 // fix (Phase 7).
-const BOT_CHECK = /confirm you.re not a bot/i;
-const MOBILE_WEB = ['--extractor-args', 'youtube:player_client=mweb'];
+export const BOT_CHECK = /confirm you.re not a bot/i;
+export const MOBILE_WEB = ['--extractor-args', 'youtube:player_client=mweb'];
+
+const field = (value = 'NA') => (value === 'NA' ? null : Number(value));
+const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
+
+// A yt-dlp progress line (PROGRESS_TEMPLATE) as a fraction and words; null for any other line.
+export function parseDownloadProgress(line: string): { fraction: number; detail: string } | null {
+  const [tag, done, total, estimate, eta] = line.trim().split(' ');
+  const bytes = field(done);
+  const size = field(total) ?? field(estimate);
+  if (tag !== PROGRESS || bytes === null || !size) {
+    return null;
+  }
+  const left = field(eta);
+  const time = left === null ? '' : `, about ${formatDuration(left)} left`;
+  return {
+    fraction: Math.min(bytes / size, 1),
+    detail: `${gb(bytes)} of ${gb(size)} GB${time}`,
+  };
+}
 
 async function download(ctx: WorkerContext, url: string, jobDir: string): Promise<string> {
+  const onLine = (line: string) => {
+    const progress = parseDownloadProgress(line);
+    if (progress) {
+      ctx.progress?.(progress.fraction, progress.detail);
+    }
+  };
   const attempt = (extra: readonly string[] = []) =>
     runChecked(ctx.run, ctx.ytDlp, [...extra, ...ytDlpArgs(url)], {
       cwd: jobDir,
-      timeoutMs: 60 * MINUTE,
+      // A long 1080p60 stream is 20+ GB; an hour cut slower connections off mid-download.
+      timeoutMs: 240 * MINUTE,
+      onLine,
     });
   const result = await attempt().catch(async (error: unknown) => {
     if (BOT_CHECK.test(String(error))) {
@@ -114,12 +147,13 @@ export const encodeArgs = (input: string, encoder: 'h264_nvenc' | 'libx264') => 
   ...(encoder === 'h264_nvenc'
     ? ['-c:v', 'h264_nvenc', '-preset', 'p5', '-cq', '19']
     : ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18']),
-  ...['-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', 'source.mp4'],
+  ...['-c:a', 'aac', '-b:a', '192k', 'source.mp4'],
 ];
 
+// No +faststart here or above: it rewrites the whole file (11 GB for a 3 h stream) to move the index
+// to the front, which only web playback needs; source.mp4 is read locally.
 const remuxArgs = (input: string) => [
-  ...['-y', '-i', input, '-map', '0:v:0', '-map', '0:a:0', '-c', 'copy'],
-  ...['-movflags', '+faststart', 'source.mp4'],
+  ...['-y', '-i', input, '-map', '0:v:0', '-map', '0:a:0', '-c', 'copy', 'source.mp4'],
 ];
 
 async function normalize(ctx: WorkerContext, input: string, jobDir: string, reason: string | null) {
@@ -149,9 +183,14 @@ export async function fetchStep(source: string, ctx: WorkerContext): Promise<Ste
     run: async (jobDir) => {
       const input = local ? resolve(source) : await download(ctx, source, jobDir);
       const { reencodeReason } = await probe(ctx, input);
-      await normalize(ctx, input, jobDir, reencodeReason);
-      if (!local) {
-        await rm(input);
+      // yt-dlp's mp4 already holds just the chosen video and audio: renaming it saves a full copy.
+      if (!local && !reencodeReason && extname(input) === '.mp4') {
+        await rename(input, join(jobDir, 'source.mp4'));
+      } else {
+        await normalize(ctx, input, jobDir, reencodeReason);
+        if (!local) {
+          await rm(input);
+        }
       }
       const { reencodeReason: _unused, ...info } = await probe(ctx, join(jobDir, 'source.mp4'));
       const sourceInfo: SourceInfo = { ...info, reencoded: reencodeReason !== null };

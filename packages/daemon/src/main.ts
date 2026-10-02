@@ -1,13 +1,18 @@
-// The daemon: the only process that opens the database and runs jobs (ADR-0001).
+// The daemon: the only process that opens the database and runs jobs (ADR-0001), one at a time,
+// with a live event stream for the app.
 // Start: `node packages/daemon/src/main.ts` (the app starts it when it is not running).
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
-import { openDb, runChecks, runProcess } from '@snipster/core';
+import { grabFrame, jobIdFor, openDb, runChecks, runProcess } from '@snipster/core';
 import { DAEMON_INFO_FILE, type DaemonInfo, DaemonInfoSchema } from '@snipster/shared';
 import { type ApiDeps, handleRequest } from './api.ts';
+import { createEventHub, type EventHub, serveEvents } from './events.ts';
+import { startJobs } from './job-runtime.ts';
 import { dataDir, workerDir, ytDlp } from './paths.ts';
+import { listNiches } from './style.ts';
 
 async function isRunning(info: DaemonInfo): Promise<boolean> {
   try {
@@ -29,19 +34,30 @@ async function readBody(request: IncomingMessage): Promise<string> {
   return body;
 }
 
-async function respond(request: IncomingMessage, response: ServerResponse, deps: ApiDeps) {
+async function respond(
+  request: IncomingMessage,
+  response: ServerResponse,
+  deps: ApiDeps,
+  hub: EventHub,
+) {
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  // EventSource can't send headers, so the live stream takes the token as a query parameter.
+  if (url.pathname === '/events' && url.searchParams.get('token') === deps.token) {
+    serveEvents(response, hub);
+    return;
+  }
   try {
     const result = await handleRequest(
       {
         method: request.method ?? 'GET',
-        path: new URL(request.url ?? '/', 'http://localhost').pathname,
+        path: url.pathname,
         authorization: request.headers.authorization,
         body: await readBody(request),
       },
       deps,
     );
     response.writeHead(result.status, { 'content-type': 'application/json' });
-    response.end(JSON.stringify(result.body));
+    response.end(result.status === 204 ? undefined : JSON.stringify(result.body));
   } catch (error) {
     process.stderr.write(`daemon: ${error instanceof Error ? error.stack : String(error)}\n`);
     response.writeHead(500, { 'content-type': 'application/json' });
@@ -58,14 +74,25 @@ async function main(): Promise<void> {
       return;
     }
   }
+  // Clipping runs for hours: below-normal priority (inherited by ffmpeg, yt-dlp and the worker)
+  // keeps the PC responsive while it does.
+  setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
   mkdirSync(dataDir(), { recursive: true });
+  const db = openDb(join(dataDir(), 'snipster.db'));
+  const hub = createEventHub();
+  const tools = { run: runProcess, workerDir, ytDlp, log: () => {} };
   const deps: ApiDeps = {
-    db: openDb(join(dataDir(), 'snipster.db')),
+    db,
     token: randomBytes(24).toString('hex'),
     checks: () => runChecks(runProcess, { workerDir, ytDlp }, process.env),
+    niches: listNiches,
+    jobFolder: jobIdFor,
+    jobsDir: () => join(dataDir(), 'jobs'),
+    grabFrame: (url, atS) => grabFrame(tools, url, atS),
+    wake: startJobs(db, hub),
   };
   const server = createServer((request, response) => {
-    void respond(request, response, deps);
+    void respond(request, response, deps, hub);
   });
   server.listen(0, '127.0.0.1', () => {
     const address = server.address();

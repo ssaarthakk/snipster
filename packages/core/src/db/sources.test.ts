@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { insertJob } from './jobs.ts';
+import { openDb } from './open.ts';
+import { deleteSource, getSource, listSources, saveSource } from './sources.ts';
+
+const caseoh = {
+  name: 'CaseOh',
+  channelUrl: 'https://www.twitch.tv/caseoh_',
+  niche: 'streamers',
+  allowed: true,
+  cam: { x: 0, y: 0.14, w: 0.2, h: 0.25 },
+};
+
+describe('sources', () => {
+  it('saves a new source with an id and lists it by name', () => {
+    const db = openDb(':memory:');
+    saveSource(db, { ...caseoh, name: 'Zelda VTuber', niche: 'vtubers', cam: null });
+    const saved = saveSource(db, caseoh);
+    expect(saved).toMatchObject(caseoh);
+    expect(listSources(db).map((s) => s.name)).toEqual(['CaseOh', 'Zelda VTuber']);
+  });
+
+  it('keeps a VTuber avatar box as an avatar box', () => {
+    const db = openDb(':memory:');
+    const cam = { x: 0.78, y: 0.56, w: 0.22, h: 0.44, avatar: true };
+    const { id } = saveSource(db, { ...caseoh, cam });
+    expect(getSource(db, id)?.cam).toEqual(cam);
+  });
+
+  it('updates an existing source in place', () => {
+    const db = openDb(':memory:');
+    const { id } = saveSource(db, caseoh);
+    saveSource(db, { ...caseoh, id, allowed: false, cam: null });
+    expect(listSources(db)).toEqual([{ ...caseoh, id, allowed: false, cam: null }]);
+  });
+
+  it('returns null for a source that does not exist', () => {
+    expect(getSource(openDb(':memory:'), 'missing')).toBeNull();
+  });
+
+  it('deletes a source and keeps its jobs without it', () => {
+    const db = openDb(':memory:');
+    const { id } = saveSource(db, caseoh);
+    insertJob(db, { id: 'j1', url: 'v', sourceId: id });
+    deleteSource(db, id);
+    expect(listSources(db)).toEqual([]);
+    expect(db.prepare('SELECT source_id FROM jobs').get()).toEqual({ source_id: null });
+  });
+});

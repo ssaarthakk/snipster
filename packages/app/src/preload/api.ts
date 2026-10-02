@@ -1,8 +1,47 @@
-import type { StatusResponse } from '@snipster/shared';
+import type {
+  Clip,
+  DaemonEvent,
+  Decision,
+  Job,
+  JobLog,
+  Settings,
+  Source,
+  SourceInput,
+  StatusResponse,
+} from '@snipster/shared';
 
-// The only surface the renderer gets. Keep it typed and small.
-export type Api = {
+// What the renderer may ask the daemon, through the main process (which checks every answer).
+export type DaemonCalls = {
   readonly status: () => Promise<StatusResponse>;
+  readonly niches: () => Promise<string[]>;
+  readonly sources: () => Promise<Source[]>;
+  readonly saveSource: (source: SourceInput & { id?: string }) => Promise<Source>;
+  readonly deleteSource: (id: string) => Promise<void>;
+  // A frame of a video as a data URL, to draw a cam box on.
+  readonly frame: (url: string, atS: number) => Promise<string>;
+  readonly jobs: () => Promise<Job[]>;
+  readonly createJob: (url: string, sourceId: string) => Promise<Job>;
+  readonly jobLog: (jobId: string) => Promise<JobLog>;
+  // Queues a failed job again; it resumes at the step that failed.
+  readonly retryJob: (jobId: string) => Promise<Job>;
+  // Deletes a finished job's source video and audio now; returns the bytes freed.
+  readonly freeJob: (jobId: string) => Promise<number>;
+  readonly clips: () => Promise<Clip[]>;
+  readonly decide: (jobId: string, nn: string, decision: Decision | null) => Promise<void>;
+  readonly settings: () => Promise<Settings>;
+  readonly saveSettings: (settings: Settings) => Promise<Settings>;
 };
 
-export const STATUS_CHANNEL = 'daemon:status';
+// The only surface the renderer gets. Keep it typed and small.
+export type Api = DaemonCalls & {
+  // Opens a job's Shorts folder in the file manager.
+  readonly openFolder: (folder: string) => Promise<void>;
+  // Live job updates, log lines and step progress; returns a function that stops listening.
+  readonly onEvent: (listener: (event: DaemonEvent) => void) => () => void;
+};
+
+export const CHANNELS = {
+  daemon: 'daemon:call',
+  event: 'daemon:event',
+  openFolder: 'app:open-folder',
+} as const;

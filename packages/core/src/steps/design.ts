@@ -3,6 +3,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  DEFAULT_SETTINGS,
   DiscoverOutputSchema,
   designSchema,
   type MergedCandidate,
@@ -10,6 +11,7 @@ import {
   MetadataSchema,
   RankingSchema,
   type Shorts,
+  type StepModel,
   type StyleProfile,
   TranscriptSchema,
 } from '@snipster/shared';
@@ -30,7 +32,6 @@ import {
   TAG_INPUT_FILES,
 } from './discover.ts';
 
-const TOP = 6;
 const CONTEXT_SENTENCES = 30;
 
 export const intentFile = (nn: string) => `shorts/${nn}.intent.json`;
@@ -104,7 +105,7 @@ export function pickDistinct(
   return chosen;
 }
 
-async function topCandidates(jobDir: string): Promise<MergedCandidate[]> {
+async function topCandidates(jobDir: string, top: number): Promise<MergedCandidate[]> {
   const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
   const { order } = await readJson(join(jobDir, 'ranking.json'), RankingSchema);
   // Speech length stands in for video length (transcript.json is already an input of this step).
@@ -112,18 +113,24 @@ async function topCandidates(jobDir: string): Promise<MergedCandidate[]> {
   const byId = new Map(candidates.map((c) => [c.id, c]));
   return pickDistinct(
     order.flatMap((entry) => byId.get(entry.id) ?? []),
-    TOP,
+    top,
     words.at(-1)?.end ?? 0,
   );
 }
 
 // `style`: the niche's style profile; without one, the design prompt is niche-neutral.
-export function designStep(ctx: WorkerContext, style: StyleProfile | null = null): Step {
+// `llm` and `top` come from the app's settings: the model, and how many Shorts per video.
+export function designStep(
+  ctx: WorkerContext,
+  style: StyleProfile | null = null,
+  llm: StepModel = LLM_SETTINGS,
+  top: number = DEFAULT_SETTINGS.shortsPerVideo,
+): Step {
   const templates = ['design-system', 'design', ...(style ? ['design-style'] : [])];
   return {
     name: 'design',
     version: 1,
-    params: { ...promptParams(templates), top: TOP, ...(style ? { style } : {}) },
+    params: { ...promptParams(templates, llm), top, ...(style ? { style } : {}) },
     inputs: [
       'metadata.json',
       'merged.json',
@@ -136,7 +143,7 @@ export function designStep(ctx: WorkerContext, style: StyleProfile | null = null
       const { prompt, words } = await designer(jobDir, style);
       await mkdir(join(jobDir, 'shorts'), { recursive: true });
       const shorts: Shorts['shorts'] = [];
-      for (const [i, candidate] of (await topCandidates(jobDir)).entries()) {
+      for (const [i, candidate] of (await topCandidates(jobDir, top)).entries()) {
         const nn = String(i + 1).padStart(2, '0');
         const request = prompt(candidate);
         try {
@@ -146,7 +153,7 @@ export function designStep(ctx: WorkerContext, style: StyleProfile | null = null
               systemPrompt: promptText('design-system'),
               prompt: request.prompt,
               logPath: await freshLog(jobDir, `design-${nn}`),
-              ...LLM_SETTINGS,
+              ...llm,
             },
             ctx.run,
           );

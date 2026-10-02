@@ -1,61 +1,50 @@
-import type { CheckResult } from '@snipster/shared';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Checks } from './screens/Checks.tsx';
+import { Clips } from './screens/Clips.tsx';
+import { Home } from './screens/Home.tsx';
+import { Queue } from './screens/Queue.tsx';
+import { Settings } from './screens/Settings.tsx';
+import { Sources } from './screens/Sources.tsx';
 
-type Load =
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'error'; readonly message: string }
-  | { readonly kind: 'ready'; readonly checks: readonly CheckResult[] };
+type Screen = 'home' | 'queue' | 'clips' | 'sources' | 'settings' | 'checks';
 
-function badge(check: CheckResult): { label: string; className: string } {
-  if (check.ok) {
-    return { label: 'ok', className: 'bg-emerald-900 text-emerald-200' };
-  }
-  return check.required
-    ? { label: 'missing', className: 'bg-red-900 text-red-200' }
-    : { label: 'optional', className: 'bg-amber-900 text-amber-200' };
-}
-
-function CheckRow({ check }: { readonly check: CheckResult }) {
-  const { label, className } = badge(check);
-  return (
-    <li className="flex items-baseline gap-3 border-neutral-800 border-b py-2">
-      <span className={`w-20 shrink-0 rounded px-2 py-0.5 text-center text-xs ${className}`}>
-        {label}
-      </span>
-      <span className="w-44 shrink-0 font-medium">{check.name}</span>
-      <span className="truncate text-neutral-400 text-sm">{check.detail}</span>
-    </li>
-  );
-}
+const SCREENS: readonly [Screen, string][] = [
+  ['home', 'Home'],
+  ['queue', 'Queue'],
+  ['clips', 'Clips'],
+  ['sources', 'Sources'],
+  ['settings', 'Settings'],
+  ['checks', 'Startup checks'],
+];
 
 export function App() {
-  const [load, setLoad] = useState<Load>({ kind: 'loading' });
-
-  useEffect(() => {
-    const fetchStatus = async () => {
-      try {
-        const status = await window.api.status();
-        setLoad({ kind: 'ready', checks: status.checks });
-      } catch (error) {
-        setLoad({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
-      }
-    };
-    void fetchStatus();
-  }, []);
-
+  const [screen, setScreen] = useState<Screen>('home');
   return (
-    <main className="min-h-screen bg-neutral-950 p-8 text-neutral-100">
-      <h1 className="font-semibold text-2xl">Snipster</h1>
-      <h2 className="mt-6 mb-2 text-neutral-400 text-sm uppercase tracking-wide">Startup checks</h2>
-      {load.kind === 'loading' && <p className="text-neutral-400">Checking tools…</p>}
-      {load.kind === 'error' && <p className="text-red-300">Daemon unavailable: {load.message}</p>}
-      {load.kind === 'ready' && (
-        <ul data-testid="checks">
-          {load.checks.map((check) => (
-            <CheckRow key={check.name} check={check} />
-          ))}
-        </ul>
-      )}
-    </main>
+    <div className="flex min-h-screen bg-neutral-950 text-neutral-100">
+      <nav className="w-48 shrink-0 space-y-1 border-neutral-800 border-r p-4">
+        <h1 className="mb-6 font-semibold text-xl">Snipster</h1>
+        {SCREENS.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setScreen(key)}
+            className={`block w-full rounded-md px-3 py-2 text-left text-sm ${screen === key ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:bg-neutral-900'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      <main className="min-w-0 flex-1 p-8">
+        <h2 className="mb-6 font-semibold text-2xl">
+          {SCREENS.find(([key]) => key === screen)?.[1]}
+        </h2>
+        {screen === 'home' && <Home onQueued={() => setScreen('queue')} />}
+        {screen === 'queue' && <Queue />}
+        {screen === 'clips' && <Clips />}
+        {screen === 'sources' && <Sources />}
+        {screen === 'settings' && <Settings />}
+        {screen === 'checks' && <Checks />}
+      </main>
+    </div>
   );
 }

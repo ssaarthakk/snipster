@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ShortsSchema } from '@snipster/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -35,11 +35,23 @@ const answer = (verdict: 'pass' | 'fix' | 'drop', fix: object | null = null) => 
   intent: fix,
 });
 
+// The worker's facecam scan finds no face (the scan file lists the spans and no samples).
+const noCam: Runner = async (_command, args, options) => {
+  const [spansPath = '', outPath = ''] = args.slice(-2);
+  const { spans } = JSON.parse(await readFile(spansPath, 'utf8')) as { spans: unknown[] };
+  await writeFile(outPath, JSON.stringify({ spans, samples: [] }));
+  options?.onLine?.('{"type":"result","command":"camfind"}');
+  return { code: 0, stdout: '', stderr: '' };
+};
+
 // Claude from a queue; ffmpeg succeeds (a loudness pass prints its measurement) without output.
 function runner(answers: unknown[]) {
   const claude = fakeClaude(answers);
   const ffmpeg: string[][] = [];
   const run: Runner = async (command, args, options) => {
+    if (args.includes('camfind')) {
+      return noCam(command, args, options);
+    }
     if (command !== 'ffmpeg') {
       return claude.run(command, args, options);
     }

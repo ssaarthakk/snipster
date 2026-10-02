@@ -1,0 +1,77 @@
+// Frees a finished job's source video and audio (15–20 GB for a long stream) once they are no longer
+// needed: when you have decided every one of its Shorts, or 7 days after it finished. Undecided
+// Shorts keep the source until then, so a held Short can still be fixed and re-rendered.
+import { join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import {
+  freeSourceFiles,
+  getJob,
+  latestShorts,
+  listDecisions,
+  listJobs,
+  setJobFreed,
+} from '@snipster/core';
+import type { Job } from '@snipster/shared';
+
+const KEEP_UNDECIDED_MS = 7 * 24 * 60 * 60_000;
+
+export type CleanupDeps = {
+  readonly db: DatabaseSync;
+  readonly jobsDir: () => string;
+  readonly jobFolder: (url: string) => string;
+};
+
+// When the job finished: its last step's update (never before it was created).
+const finishedAt = (job: Job) =>
+  Math.max(
+    Date.parse(job.createdAt),
+    ...Object.values(job.stepStates).map((s) => Date.parse(s.updatedAt)),
+  );
+
+export function readyToFree(
+  job: Job,
+  shorts: readonly string[],
+  decided: ReadonlySet<string>,
+  now: Date,
+): boolean {
+  if (job.status !== 'done' || job.freedAt) {
+    return false;
+  }
+  const allDecided = shorts.every((nn) => decided.has(nn));
+  return allDecided || now.getTime() - finishedAt(job) >= KEEP_UNDECIDED_MS;
+}
+
+// The job's folder under the jobs directory.
+export const jobDirIn = (deps: Omit<CleanupDeps, 'db'>, job: Job) =>
+  join(deps.jobsDir(), deps.jobFolder(job.url));
+
+// Deletes the job's source files now; returns the bytes freed.
+export async function freeJob(deps: CleanupDeps, job: Job): Promise<number> {
+  const freed = await freeSourceFiles(jobDirIn(deps, job));
+  setJobFreed(deps.db, job.id);
+  return freed;
+}
+
+export async function freeIfReady(deps: CleanupDeps, jobId: string): Promise<void> {
+  const job = getJob(deps.db, jobId);
+  const shorts = ((await latestShorts(jobDirIn(deps, job))) ?? []).filter((s) => s.error === null);
+  const decisions = listDecisions(deps.db);
+  const decided = new Set(shorts.map((s) => s.nn).filter((nn) => decisions.has(`${jobId}/${nn}`)));
+  if (
+    readyToFree(
+      job,
+      shorts.map((s) => s.nn),
+      decided,
+      new Date(),
+    )
+  ) {
+    await freeJob(deps, job);
+  }
+}
+
+// Every finished job that is ready (run now and then by the daemon, for the 7-day rule).
+export async function freeAllReady(deps: CleanupDeps): Promise<void> {
+  for (const job of listJobs(deps.db).filter((j) => j.status === 'done' && !j.freedAt)) {
+    await freeIfReady(deps, job.id);
+  }
+}

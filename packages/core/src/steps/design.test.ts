@@ -142,6 +142,14 @@ describe('designStep', () => {
   });
 });
 
+describe('designStep settings', () => {
+  it('makes as many Shorts as the settings ask for', async () => {
+    const { run } = fakeClaude([intent([{ from: 100, to: 114 }])]);
+    await designStep(stepContext(run), null, undefined, 1).run(jobDir);
+    expect((await readShorts()).shorts.map((s) => s.candidateId)).toEqual(['c02']);
+  });
+});
+
 describe('designStep with a niche style profile', () => {
   it('shows Claude the niche style and its example Shorts', async () => {
     const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);

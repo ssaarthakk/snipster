@@ -44,7 +44,7 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "C90", "PL"]
 # Test assertions compare against literal expected values on purpose.
 "tests/**" = ["PLR2004"]
 # ML wrappers and the CLI import torch & co. lazily, so CI and unit tests run without the `ml` group.
-"src/snipster_worker/{asr,diarize,faces,audio_events,doctor,cli}.py" = ["PLC0415"]
+"src/snipster_worker/{asr,diarize,faces,camfind,audio_events,doctor,cli}.py" = ["PLC0415"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

@@ -39,6 +39,7 @@ const input = (i: EdlIntent, cuts: number[] = []): CompileInput => ({
     speakers: { tracks: [] },
     streamCam: null,
     streamAvatar: false,
+    camSamples: [],
   },
 });
 

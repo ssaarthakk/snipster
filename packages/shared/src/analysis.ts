@@ -31,6 +31,15 @@ const FaceSampleSchema = z.object({
   surprise: z.number(),
 });
 
+// Written by snipster-worker camfind for one Short: faces found on the frame's edge tiles at full
+// resolution, where a facecam sits (too small for the whole-frame faces pass). Two samples a
+// second inside each source span; a sample with no face has no boxes.
+export const CamScanSchema = z.object({
+  spans: z.array(z.object({ start: z.number(), end: z.number() })),
+  samples: z.array(z.object({ t: z.number(), boxes: z.array(FaceSampleSchema.shape.box) })),
+});
+export type CamScan = z.infer<typeof CamScanSchema>;
+
 const FaceTrackSchema = z.object({
   id: z.string(),
   shot: z.number().int(),

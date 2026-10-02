@@ -14,7 +14,11 @@ export type StepState = z.infer<typeof StepStateSchema>;
 export const JobSchema = z.object({
   id: z.string(),
   url: z.string(),
+  // The source it was clipped for; null for jobs from before sources existed.
+  sourceId: z.string().nullable(),
   status: StatusSchema,
+  // When its source video and audio were deleted (the Shorts stay); null while they're on disk.
+  freedAt: z.string().nullable(),
   createdAt: z.string(),
   stepStates: z.record(z.string(), StepStateSchema),
 });

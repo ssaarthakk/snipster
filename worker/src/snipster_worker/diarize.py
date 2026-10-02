@@ -4,7 +4,6 @@
 """pyannote community-1 speaker diarization → diarization.json (speaker turns)."""
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -15,9 +14,13 @@ SAMPLE_RATE = 16_000
 
 
 def diarize(audio_path: str, out_path: str) -> None:
-    token = os.environ.get("HF_TOKEN", "").strip()
+    # pyannote's own Hub client: HF_TOKEN, else the login `hf auth login` saved. The daemon the app
+    # starts doesn't inherit a token set only in some terminal.
+    from huggingface_hub import get_token
+
+    token = get_token()
     if not token:
-        raise WorkerError("HF_TOKEN is not set (see the product plan quick-start)")
+        raise WorkerError("no Hugging Face token: set HF_TOKEN or run `hf auth login`")
 
     import torch
     import whisperx

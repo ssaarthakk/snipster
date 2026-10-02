@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Runner, RunResult } from '../proc.ts';
-import { encodeArgs, fetchStep, parseProbe } from './fetch.ts';
+import { encodeArgs, fetchStep, parseDownloadProgress, parseProbe } from './fetch.ts';
 
 // ffprobe output recorded from synthetic clips (ffmpeg 8.1.2): CFR, and the same clip made VFR.
 const probe = (avg: string) =>
@@ -28,13 +28,26 @@ afterEach(() => {
 });
 
 // Answers each tool call from a script; records every call.
-function scripted(answer: (command: string, args: readonly string[]) => RunResult) {
+function scripted(
+  answer: (command: string, args: readonly string[], onLine?: (line: string) => void) => RunResult,
+) {
   const calls: string[] = [];
-  const run: Runner = async (command, args) => {
+  const fractions: (number | null)[] = [];
+  const run: Runner = async (command, args, options) => {
     calls.push(`${command} ${args.join(' ')}`);
-    return answer(command, args);
+    return answer(command, args, options?.onLine);
   };
-  return { run, calls, log: () => undefined, workerDir: 'worker', ytDlp: 'yt-dlp' };
+  return {
+    run,
+    calls,
+    fractions,
+    log: () => undefined,
+    progress: (fraction: number | null) => {
+      fractions.push(fraction);
+    },
+    workerDir: 'worker',
+    ytDlp: 'yt-dlp',
+  };
 }
 
 const ok = (stdout = ''): RunResult => ({ code: 0, stdout, stderr: '' });
@@ -71,6 +84,8 @@ describe('fetchStep', () => {
     await step.run(dir);
 
     expect(ctx.calls.some((call) => call.includes('-c copy'))).toBe(true);
+    // Moving the index to the front rewrites the whole file; only web playback needs it.
+    expect(ctx.calls.some((call) => call.includes('faststart'))).toBe(false);
     expect(JSON.parse(readFileSync(join(dir, 'probe.json'), 'utf8'))).toMatchObject({
       fps: 30,
       reencoded: false,
@@ -134,6 +149,37 @@ describe('fetchStep', () => {
     expect(ctx.calls[0]).toContain('--match-filter !is_live');
   });
 
+  it('renames a downloaded mp4 to source.mp4 instead of copying it', async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'download.mp4'), 'video');
+    const ctx = scripted((command) => {
+      if (command === 'yt-dlp') {
+        return ok('download.mp4\n');
+      }
+      return ok(command === 'ffprobe' ? probe('30/1') : '');
+    });
+    await (await fetchStep('https://www.twitch.tv/videos/1', ctx)).run(dir);
+    expect(ctx.calls.some((call) => call.startsWith('ffmpeg'))).toBe(false);
+    expect(readFileSync(join(dir, 'source.mp4'), 'utf8')).toBe('video');
+    expect(existsSync(join(dir, 'download.mp4'))).toBe(false);
+  });
+
+  it('reports the download’s progress from yt-dlp’s progress lines', async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'download.mp4'), 'video');
+    const ctx = scripted((command, _args, onLine) => {
+      if (command === 'yt-dlp') {
+        onLine?.('snipster-progress 2000000000 NA 8000000000.0 1500');
+        onLine?.('download.mp4');
+        return ok('snipster-progress 2000000000 NA 8000000000.0 1500\ndownload.mp4\n');
+      }
+      return ok(command === 'ffprobe' ? probe('30/1') : '');
+    });
+    await (await fetchStep('https://www.twitch.tv/videos/1', ctx)).run(dir);
+    expect(ctx.fractions).toEqual([0.25]);
+    expect(ctx.calls[0]).toContain('--progress-template');
+  });
+
   it('keys the cache on the URL, or on the local file path, size and time', async () => {
     const dir = tempDir();
     const file = join(dir, 'a.mp4');
@@ -143,6 +189,24 @@ describe('fetchStep', () => {
       stamp: 'https://youtu.be/abc',
     });
     expect(JSON.stringify((await fetchStep(file, ctx)).params)).toContain('a.mp4|1|');
+  });
+});
+
+describe('parseDownloadProgress', () => {
+  it('reads bytes done of the total (or yt-dlp’s estimate) and the time left', () => {
+    expect(parseDownloadProgress('snipster-progress 2000000000 NA 8000000000.0 1500')).toEqual({
+      fraction: 0.25,
+      detail: '2.0 of 8.0 GB, about 25 min left',
+    });
+    expect(parseDownloadProgress('snipster-progress 500000000 1000000000 NA NA')).toEqual({
+      fraction: 0.5,
+      detail: '0.5 of 1.0 GB',
+    });
+  });
+
+  it('ignores other lines and progress without a size', () => {
+    expect(parseDownloadProgress('download.mp4')).toBeNull();
+    expect(parseDownloadProgress('snipster-progress 100 NA NA NA')).toBeNull();
   });
 });
 

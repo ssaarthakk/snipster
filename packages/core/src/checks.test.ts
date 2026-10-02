@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runChecks } from './checks.ts';
 import { fakeRunner, ok } from './fake-runner.ts';
@@ -118,5 +121,16 @@ describe('runChecks', () => {
     const checks = await byName(healthy, { HF_TOKEN: 'hf_secret' });
     expect(checks['Hugging Face token']).toMatchObject({ ok: true, detail: 'HF_TOKEN is set' });
     expect((await byName(healthy, { HF_TOKEN: ' ' }))['Hugging Face token']?.ok).toBe(false);
+  });
+
+  it('accepts a saved Hugging Face login instead of HF_TOKEN', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'snipster-hf-'));
+    writeFileSync(join(home, 'token'), 'hf_saved');
+    const checks = await byName(healthy, { HF_HOME: home });
+    rmSync(home, { recursive: true, force: true });
+    expect(checks['Hugging Face token']).toMatchObject({
+      ok: true,
+      detail: 'saved Hugging Face login',
+    });
   });
 });

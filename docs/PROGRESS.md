@@ -1,73 +1,97 @@
 # Progress
 
 ## Current phase
-Phase 5 – visual review and final judge (plan: docs/plans/2026-09-30-phase-5-review-judge.md). Done, ready to commit.
+Phase 6 – the app (plan: docs/plans/2026-10-02-phase-6-app.md). Done. Next: Phase 7 (plan it with /plan-feature). First check after the commit: run the xQc VOD again in the app.
 
-**Claude usage per video, measured 2026-09-30 from the eval logs:** about 24 calls, ~1 M tokens read and ~50 K written. At API prices on Opus that's about $6–8. About 75% of it is the three discovery passes, which each read the whole transcript. Phase 5 adds an estimated ~12–18 smaller calls, about +150–250 K tokens.
+**Built (2026-10-02), test-first.** Each behaviour's test was written and run red before the code.
+- **The daemon now runs jobs.**
+  - One at a time, oldest first, through the full pipeline with the job's source (cam box, niche style profile) and the app's settings.
+  - Live job events over SSE (`/events`).
+  - A job left running by a stopped daemon is requeued and resumes from cached steps.
+  - A usage limit retries the job after 30 min.
+  - A not-allowed source is refused when the job is created and again before it runs.
+  - Each job's log goes to `jobs/<folder>/logs/job.log`.
+- **The database (migration 2)** adds sources (name, channel link, niche, allowed, cam box), clip decisions and settings. `jobs.source_id` is new.
+- **New API routes:**
+  - `/sources` (create, read, update, delete), plus `/sources/frame` (one frame of a VOD; only 2 s are downloaded);
+  - `/niches`, `/jobs`, `/clips` with decisions, `/settings`, and the `/events` SSE stream.
+- **Settings reach the pipeline:** each Claude step's model and effort, Shorts per video (design), and posts per video (the safety gate's cap).
+- **The app has six screens:**
+  - Home: paste a link, pick an allowed source, press Clip it;
+  - Queue: live step checklist;
+  - Clips: vertical players, the gate's verdict and reasons, Approve / Reject / Undo / Open folder;
+  - Sources: add or edit, with the cam box drawn on a frame and a VTuber avatar toggle;
+  - Settings;
+  - Startup checks.
+- **Video playback:** a `snipster-media://` protocol serves only `jobs/<12-hex>/shorts/NN.mp4|jpg`, with Range support for seeking. `webSecurity` stays on.
+- **Disk cleanup (user's choice, brought forward from Phase 9):**
+  - A finished job's source video and audio (15–20 GB for a long stream) are deleted once every one of its Shorts is approved or rejected, or 7 days after it finished. The daemon checks hourly.
+  - The Queue has a "Free space" button.
+  - The Shorts, thumbnails, edit plans and analysis stay. Undecided Shorts keep the source until then, so they can still be fixed.
+- **Manual walkthrough (the user):**
+  1. Add CaseOh and draw his cam box.
+  2. Clip a short VOD and watch the queue live.
+  3. Approve and reject Shorts, and open the folder.
+  4. Change a model setting.
+  5. Check that the startup checks still work.
+- **Notes:**
+  - The app reuses a daemon that is already running. After a code update, stop the old daemon (end its node process) so the app starts the new one.
+  - Old Phase 0 test jobs have no source, so the runner fails them ("the job has no source").
+- **Queue follow-up after the first real job (2026-10-02, plan `docs/plans/2026-10-02-queue-progress.md`).** The job was a 3 h Twitch VOD at 1080p60, 11 GB. The Queue showed no sign of life, the disk sat at 100%, and diarize failed with "HF_TOKEN is not set".
+  - **Each job card shows:**
+    - the overall step ("step N of 21"), an overall bar and the estimated time left;
+    - the running step's bar, with real progress for the download, transcribe and audio events, and an estimate for the other steps;
+    - every step's tick;
+    - a live log you can expand, with each step's start, end, duration and failure, in local time;
+    - a **Retry** button on failed jobs, which resumes at the failed step.
+  - **Time left** uses `STEP_COSTS` in shared: the per-step times measured from the eval jobs. A core test keeps it in pipeline order.
+  - **New daemon pieces:**
+    - `log` and `progress` events (progress at most once a second);
+    - `GET /jobs/:id/log` (the last 200 lines plus the source duration);
+    - `POST /jobs/:id/retry`.
+  - **Fetch:**
+    - A downloaded mp4 is renamed rather than copied, and `+faststart` is gone, which saves about 33 GB of disk I/O on that job.
+    - The download timeout went from 60 to 240 minutes.
+    - yt-dlp progress is parsed from `--progress-template`.
+  - **The daemon runs at below-normal priority**; ffmpeg, the worker and yt-dlp inherit it.
+  - **Diarize accepts the saved `hf auth login` token** (`huggingface_hub.get_token`), and the startup check accepts it too. A daemon started by the app doesn't see an `HF_TOKEN` set in some other terminal.
+  - **Measured on that job (RTX 4050):** fetch remux 16 min (now gone), audio 2 min, transcribe 7.5 min for 3 h.
+- **The first real job's result (xQc, 3 h): only 1 Short of 6 reached Clips, and it was held.**
+  - **Where they went:**
+    - Design skipped 1 (a news read-out with no reaction from xQc).
+    - Review dropped 4 for a broken facecam panel.
+    - The judge held the last one for framing.
+  - **The cause is the fixed cam box.** xQc's cam moves with every scene: it sits on the left at about 17–47% of the height in GTA, in the bottom-left corner on the browser, and isn't there at all in some GTA scenes. The saved box (the top-left 30%) caught the HUD, the top of his head, or a browser sidebar.
+  - **`reframe.ts` uses the cam box for every piece without checking that a face is in it.**
+  - **Face detection can't rescue this.** It runs at 640 px wide, so a facecam face is about 30 px, which MediaPipe's short-range model misses: only about 3.3k samples in 3 h, mostly faces in the videos he watched.
+- **Fixed by "facecam per piece" (2026-10-02, plan `docs/plans/2026-10-02-facecam-per-piece.md`), tests first.**
+  - **The test that settled the design:** on 4 xQc frames, the landmarker found nothing on the whole frame, at 640 or 1920 px. On full-resolution edge tiles it found his face in every scene with a cam, and nothing in the one scene without.
+  - **The scan:** the render step compiles each Short once to get its source spans, then a new worker command, `camfind`, scans those spans: 2 fps, 4 edge tiles, results cached in `shorts/NN.cams.json` per spans. The Short is then compiled again with what the scan found.
+  - **Which face is the cam** (`core/src/edl/cam.ts`, `camFor`, per piece):
+    - a tiny face (under 1% of the frame) near an edge, in at least half the piece's samples;
+    - on a tie, the face seen through more of the Short.
+    - This rules out podcast guests, faces in watched videos, game characters passing by, and a TikTok streamer inside the browser.
+  - **The saved box** is used as drawn when the face is inside it; otherwise the cam panel is built around the face.
+  - **No cam face means no stream layout**; the usual rules apply instead (single, or the full-frame fallback).
+  - **VTuber avatars:** unchanged (always their box, plus the avatar check).
+  - **`detectStreamCam` (whole-video, 640 px) is deleted**, along with the saved-box-without-scan path in `frameFor` and its full-screen-cam guess.
+  - **Render version 17**, so old Shorts render again.
+  - **Checked on the real xQc moments of the old Shorts:**
+    - 02: 16 of 16 pieces use the GTA cam (left-middle).
+    - 03: 12 of 12 pieces use the browser cam (bottom-left), not the TikTok face.
+    - 04: 22 of 22 pieces have no cam, so they use the fallback.
+    - 06: 9 of 9 pieces use the GTA cam.
+    - The rendered layout shows his face in the cam panel.
+  - **Eval:** `xqc-gta-react` was added to `eval/set.json` with no cam box. The Sources screen says the streamer box is optional.
+  - **Known:** the cam panel is a little wider than xQc's overlay, so a strip of game shows on its right. The scan adds about a minute per job.
+  - **CaseOh regression check (real scan of eval Shorts 01–03):**
+    - His facecam face is 0.6–0.9% of the frame, under the 1% limit.
+    - 01: 8 of 8 pieces use his saved box. 02: 14 pieces use the saved box; 3 have no cam.
+    - 03: no cam. His camera is full screen over the Twitch dashboard there, so the single face crop applies; the old fixed box would have shown the dashboard sidebar.
+  - **Not yet run:** one full job in the app with the new render (the user chose to commit first). Run the xQc VOD again (it downloads again, about 11 GB) as the first check after the commit.
+  - **The source files were freed** once the only visible Short was decided, so a re-render downloads the VOD again.
 
-**Token cuts:**
-1. **Done:**
-   - The system prompt is sent as a file and is cached across calls (ADR-0005 amendment).
-   - Discovery now puts the video info and transcript in the system prompt and only the lens in the prompt, so passes 2 and 3 read the transcript from the cache.
-   - Measure the saving in the next eval's logs.
-2. **Later (user's call):** Sonnet for discovery, rank and review; Opus stays for design and judge.
-3. **Later (user's call):** one discovery call with all three lenses. This is a quality risk, so the eval has to check it.
-
-**Built (2026-09-30), green:**
-- review images (contact sheet, first frame, 4 caption frames);
-- the S10 review step (pass / fix / drop, ≤ 2 rounds, fixes in `NN.fix.json`, re-rendered through the shared `shortRenderer`);
-- the S11 judge (6-item rubric; code verdict: post if all ≥ 4, hold if the average is ≥ 3.5, otherwise reject; at most 4 posts per video);
-- "Judge vs your ratings" in the eval report;
-- verdicts on the judge page (after you rate) and in `pnpm snip run`.
-
-**Trial on the rated Phase 4 Shorts:**
-- The review caught real problems: CaseOh slumping out of the frame at the end of 04, and an empty facecam panel in 02. Both were fixed and re-rendered.
-- **Calibration was off.** Of the 13 Shorts you rated Good, the judge posted 1, held 6 and rejected 6. The review also dropped Calli 04, which you rated Good.
-- The cause: they scored the source's look (a dark webcam, a static menu behind a story, gameplay) and ordinary hooks.
-- Both prompts now state what is normal for stream clips and score only what the edit controls.
-- **Re-run with the recalibrated prompts (2026-10-01).** Of the 13 Shorts you rated Good, the judge posted 6, held 7 and rejected 0. Your OK one was rejected (3.33). The review no longer drops Calli 04.
-- **Thresholds set from that:**
-  - post: average ≥ 3.8 and no item below 3;
-  - hold: average ≥ 3.25;
-  - reject: otherwise.
-- **Full eval (eval/reports/2026-10-01T1557.md), with new moments because discovery re-ran:**
-  - Verdicts: 9 post, 5 hold, 1 reject of 15 judged; Baelz 04 was skipped by the avatar check.
-  - Two moments you rated Bad in earlier rounds (Baelz hostess, Calli Elgato) were held at 3.33, not posted.
-  - Bad posted: 0. Good rejected: 0.
-  - Many ratings in that report are inherited from older edits of the same moments.
-- **Discovery cache saving (measured):** discovery cost per video fell from $5.28 / $4.61 / $6.42 to $2.58 / $2.06 / $2.82 (API prices), about −55%. Even with review and judge added (~36 calls), a whole video now costs less than in Phase 4: $5.91 / $5.12 / $6.15, against $6.94 / $6.17 / $8.09.
-- **The user's fresh ratings (2026-10-01):**
-  - CaseOh 6 Good; Baelz 1 Good / 3 OK / 1 Bad; Calli 4 Good / 2 OK.
-  - Judge vs user: 10 of 17 agree, 0 Bad posted, 0 Good rejected.
-  - Several notes say "Storyline might not be hooking"; the judge's lowest item is also usually the hook.
-- **The user's point:** the user's ratings and Claude's are both guesses, so calibrating one on the other proves little.
-  - The judge is now measured against real audiences: `pnpm snip benchmark <niche>` (plan amendment). Per clip channel it takes the 4 most- and 4 least-viewed settled Shorts, judges them blind, and reports how often the judge prefers the Short with more views (50% = chance), per rubric item too.
-  - The judge page keeps showing the verdict after rating (user's choice).
-- **Streamers benchmark (eval/benchmarks/streamers-2026-10-01T1735.md):**
-  - The rubric judge preferred the hit in only **57%** of 128 within-channel hit/flop pairs (50% = chance). Payoff 60%, hook 50%.
-  - It rejected 16 of 32 real hits (absurd meme loops, a freestyle without captions).
-  - Conclusion: Claude can't predict views from content here.
-- **Decision (user): the judge is a safety gate.**
-  - It lists concrete failures: framing, ending, captions, a misleading title, no context.
-  - No failures means post (ranking order, at most 4 per video). Any failure means hold with the reasons.
-- **Gate vs the user's ratings:** 15 of 17 agree, 0 Bad passed. The 2 Shorts it flagged that the user liked:
-  - Baelz 03 ends on "Let's do it" before the chair attack;
-  - Calli 01's tight avatar crop loses her face for seconds.
-- **Gate on the streamers benchmark (eval/benchmarks/streamers-2026-10-01T1807.md):**
-  - It held 4 of 32 hits (13%) and 6 of 32 flops (19%) among real published Shorts.
-  - Every hold names a real flaw: an empty chair for the last 20 s, a title promising a skin that never appears, captions frozen for 37 s, a Short ending mid-sentence on a loading screen.
-  - A hold only means the user decides, so this rate is acceptable.
-- **Phase 5 done.** Next: commit it with `/commit`.
-- **Optional later:**
-  - the vtubers benchmark (`pnpm snip benchmark vtubers`);
-  - re-run benchmarks after prompt changes;
-  - the Calli avatar crop is too tight (the gate flags it).
-
-**Follow-ups:**
-- In CaseOh's desktop segments (his whole screen with the webcam overlaid), the full-height crop shows the browser bar at the top and the Windows taskbar at the bottom.
-- The Calli avatar crop cuts off the top of her head.
-
-Phase 4 notes are in the log below.
+**Token cuts still open (user's call):** Sonnet for discovery, rank and review; one discovery call with all three lenses.
 
 **Eval expansion (only if needed):** the eval stays CaseOh, Baelz and Calli. If the user reports a problem a wider eval would catch (for example a creator only the profile has seen, or Shorts that overfit to CaseOh or Hololive habits), add 1–2 creators per niche. Candidates: a Kai Cenat or Jynxzi VOD, and an Ironmouse or Kobo VOD (finished, 2–4 h).
 
@@ -77,6 +101,39 @@ Phase 4 notes are in the log below.
 - no Content ID.
 
 Other agencies and streamers have their own rules; check them per creator.
+
+**Phase 7 checklist from the user's uploader spec (2026-10-02).** The stack stays the same (no n8n or LangGraph); only these ideas carry over:
+- Upload as private with `publishAt`, so YouTube publishes on time even when the PC is off.
+- Approve or reject from the phone through the Telegram Bot API. Whitelist the chat ID, and make a double tap harmless.
+- **Uploads:**
+  - Put an idempotency key in each description, and check recent uploads for it before retrying a lost response.
+  - Upload in resumable sessions and retry 5xx errors with backoff.
+  - If a file is gone, re-check it right before uploading.
+- **OAuth:**
+  - After authorizing, check `channels.list?mine=true` against the intended channel; the Brand Account picker makes the wrong pick easy.
+  - A consent screen left in Testing mode makes the refresh token expire after 7 days.
+  - On `invalid_grant`, pause the channel and ask to re-authorize.
+- **Quota:**
+  - Keep a ledger that resets at midnight Pacific; at about 1,600 units per upload, that's ~6 uploads a day per project.
+  - Treat `quotaExceeded` as the truth; defer `uploadLimitExceeded` for 24 h.
+  - Never use `search.list`.
+  - An unverified project uploads private only until the API audit passes, so apply early.
+- **Scheduling:**
+  - Missed slots are re-spaced from now, never uploaded in a burst.
+  - At most 2 Shorts from the same streamer in a row, fresher streams first.
+  - Times are stored in UTC.
+- **Verify:**
+  - Poll `videos.list` until processing finishes.
+  - It counts as a Short if `youtube.com/shorts/{id}` doesn't redirect to `/watch`.
+  - Record any rejection reason.
+- **Discovery:**
+  - YouTube: read the RSS feed, then keep only videos that `videos.list` shows have finished (`liveStreamingDetails.actualEndTime`).
+  - Twitch: Helix `/videos?type=archive`.
+  - Store channel IDs, not handles.
+  - Skip live, members-only and premiere videos, and VODs that are still processing (retry for up to 24 h).
+  - Dedupe collabs posted on two channels.
+- **Alerts:** group identical errors (at most one per hour), add an external heartbeat, and redact tokens.
+- **Phase 8 analytics:** compare snapshots taken at the same age (48 h and 7 d), use the median, and wait for about 30 data points before changing anything.
 
 **Deferred from Phase 3:**
 - ASR chunk edges: overlap the 30-minute chunks by a few seconds;
@@ -95,7 +152,7 @@ Other agencies and streamers have their own rules; check them per creator.
 - [x] Phase 3 – EDL + renderer: EDL intent, compiler, validator, reframe, captions, ffmpeg render, S8 (first clips)
 - [x] Phase 4 – Style profile: per-niche profiles from clip channels, used by S8 design and the niche discovery lens
 - [x] Phase 5 – Review + judge: contact sheets, S10 patch loop, S11 judge as a safety gate (audience benchmark), hold queue data
-- [ ] Phase 6 – App UI: home, queue, clips, sources, settings, startup checks
+- [x] Phase 6 – App UI: home, queue, clips, sources, settings, startup checks; queue progress and log; facecam per piece
 - [ ] Phase 7 – YouTube + daemon autonomy: OAuth, uploads, quota, RSS, nightly window, tray, notifications
 - [ ] Phase 8 – Learning loop: analytics, weekly style updates, rollback, stats
 - [ ] Phase 9 – Hardening: failure-table tests, disk policy, start at login
@@ -161,3 +218,7 @@ Other agencies and streamers have their own rules; check them per creator.
   - S11 judge as a safety gate. The rubric judge scored only 57% on real hit/flop pairs, about chance, which led to the switch.
   - The discovery transcript is cached across passes: about −55% Claude cost on discovery.
   - `pnpm snip benchmark`.
+- 2026-10-02: Phase 5 committed (1c55fca). Phase 6 built test-first: the daemon job runner, sources, decisions, settings, SSE, and six app screens.
+- 2026-10-02: Phase 6 done.
+  - The first real job (xQc, 3 h) ran end to end in the app.
+  - It led to the Queue's progress, time left and live log; Retry; renaming the download instead of copying it; below-normal priority; the saved Hugging Face login; and the facecam found per piece.

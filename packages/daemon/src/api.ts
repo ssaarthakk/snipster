@@ -1,58 +1,68 @@
 // Routes of the daemon's local HTTP API. Pure request → response, so it is tested without a socket.
-import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
-import { insertJob, listJobs } from '@snipster/core';
-import { type CheckResult, CreateJobRequestSchema } from '@snipster/shared';
+// (The live event stream, /events, is served in main.ts.)
+import { listJobs, listSources, readSettings, writeSettings } from '@snipster/core';
+import { SettingsSchema } from '@snipster/shared';
+import {
+  type ApiDeps,
+  type ApiRequest,
+  type ApiResponse,
+  error,
+  type Handler,
+  ok,
+  withBody,
+} from './api-http.ts';
+import { createJob, decide, freeNow, jobLog, listClips, retryJob } from './api-jobs.ts';
+import { createSource, frame, removeSource, updateSource } from './api-sources.ts';
 
-export type ApiDeps = {
-  readonly db: DatabaseSync;
-  readonly token: string;
-  readonly checks: () => Promise<CheckResult[]>;
-};
+export type { ApiDeps, ApiRequest } from './api-http.ts';
 
-export type ApiRequest = {
-  readonly method: string;
-  readonly path: string;
-  readonly authorization: string | undefined;
-  readonly body: string;
-};
+// Method, path pattern (its groups become the handler's params), handler.
+const ROUTES: readonly [string, RegExp, Handler][] = [
+  ['GET', /^\/health$/, () => ok({ ok: true })],
+  ['GET', /^\/status$/, async (deps) => ok({ checks: await deps.checks() })],
+  ['GET', /^\/niches$/, (deps) => ok({ niches: deps.niches() })],
+  ['GET', /^\/sources$/, (deps) => ok({ sources: listSources(deps.db) })],
+  ['POST', /^\/sources$/, createSource],
+  ['POST', /^\/sources\/frame$/, frame],
+  ['PUT', /^\/sources\/([^/]+)$/, updateSource],
+  ['DELETE', /^\/sources\/([^/]+)$/, removeSource],
+  ['GET', /^\/jobs$/, (deps) => ok({ jobs: listJobs(deps.db) })],
+  ['POST', /^\/jobs$/, createJob],
+  ['GET', /^\/jobs\/([^/]+)\/log$/, jobLog],
+  ['POST', /^\/jobs\/([^/]+)\/retry$/, retryJob],
+  ['POST', /^\/jobs\/([^/]+)\/free$/, freeNow],
+  ['GET', /^\/clips$/, listClips],
+  ['POST', /^\/clips\/([^/]+)\/([^/]+)$/, decide],
+  ['GET', /^\/settings$/, (deps) => ok(readSettings(deps.db))],
+  [
+    'PUT',
+    /^\/settings$/,
+    withBody(SettingsSchema, (deps, settings) => {
+      writeSettings(deps.db, settings);
+      return ok(settings);
+    }),
+  ],
+];
 
-type ApiResponse = { readonly status: number; readonly body: unknown };
-
-const error = (status: number, message: string): ApiResponse => ({
-  status,
-  body: { error: message },
-});
-
-function createJob(body: string, deps: ApiDeps): ApiResponse {
-  let json: unknown;
+// Path parameters, or null when one has a broken escape (%E0).
+function decodeParams(match: RegExpExecArray): string[] | null {
   try {
-    json = JSON.parse(body);
+    return match.slice(1).map(decodeURIComponent);
   } catch {
-    return error(400, 'body is not valid JSON');
+    return null;
   }
-  const parsed = CreateJobRequestSchema.safeParse(json);
-  if (!parsed.success) {
-    return error(400, parsed.error.issues.map((issue) => issue.message).join('; '));
-  }
-  return { status: 201, body: insertJob(deps.db, { id: randomUUID(), url: parsed.data.url }) };
 }
 
 export async function handleRequest(request: ApiRequest, deps: ApiDeps): Promise<ApiResponse> {
   if (request.authorization !== `Bearer ${deps.token}`) {
     return error(401, 'missing or wrong token');
   }
-  const route = `${request.method} ${request.path}`;
-  switch (route) {
-    case 'GET /health':
-      return { status: 200, body: { ok: true } };
-    case 'GET /status':
-      return { status: 200, body: { checks: await deps.checks() } };
-    case 'GET /jobs':
-      return { status: 200, body: { jobs: listJobs(deps.db) } };
-    case 'POST /jobs':
-      return createJob(request.body, deps);
-    default:
-      return error(404, `no route ${route}`);
+  for (const [method, pattern, handler] of ROUTES) {
+    const match = request.method === method ? pattern.exec(request.path) : null;
+    const params = match ? decodeParams(match) : null;
+    if (params) {
+      return handler(deps, request.body, params);
+    }
   }
+  return error(404, `no route ${request.method} ${request.path}`);
 }

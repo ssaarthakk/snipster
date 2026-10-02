@@ -25,7 +25,7 @@ describe('capPosts', () => {
     const judged = [answer(), answer('title'), answer(), answer(), answer(), answer()].map(
       judgementOf,
     );
-    expect(capPosts([...judged, null]).map((j) => j?.verdict ?? null)).toEqual([
+    expect(capPosts([...judged, null], 4).map((j) => j?.verdict ?? null)).toEqual([
       'post',
       'hold',
       'post',

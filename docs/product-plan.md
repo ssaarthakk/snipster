@@ -506,7 +506,12 @@ The rules are an algorithm, so code computes the default shot plan from shots, f
 - **Single layout:** a 9:16 crop around the speaking face. The face centre sits at about 35% from the top, and the face is about 30–40% of the frame height.
 - **Split layout:** when two visible people alternate within about 3 s, or react to each other. The speaker goes on top.
 - **Wide single:** when two faces are close together, a crop that contains both.
-- **Stream layout:** a small face (< 4% of the frame) that stays in the same corner in most shots is a streamer's facecam. The content goes on top (1080×1152) and the facecam below (1080×768).
+- **Stream layout:** the content goes on top (1080×1152) and the facecam below (1080×768).
+  - **As built (2026-10-02):** the facecam is found per piece, because streamers move it between scenes. The whole-frame faces pass can't see a facecam face, so at render time a worker scan (`camfind`) runs the face landmarker on full-resolution edge tiles, 2 frames a second, only inside each Short's source spans.
+  - A tiny face (under 1% of the frame) near an edge, steady through at least half the piece, is the cam.
+  - A channel's saved box is used as drawn when the cam face is inside it; it is otherwise a hint.
+  - A piece with no cam face doesn't use this layout.
+  - A VTuber avatar always uses its saved box, because anime faces aren't detected.
 - **Fallback layout:** no face, slides/screen share, or (for now) a VTuber avatar → the full frame scaled to width over a blurred background.
 - **Punch-in:** within one camera shot, the crop alternates between 1.0 and 1.1 scale at each jump cut, and pieces are split at least every 4 s.
 - **Stable camera:** within a shot the crop stays fixed unless the face drifts out of the central 60%. Then it repositions hard at the next word boundary (no slow pans).
@@ -562,6 +567,14 @@ The rules are an algorithm, so code computes the default shot plan from shots, f
 4. **Sources:** add a channel, mark it **allowed**, and add a rights note and a niche description.
 5. **Stats:** posted clips with views and retention; the current style profile; style history with rollback; Claude calls per day.
 6. **Settings:** clips per episode, post limit per day, posting slots, model and effort per step, caption fonts, disk policy, nightly window.
+*As built (Phase 6):*
+- **Home:** a link plus an allowed source, then Clip it. Autonomous mode comes in Phase 7.
+- **Queue:** the live step checklist.
+- **Clips:** the gate's verdict and failure reasons, plus Approve / Reject / Undo / Open folder. Approved means "ready to post" for Phase 7.
+- **Sources:** each source has a niche (with a style profile), an allowed switch, and a cam box drawn on a frame of a VOD, with a VTuber avatar toggle.
+- **Settings:** the model and effort per Claude step, Shorts per video, and posts per video. Posting slots, the nightly window and the disk policy come with Phases 7 and 9.
+- **Live updates:** the app gets them over the daemon's `/events` SSE stream. EventSource can't send headers, so the token goes in a query parameter; the daemon listens on 127.0.0.1 only.
+
 7. **Startup checks:**
    - claude (installed + logged in);
    - ffmpeg (8.x, with libass and NVENC);

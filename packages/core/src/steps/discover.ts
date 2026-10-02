@@ -3,6 +3,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   AudioEventsSchema,
+  DEFAULT_SETTINGS,
   type DiscoverOutput,
   DiscoverOutputSchema,
   discoverSchema,
@@ -12,6 +13,7 @@ import {
   ShotsSchema,
   SignalsSchema,
   SourceInfoSchema,
+  type StepModel,
   type StyleProfile,
   TranscriptSchema,
 } from '@snipster/shared';
@@ -25,8 +27,8 @@ import { clock, TAGGER_VERSION, type TagInputs, tagger } from '../moments/tagged
 import { nicheLens } from '../style/prompt.ts';
 import type { WorkerContext } from '../worker.ts';
 
-// Per-step model settings until the Settings screen exists (product-plan §7).
-export const LLM_SETTINGS = { model: 'opus', effort: 'high' } as const;
+// The default model of a Claude step; the app's settings choose one per step (product-plan §7).
+export const LLM_SETTINGS: StepModel = DEFAULT_SETTINGS.models.discover;
 
 // Long channel descriptions are mostly links and sponsors.
 const MAX_DESCRIPTION = 2000;
@@ -49,11 +51,11 @@ export async function loadTagInputs(jobDir: string): Promise<TagInputs> {
 }
 
 // Everything that shapes a Claude step's prompt, so changing any of it re-runs only that step.
-export const promptParams = (templates: readonly string[]) => ({
+export const promptParams = (templates: readonly string[], llm: StepModel = LLM_SETTINGS) => ({
   prompts: templates.map(promptText),
   tagger: TAGGER_VERSION,
   maxDescription: MAX_DESCRIPTION,
-  ...LLM_SETTINGS,
+  ...llm,
 });
 
 // One pass names speakers; the others would only repeat it.
@@ -110,6 +112,7 @@ export function discoverStep(
   lens: Lens,
   ctx: WorkerContext,
   style: StyleProfile | null = null,
+  llm: StepModel = LLM_SETTINGS,
 ): Step {
   const niche = lens === 'shorts' ? style : null;
   const { task, templates } = passTask(lens, niche);
@@ -117,7 +120,7 @@ export function discoverStep(
     name: `discover-${lens}`,
     version: 1,
     // Only the lens that uses the profile reruns when it changes.
-    params: { ...promptParams(templates), ...(niche ? { style: niche } : {}) },
+    params: { ...promptParams(templates, llm), ...(niche ? { style: niche } : {}) },
     inputs: ['metadata.json', 'probe.json', ...TAG_INPUT_FILES],
     outputs: [candidatesFile(lens)],
     run: async (jobDir) => {
@@ -130,7 +133,7 @@ export function discoverStep(
         schema: discoverSchema(count),
         prompt: task,
         logPath: await freshLog(jobDir, `discover-${lens}`),
-        ...LLM_SETTINGS,
+        ...llm,
       };
       const answers: DiscoverOutput[] = [];
       for (const context of await discoverContexts(jobDir, inputs)) {

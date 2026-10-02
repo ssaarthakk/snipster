@@ -10,6 +10,8 @@ export type WorkerContext = {
   // yt-dlp executable: a path, or a command name looked up on PATH.
   readonly ytDlp: string;
   readonly log: (message: string) => void;
+  // The running step's progress, for the app's queue (fraction null: unknown).
+  readonly progress?: (fraction: number | null, detail: string) => void;
 };
 
 function describe(line: Record<string, unknown>): string {
@@ -38,6 +40,9 @@ export async function runWorker(
       error = describe(line);
     } else {
       ctx.log(`${command}: ${describe(line)}`);
+      if (line.type === 'progress' && typeof line.pct === 'number') {
+        ctx.progress?.(line.pct / 100, `${command} ${line.pct}%`);
+      }
     }
   };
   const uvArgs = ['run', '--directory', ctx.workerDir, '--group', 'ml', 'snipster-worker'];

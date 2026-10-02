@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { JobSchema } from './job.ts';
+import { JudgeAnswerSchema } from './judge.ts';
+import { SourceSchema } from './source.ts';
 
 // Contract between the daemon's local HTTP API and its clients (the app, the CLI).
 
@@ -14,7 +17,14 @@ export type CheckResult = z.infer<typeof CheckResultSchema>;
 export const StatusResponseSchema = z.object({ checks: z.array(CheckResultSchema) });
 export type StatusResponse = z.infer<typeof StatusResponseSchema>;
 
-export const CreateJobRequestSchema = z.object({ url: z.string().trim().min(1) });
+// A job clips one video for one saved source (its niche and cam box; it must be allowed).
+export const CreateJobRequestSchema = z.object({
+  url: z.string().trim().min(1),
+  sourceId: z.string().min(1),
+});
+
+// A frame of a video, to draw a source's cam box on.
+export const FrameRequestSchema = z.object({ url: z.url(), atS: z.number().min(0) });
 
 // Written by the daemon to <data dir>/daemon.json so clients can find and authenticate to it.
 export const DaemonInfoSchema = z.object({
@@ -25,3 +35,70 @@ export const DaemonInfoSchema = z.object({
 export type DaemonInfo = z.infer<typeof DaemonInfoSchema>;
 
 export const DAEMON_INFO_FILE = 'daemon.json';
+
+// Your decision on a finished Short: approved Shorts are ready to post (Phase 7).
+export const DecisionSchema = z.enum(['approved', 'rejected']);
+export type Decision = z.infer<typeof DecisionSchema>;
+
+export const DecisionRequestSchema = z.object({ decision: DecisionSchema.nullable() });
+
+// A finished Short as the Clips screen shows it. `folder` is the job's folder under jobs/ (its
+// video is shorts/<nn>.mp4 there); the verdict is the safety gate's (null before it ran).
+export const ClipSchema = z.object({
+  jobId: z.string(),
+  folder: z.string(),
+  nn: z.string(),
+  title: z.string(),
+  durationS: z.number(),
+  sourceName: z.string().nullable(),
+  verdict: z.enum(['post', 'hold']).nullable(),
+  failures: JudgeAnswerSchema.shape.failures,
+  decision: DecisionSchema.nullable(),
+});
+export type Clip = z.infer<typeof ClipSchema>;
+
+// A JSON request body checked against its schema: the data, or a message saying what is wrong.
+export function parseJson<T>(body: string, schema: z.ZodType<T>): { data: T } | { error: string } {
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return { error: 'body is not valid JSON' };
+  }
+  const parsed = schema.safeParse(json);
+  return parsed.success
+    ? { data: parsed.data }
+    : { error: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') };
+}
+
+// A running step's progress (fraction null: the step can't tell).
+const StepProgressSchema = z.object({
+  step: z.string(),
+  fraction: z.number().min(0).max(1).nullable(),
+  detail: z.string(),
+});
+export type StepProgress = z.infer<typeof StepProgressSchema>;
+
+// GET /events: a server-sent event per change, for the app's live screens: a job's new state, a
+// line of its log, or its running step's progress.
+export const DaemonEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('job'), job: JobSchema }),
+  z.object({ type: z.literal('log'), jobId: z.string(), line: z.string() }),
+  StepProgressSchema.extend({ type: z.literal('progress'), jobId: z.string() }),
+]);
+export type DaemonEvent = z.infer<typeof DaemonEventSchema>;
+
+// GET /jobs/:id/log: the last lines of a job's log, and its source's length once fetched.
+export const JobLogSchema = z.object({
+  lines: z.array(z.string()),
+  durationS: z.number().nullable(),
+});
+export type JobLog = z.infer<typeof JobLogSchema>;
+
+// Response bodies of the daemon's list routes, checked by the app.
+export const NichesResponseSchema = z.object({ niches: z.array(z.string()) });
+export const SourcesResponseSchema = z.object({ sources: z.array(SourceSchema) });
+export const JobsResponseSchema = z.object({ jobs: z.array(JobSchema) });
+export const ClipsResponseSchema = z.object({ clips: z.array(ClipSchema) });
+export const FrameResponseSchema = z.object({ image: z.string() });
+export const FreeResponseSchema = z.object({ freedBytes: z.number() });

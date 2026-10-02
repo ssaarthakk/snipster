@@ -9,6 +9,7 @@ import {
   pairVerdictsSchema,
   type Ranking,
   type SentenceRange,
+  type StepModel,
 } from '@snipster/shared';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
@@ -50,6 +51,7 @@ function judgeWith(
   ctx: WorkerContext,
   prompt: (pairs: readonly Pairing[]) => string,
   logPath: string,
+  llm: StepModel,
 ): Judge {
   return async (pairs) => {
     const answer = await runLlm(
@@ -58,7 +60,7 @@ function judgeWith(
         systemPrompt: promptText('rank-system'),
         prompt: prompt(pairs),
         logPath,
-        ...LLM_SETTINGS,
+        ...llm,
       },
       ctx.run,
     );
@@ -103,11 +105,11 @@ async function runTournament(
   return { order: ranked(standings).map((s) => ({ id: s.id, points: s.points })), rounds };
 }
 
-export function rankStep(ctx: WorkerContext): Step {
+export function rankStep(ctx: WorkerContext, llm: StepModel = LLM_SETTINGS): Step {
   return {
     name: 'rank',
     version: 1,
-    params: promptParams(['rank-system', 'rank']),
+    params: promptParams(['rank-system', 'rank'], llm),
     inputs: ['metadata.json', 'merged.json', candidatesFile('story'), ...TAG_INPUT_FILES],
     outputs: ['ranking.json'],
     run: async (jobDir) => {
@@ -133,7 +135,7 @@ export function rankStep(ctx: WorkerContext): Step {
           pairs: pairs.map((p, i) => `Pair ${i + 1}: A = ${p.a}, B = ${p.b}`).join('\n'),
         });
       };
-      const judge = judgeWith(ctx, prompt, await freshLog(jobDir, 'rank'));
+      const judge = judgeWith(ctx, prompt, await freshLog(jobDir, 'rank'), llm);
       await writeJson(join(jobDir, 'ranking.json'), await runTournament(jobDir, candidates, judge));
     },
   };

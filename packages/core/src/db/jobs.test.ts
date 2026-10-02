@@ -2,8 +2,19 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getJob, insertJob, listJobs, setStepState } from './jobs.ts';
+import {
+  getJob,
+  insertJob,
+  jobExists,
+  listJobs,
+  nextPendingJob,
+  requeueStoppedJobs,
+  setJobFreed,
+  setJobStatus,
+  setStepState,
+} from './jobs.ts';
 import { openDb } from './open.ts';
+import { saveSource } from './sources.ts';
 
 const dirs: string[] = [];
 function tempDbPath(): string {
@@ -21,7 +32,7 @@ describe('openDb', () => {
   it('creates the schema and can be reopened without re-running migrations', () => {
     const path = tempDbPath();
     const first = openDb(path);
-    insertJob(first, { id: 'j1', url: 'https://example.com/v' });
+    insertJob(first, { id: 'j1', url: 'https://example.com/v', sourceId: null });
     first.close();
 
     const second = openDb(path);
@@ -33,13 +44,13 @@ describe('openDb', () => {
 describe('job queries', () => {
   it('inserts a pending job with no step states', () => {
     const db = openDb(':memory:');
-    const job = insertJob(db, { id: 'j1', url: 'file.mp4' });
+    const job = insertJob(db, { id: 'j1', url: 'file.mp4', sourceId: null });
     expect(job).toMatchObject({ id: 'j1', url: 'file.mp4', status: 'pending', stepStates: {} });
   });
 
   it('persists per-step states', () => {
     const db = openDb(':memory:');
-    insertJob(db, { id: 'j1', url: 'file.mp4' });
+    insertJob(db, { id: 'j1', url: 'file.mp4', sourceId: null });
     setStepState(db, 'j1', 'fetch', { status: 'done', updatedAt: '2026-09-26T00:00:00Z' });
     setStepState(db, 'j1', 'audio', { status: 'failed', error: 'boom', updatedAt: 'x' });
 
@@ -52,5 +63,58 @@ describe('job queries', () => {
 
   it('throws when a job does not exist', () => {
     expect(() => getJob(openDb(':memory:'), 'missing')).toThrow('Job not found: missing');
+  });
+});
+
+describe('the job queue', () => {
+  const source = { name: 'CaseOh', channelUrl: 'https://twitch.tv/caseoh_', niche: 'streamers' };
+
+  it('keeps the source a job was created for', () => {
+    const db = openDb(':memory:');
+    const { id } = saveSource(db, { ...source, allowed: true, cam: null });
+    expect(insertJob(db, { id: 'j1', url: 'v', sourceId: id }).sourceId).toBe(id);
+  });
+
+  it('gives the oldest pending job next, and none when the queue is empty', () => {
+    const db = openDb(':memory:');
+    expect(nextPendingJob(db)).toBeNull();
+    insertJob(db, { id: 'old', url: 'a', sourceId: null });
+    insertJob(db, { id: 'new', url: 'b', sourceId: null });
+    setJobStatus(db, 'old', 'done');
+    insertJob(db, { id: 'newer', url: 'c', sourceId: null });
+    expect(nextPendingJob(db)?.id).toBe('new');
+  });
+
+  it('puts jobs that were running or waiting for quota back in the queue after a restart', () => {
+    const db = openDb(':memory:');
+    for (const [id, status] of [
+      ['j1', 'running'],
+      ['j2', 'waiting_for_quota'],
+      ['j3', 'failed'],
+    ] as const) {
+      insertJob(db, { id, url: id, sourceId: null });
+      setJobStatus(db, id, status);
+    }
+    requeueStoppedJobs(db);
+    expect(['j1', 'j2', 'j3'].map((id) => getJob(db, id).status)).toEqual([
+      'pending',
+      'pending',
+      'failed',
+    ]);
+  });
+
+  it('knows whether a job exists', () => {
+    const db = openDb(':memory:');
+    insertJob(db, { id: 'j1', url: 'a', sourceId: null });
+    expect([jobExists(db, 'j1'), jobExists(db, 'nope')]).toEqual([true, false]);
+  });
+});
+
+describe('freed jobs', () => {
+  it('records when a job freed its source files', () => {
+    const db = openDb(':memory:');
+    expect(insertJob(db, { id: 'j1', url: 'a', sourceId: null }).freedAt).toBeNull();
+    setJobFreed(db, 'j1');
+    expect(getJob(db, 'j1').freedAt).toEqual(expect.any(String));
   });
 });

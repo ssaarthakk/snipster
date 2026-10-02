@@ -1,10 +1,10 @@
 // Default vertical framing per piece (product-plan §9). Pure; face boxes arrive normalized (0..1)
 // and crops leave in source pixels. Claude never picks crops (ADR-0004).
-import type { Box, Faces, FaceTrack, Layout, SpeakerMap } from '@snipster/shared';
+import type { Box, CamScan, Faces, FaceTrack, Layout, SpeakerMap } from '@snipster/shared';
+import { camFor, medianBox, type Norm, STREAM_CAM_ASPECT } from './cam.ts';
 
 const SPLIT_ASPECT = 1080 / 960;
 const STREAM_CONTENT_ASPECT = 1080 / 1152;
-const STREAM_CAM_ASPECT = 1080 / 768;
 const FULL_ASPECT = 1080 / 1920;
 // Output y of the caption line, kept away from where this layout puts faces.
 const CAPTION_Y: Record<Layout, number> = {
@@ -14,9 +14,6 @@ const CAPTION_Y: Record<Layout, number> = {
   fallback: 1450,
 };
 const MIN_SAMPLES = 2;
-// A face this big (share of the frame) is a full-screen camera, not a facecam overlay: a streamer
-// sitting back from the camera is 0.03–0.05, a face in a corner facecam under 0.01.
-const LARGE_FACE = 0.02;
 // A split crop is about three face heights tall, with the face a little above the middle.
 const SPLIT_FACE_HEIGHTS = 3.2;
 const SPLIT_FACE_Y = 0.45;
@@ -26,10 +23,14 @@ export type Frame = {
   readonly height: number;
   readonly faces: Faces;
   readonly speakers: SpeakerMap;
-  // A streamer's facecam (source px), when the video has one.
+  // The channel's saved facecam box (source px), when it has one.
   readonly streamCam: Box | null;
   // The cam is a VTuber avatar: always the stream layout (never a full-screen camera).
   readonly streamAvatar: boolean;
+  // The Short's facecam scan (camfind): each piece uses the cam found there, and no cam layout
+  // where none was found. Empty for a VTuber avatar (anime faces are not detected) and before the
+  // Short's spans are known.
+  readonly camSamples: CamScan['samples'];
 };
 export type Framing = {
   readonly layout: Layout;
@@ -37,18 +38,9 @@ export type Framing = {
   readonly captionY: number;
   readonly hookY: number;
 };
-export type Norm = { x: number; y: number; w: number; h: number };
-
-export const median = (values: readonly number[]) =>
-  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
-
-export function medianBox(track: FaceTrack, start: number, end: number): Norm | null {
+function trackBox(track: FaceTrack, start: number, end: number): Norm | null {
   const boxes = track.samples.filter((s) => s.t >= start && s.t <= end).map((s) => s.box);
-  if (boxes.length < MIN_SAMPLES) {
-    return null;
-  }
-  const pick = (k: keyof Norm) => median(boxes.map((b) => b[k]));
-  return { x: pick('x'), y: pick('y'), w: pick('w'), h: pick('h') };
+  return boxes.length < MIN_SAMPLES ? null : medianBox(boxes);
 }
 
 // Even sizes: yuv420p chroma needs them.
@@ -188,12 +180,11 @@ type PieceSpan = {
 const NEARBY_S = 60;
 
 // The largest face in the shot near the piece: stands in when it is hidden or not detected during
-// the piece (an object in front of it, a dim room). (A game character's face nearby could still
-// fool this; avatar channels skip the check, see `streamAvatar`.)
+// the piece (an object in front of it, a dim room).
 function nearbyFace(frame: Frame, piece: PieceSpan): Norm | null {
   const boxes = frame.faces.tracks
     .filter((t) => t.shot === piece.shot)
-    .flatMap((t) => medianBox(t, piece.srcStart - NEARBY_S, piece.srcEnd + NEARBY_S) ?? []);
+    .flatMap((t) => trackBox(t, piece.srcStart - NEARBY_S, piece.srcEnd + NEARBY_S) ?? []);
   return boxes.sort((a, b) => b.w * b.h - a.w * a.h)[0] ?? null;
 }
 
@@ -201,7 +192,7 @@ export function frameFor(frame: Frame, piece: PieceSpan): Framing {
   const mapped = new Map(frame.speakers.tracks.map((t) => [t.trackId, t.speaker]));
   const visible = frame.faces.tracks
     .flatMap((track) => {
-      const box = medianBox(track, piece.srcStart, piece.srcEnd);
+      const box = trackBox(track, piece.srcStart, piece.srcEnd);
       const times = timesIn(track, piece.srcStart, piece.srcEnd);
       return box ? [{ box, speaker: mapped.get(track.id) ?? null, times }] : [];
     })
@@ -211,13 +202,16 @@ export function frameFor(frame: Frame, piece: PieceSpan): Framing {
         Number(b.speaker === piece.speaker) - Number(a.speaker === piece.speaker) ||
         b.box.w * b.box.h - a.box.w * a.box.h,
     );
-  // A large face near the piece means the camera is full screen (Just Chatting); otherwise a stream
-  // with a facecam or avatar shows the game on top and the cam below.
-  const inShot = nearbyFace(frame, piece);
-  const fullScreenCam = inShot !== null && inShot.w * inShot.h >= LARGE_FACE;
-  if (frame.streamCam && (frame.streamAvatar || !fullScreenCam)) {
+  // A VTuber avatar always sits in its box. A streamer's facecam is where the scan found it in this
+  // piece; with none there (a full-screen cam, a scene without a cam) the usual rules apply.
+  if (frame.streamAvatar && frame.streamCam) {
     return streamFraming(frame, frame.streamCam);
   }
+  const cam = camFor(frame.camSamples, piece, frame.streamCam, frame);
+  if (cam) {
+    return streamFraming(frame, cam);
+  }
+  const inShot = nearbyFace(frame, piece);
   const [first] = visible;
   if (!first) {
     return inShot

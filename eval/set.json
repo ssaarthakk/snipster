@@ -40,6 +40,13 @@
         "avatar": true
       },
       "style": "vtubers"
+    },
+    {
+      "id": "xqc-gta-react",
+      "url": "https://www.twitch.tv/videos/2882100152",
+      "kind": "react and GTA RP stream (the facecam moves between scenes, and some have none)",
+      "clips": [],
+      "style": "streamers"
     }
   ]
 }

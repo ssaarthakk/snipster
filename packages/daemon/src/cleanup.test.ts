@@ -1,0 +1,38 @@
+import type { Job } from '@snipster/shared';
+import { describe, expect, it } from 'vitest';
+import { readyToFree } from './cleanup.ts';
+
+const DAY = 24 * 60 * 60_000;
+const finished = '2026-10-01T12:00:00.000Z';
+const job = (overrides: Partial<Job> = {}): Job => ({
+  id: 'j1',
+  url: 'u',
+  sourceId: 's',
+  status: 'done',
+  createdAt: '2026-10-01T08:00:00.000Z',
+  freedAt: null,
+  stepStates: { judge: { status: 'done', updatedAt: finished } },
+  ...overrides,
+});
+const at = (days: number) => new Date(Date.parse(finished) + days * DAY);
+
+describe('readyToFree', () => {
+  it('frees a finished job once you decided every one of its Shorts', () => {
+    expect(readyToFree(job(), ['01', '02'], new Set(['01', '02']), at(0))).toBe(true);
+  });
+
+  it('keeps the source while a Short is still undecided, for up to 7 days', () => {
+    expect(readyToFree(job(), ['01', '02'], new Set(['01']), at(6.9))).toBe(false);
+    expect(readyToFree(job(), ['01', '02'], new Set(['01']), at(7))).toBe(true);
+  });
+
+  it('frees a finished job that made no Shorts', () => {
+    expect(readyToFree(job(), [], new Set(), at(0))).toBe(true);
+  });
+
+  it('never frees a job that is not done, or one already freed', () => {
+    expect(readyToFree(job({ status: 'running' }), [], new Set(), at(30))).toBe(false);
+    expect(readyToFree(job({ status: 'failed' }), [], new Set(), at(30))).toBe(false);
+    expect(readyToFree(job({ freedAt: finished }), [], new Set(), at(30))).toBe(false);
+  });
+});

@@ -1,0 +1,50 @@
+// Types and helpers shared by the API's route files.
+import type { DatabaseSync } from 'node:sqlite';
+import { type CheckResult, parseJson } from '@snipster/shared';
+
+export type ApiDeps = {
+  readonly db: DatabaseSync;
+  readonly token: string;
+  readonly checks: () => Promise<CheckResult[]>;
+  // Niches that have a style profile (styles/<niche>.profile.json).
+  readonly niches: () => string[];
+  // A job's folder under jobsDir() (jobIdFor of its url).
+  readonly jobFolder: (url: string) => string;
+  readonly jobsDir: () => string;
+  readonly grabFrame: (url: string, atS: number) => Promise<Buffer>;
+  // A job was queued: the runner starts it if it is idle.
+  readonly wake: () => void;
+};
+
+export type ApiRequest = {
+  readonly method: string;
+  readonly path: string;
+  readonly authorization: string | undefined;
+  readonly body: string;
+};
+
+export type ApiResponse = { readonly status: number; readonly body: unknown };
+
+export const error = (status: number, message: string): ApiResponse => ({
+  status,
+  body: { error: message },
+});
+
+export const ok = (body: unknown, status = 200): ApiResponse => ({ status, body });
+
+export type Handler = (
+  deps: ApiDeps,
+  body: string,
+  params: string[],
+) => ApiResponse | Promise<ApiResponse>;
+
+// A handler that gets the request body parsed and validated; an invalid body is answered with 400.
+export const withBody =
+  <T>(
+    schema: Parameters<typeof parseJson<T>>[1],
+    handle: (deps: ApiDeps, data: T, params: string[]) => ApiResponse | Promise<ApiResponse>,
+  ): Handler =>
+  (deps, body, params) => {
+    const parsed = parseJson(body, schema);
+    return 'error' in parsed ? error(400, parsed.error) : handle(deps, parsed.data, params);
+  };

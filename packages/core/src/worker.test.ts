@@ -45,6 +45,20 @@ describe('runWorker', () => {
     expect(logs.at(-1)).toBe('transcribe: stage=asr pct=50');
   });
 
+  it('sends a progress line with a percentage as the step’s progress', async () => {
+    const { run } = worker([
+      '{"type":"progress","stage":"transcribe","pct":40}',
+      '{"type":"progress","stage":"diarize"}',
+      '{"type":"result"}',
+    ]);
+    const updates: [number | null, string][] = [];
+    const progress = (fraction: number | null, detail: string) => {
+      updates.push([fraction, detail]);
+    };
+    await runWorker({ ...ctx(run), progress }, 'transcribe', [], 1000);
+    expect(updates).toEqual([[0.4, 'transcribe 40%']]);
+  });
+
   it('fails with the message of an error line', async () => {
     const { run } = worker(['{"type":"error","msg":"HF_TOKEN is not set"}'], 1);
     await expect(runWorker(ctx(run), 'diarize', [], 1000)).rejects.toThrow(

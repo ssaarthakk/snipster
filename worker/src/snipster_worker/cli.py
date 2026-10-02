@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from snipster_worker.protocol import WorkerError, claim_stdout, emit
 
-COMMANDS = ["noop", "doctor", "transcribe", "diarize", "faces", "audio-events"]
+COMMANDS = ["noop", "doctor", "transcribe", "diarize", "faces", "camfind", "audio-events"]
 
 
 def _analysis(command: str) -> Callable[..., None]:
@@ -24,6 +24,10 @@ def _analysis(command: str) -> Callable[..., None]:
         from snipster_worker.faces import faces
 
         return faces
+    if command == "camfind":
+        from snipster_worker.camfind import camfind
+
+        return camfind
     from snipster_worker.audio_events import audio_events
 
     return audio_events

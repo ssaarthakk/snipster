@@ -108,7 +108,7 @@ export const RankingSchema = z.object({
 export type Ranking = z.infer<typeof RankingSchema>;
 
 const unit = z.number().min(0).max(1);
-const CamBoxSchema = z.object({
+export const CamBoxSchema = z.object({
   x: unit,
   y: unit,
   w: unit,
@@ -128,8 +128,8 @@ export const EvalSetSchema = z.object({
       kind: z.string(),
       // Optional second signal: the creator's own Shorts cut from this video.
       clips: z.array(z.url()).default([]),
-      // A streamer's facecam or a VTuber's avatar (0..1 of the frame). Channels keep their overlay
-      // in one place, and a small or anime face is too hard to detect reliably.
+      // A VTuber's avatar box (0..1 of the frame): anime faces are not detected. For a streamer
+      // it is only a hint; their facecam is found per piece of each Short (it moves between scenes).
       cam: CamBoxSchema.optional(),
       // The niche (styles/<niche>.profile.json) whose style the Shorts follow.
       style: NicheSchema.optional(),

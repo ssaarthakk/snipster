@@ -2,7 +2,13 @@
 // Shorts (S8 design, S9 render), then the checks before posting (S10 review, S11 judge).
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { type CamBox, LENSES, type StyleProfile } from '@snipster/shared';
+import {
+  type CamBox,
+  DEFAULT_SETTINGS,
+  LENSES,
+  type Settings,
+  type StyleProfile,
+} from '@snipster/shared';
 import type { Step } from './jobs/manifest.ts';
 import {
   audioEventsStep,
@@ -36,12 +42,14 @@ type PipelineOptions = {
   readonly cam?: CamBox | null;
   // The niche style profile the Shorts follow (styles/<niche>.profile.json).
   readonly style?: StyleProfile | null;
+  // The app's settings: each Claude step's model, Shorts and posts per video.
+  readonly settings?: Settings;
 };
 
 export async function pipelineSteps(
   source: string,
   ctx: WorkerContext,
-  { cam = null, style = null }: PipelineOptions = {},
+  { cam = null, style = null, settings = DEFAULT_SETTINGS }: PipelineOptions = {},
 ): Promise<Step[]> {
   return [
     await fetchStep(source, ctx),
@@ -55,13 +63,13 @@ export async function pipelineSteps(
     audioEventsStep(ctx),
     signalsStep(ctx),
     metadataStep(source, ctx),
-    ...LENSES.map((lens) => discoverStep(lens, ctx, style)),
+    ...LENSES.map((lens) => discoverStep(lens, ctx, style, settings.models.discover)),
     mergeStep,
-    rankStep(ctx),
-    designStep(ctx, style),
+    rankStep(ctx, settings.models.rank),
+    designStep(ctx, style, settings.models.design, settings.shortsPerVideo),
     renderStep(ctx, cam),
-    reviewStep(ctx, cam),
-    judgeStep(ctx),
+    reviewStep(ctx, cam, settings.models.review),
+    judgeStep(ctx, settings.models.judge, settings.postsPerVideo),
   ];
 }
 

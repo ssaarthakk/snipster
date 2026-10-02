@@ -1,7 +1,7 @@
 // `pnpm snip style <niche>`: builds a niche's style profile from the most-viewed Shorts of the clip
 // channels in styles/<niche>.json (product-plan §8, ADR-0007). Profiles are checked in with the
 // prompts, so eval runs are reproducible.
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -35,6 +35,13 @@ const stylesDir = fileURLToPath(new URL('../../../styles', import.meta.url));
 
 // YouTube's bot check trips on quick bursts of downloads, so new references are fetched slowly.
 const PAUSE_MS = 5_000;
+
+// The niches you can pick for a source: those with a built style profile.
+export const listNiches = (): string[] =>
+  readdirSync(stylesDir)
+    .filter((name) => name.endsWith('.profile.json'))
+    .map((name) => name.slice(0, -'.profile.json'.length))
+    .sort();
 
 export const readProfile = (niche: string): Promise<StyleProfile> =>
   readJson(join(stylesDir, `${NicheSchema.parse(niche)}.profile.json`), StyleProfileSchema);

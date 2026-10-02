@@ -12,6 +12,7 @@ import {
   reviewSchema,
   type ShortEntry,
   ShortsSchema,
+  type StepModel,
 } from '@snipster/shared';
 import { SchemaError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
@@ -40,7 +41,7 @@ export async function finalIntent(jobDir: string, nn: string): Promise<EdlIntent
 }
 
 // One review question: render the images of the Short's latest render and ask Claude.
-async function reviewAsker(ctx: WorkerContext, jobDir: string) {
+async function reviewAsker(ctx: WorkerContext, jobDir: string, llm: StepModel) {
   const { title } = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
   const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
   const { words, around } = await momentWords(jobDir);
@@ -70,7 +71,7 @@ async function reviewAsker(ctx: WorkerContext, jobDir: string) {
         }),
         imagesDir: join(jobDir, reviewDir(entry.nn)),
         logPath,
-        ...LLM_SETTINGS,
+        ...llm,
       },
       ctx.run,
     );
@@ -78,8 +79,8 @@ async function reviewAsker(ctx: WorkerContext, jobDir: string) {
 }
 
 // Round 1 reviews the render; a fix is rendered and reviewed once more; a second fix drops it.
-async function reviewer(ctx: WorkerContext, jobDir: string, cam: CamBox | null) {
-  const ask = await reviewAsker(ctx, jobDir);
+async function reviewer(ctx: WorkerContext, jobDir: string, cam: CamBox | null, llm: StepModel) {
+  const ask = await reviewAsker(ctx, jobDir, llm);
   let render: Awaited<ReturnType<typeof shortRenderer>> | undefined;
   return async (entry: ShortEntry): Promise<ShortEntry> => {
     const logPath = await freshLog(jobDir, `review-${entry.nn}`);
@@ -108,11 +109,15 @@ async function reviewer(ctx: WorkerContext, jobDir: string, cam: CamBox | null) 
   };
 }
 
-export function reviewStep(ctx: WorkerContext, cam: CamBox | null): Step {
+export function reviewStep(
+  ctx: WorkerContext,
+  cam: CamBox | null,
+  llm: StepModel = LLM_SETTINGS,
+): Step {
   return {
     name: 'review',
     version: 1,
-    params: { ...promptParams(['review-system', 'review']), rounds: MAX_ROUNDS, cam },
+    params: { ...promptParams(['review-system', 'review'], llm), rounds: MAX_ROUNDS, cam },
     inputs: [
       SHORTS_LISTS.rendered,
       'metadata.json',
@@ -123,7 +128,7 @@ export function reviewStep(ctx: WorkerContext, cam: CamBox | null): Step {
     outputs: [SHORTS_LISTS.reviewed],
     run: async (jobDir) => {
       const { shorts } = await readJson(join(jobDir, SHORTS_LISTS.rendered), ShortsSchema);
-      const review = await reviewer(ctx, jobDir, cam);
+      const review = await reviewer(ctx, jobDir, cam, llm);
       const reviewed: ShortEntry[] = [];
       for (const entry of shorts) {
         try {

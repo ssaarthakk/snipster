@@ -20,7 +20,6 @@ import {
   TranscriptSchema,
 } from '@snipster/shared';
 import { type CompileInput, compileIntent } from '../edl/compile.ts';
-import { detectStreamCam } from '../edl/stream-cam.ts';
 import { EdlError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
@@ -30,6 +29,7 @@ import { avatarChecker } from '../render/avatar-check.ts';
 import { buildAss, CAPTION_FONT } from '../render/captions.ts';
 import { type RenderFiles, renderArgs, thumbnailArgs } from '../render/graph.ts';
 import type { WorkerContext } from '../worker.ts';
+import { scanCams } from './camfind.ts';
 import { intentFile } from './design.ts';
 
 const MINUTE = 60_000;
@@ -87,12 +87,10 @@ async function loadFrame(jobDir: string, cam: CamBox | null) {
     readJson(join(jobDir, 'transcript.json'), TranscriptSchema),
   ]);
   const [W, H] = [probe.width, probe.height];
-  // A configured channel cam wins; detection only finds clear, real faces.
-  const streamCam = cam
-    ? { x: cam.x * W, y: cam.y * H, w: cam.w * W, h: cam.h * H }
-    : detectStreamCam(faces, shots, W, H);
+  const streamCam = cam ? { x: cam.x * W, y: cam.y * H, w: cam.w * W, h: cam.h * H } : null;
   const streamAvatar = cam?.avatar === true;
-  const frame = { width: W, height: H, faces, speakers, streamCam, streamAvatar };
+  // Each Short's facecam scan is added once its source spans are known (shortRenderer).
+  const frame = { width: W, height: H, faces, speakers, streamCam, streamAvatar, camSamples: [] };
   const input: Omit<CompileInput, 'intent'> = { frame, words: transcript.words, shots };
   return { input, durationS: probe.durationS };
 }
@@ -121,6 +119,23 @@ export async function renderShort(ctx: WorkerContext, jobDir: string, nn: string
 
 type Rendered = { readonly durationS: number } | { readonly error: string };
 
+// The first compile gives the Short's source spans; they are scanned for the streamer's facecam,
+// and the Short is compiled again with what the scan found (a VTuber avatar keeps its box).
+async function compileWithCams(
+  ctx: WorkerContext,
+  jobDir: string,
+  nn: string,
+  input: CompileInput,
+): Promise<RenderEdl> {
+  const draft = compileIntent(input);
+  if (input.frame.streamAvatar) {
+    return draft;
+  }
+  const spans = draft.inputs.map((i) => ({ start: i.srcStart, end: i.srcEnd }));
+  const camSamples = await scanCams(ctx, jobDir, nn, spans);
+  return compileIntent({ ...input, frame: { ...input.frame, camSamples } });
+}
+
 // Compiles and renders one job's Shorts: the render step, and the review step's fixes. A Short
 // that compiles to an unusable edit, or whose VTuber avatar is away from its box, is skipped.
 export async function shortRenderer(ctx: WorkerContext, jobDir: string, cam: CamBox | null) {
@@ -129,7 +144,7 @@ export async function shortRenderer(ctx: WorkerContext, jobDir: string, cam: Cam
   let avatarAway: Awaited<ReturnType<typeof avatarChecker>> | undefined;
   return async (nn: string, intent: EdlIntent): Promise<Rendered> => {
     try {
-      const edl = compileIntent({ ...input, intent });
+      const edl = await compileWithCams(ctx, jobDir, nn, { ...input, intent });
       if (cam?.avatar) {
         avatarAway ??= await avatarChecker(ctx, jobDir, cam, durationS);
         if (await avatarAway(edl.pieces)) {
@@ -150,8 +165,8 @@ export async function shortRenderer(ctx: WorkerContext, jobDir: string, cam: Cam
 export function renderStep(ctx: WorkerContext, cam: CamBox | null): Step {
   return {
     name: 'render',
-    // 16: a VTuber Short is skipped when the avatar is away from its usual box.
-    version: 16,
+    // 17: the facecam is found per piece (camfind); the saved box is only a hint.
+    version: 17,
     params: { font: CAPTION_FONT, cam },
     inputs: [
       'shorts/index.json',

@@ -60,6 +60,14 @@ describe('judgeStep', () => {
     expect(judged.map((s) => s.judge?.verdict ?? null)).toEqual(['post', 'hold', null]);
   });
 
+  it('posts at most as many Shorts per video as the settings allow', async () => {
+    const { run } = fakeClaude([answer(true), answer(true)]);
+    await judgeStep(stepContext(run), undefined, 1).run(jobDir);
+    const text = await readFile(join(jobDir, 'shorts', 'judged.json'), 'utf8');
+    const judged = ShortsSchema.parse(JSON.parse(text)).shorts;
+    expect(judged.map((s) => s.judge?.verdict ?? null)).toEqual(['post', 'hold', null]);
+  });
+
   it('shows the words in playing order but never the design or review reasoning', async () => {
     const { run, prompts } = fakeClaude([answer(true), answer(true)]);
     await judgeStep(stepContext(run)).run(jobDir);

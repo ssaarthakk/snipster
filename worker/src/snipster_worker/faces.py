@@ -20,7 +20,7 @@ MODEL_URL = (
 )
 
 
-def _model_path() -> Path:
+def model_path() -> Path:
     home = os.environ.get("SNIPSTER_HOME") or str(
         Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Snipster"
     )
@@ -32,7 +32,7 @@ def _model_path() -> Path:
     return path
 
 
-def _frame_size(video: str) -> tuple[int, int]:
+def video_size(video: str) -> tuple[int, int]:
     probe = subprocess.run(
         [
             "ffprobe",
@@ -51,7 +51,7 @@ def _frame_size(video: str) -> tuple[int, int]:
         check=True,
     )
     width, height = (int(v) for v in probe.stdout.strip().split(",")[:2])
-    return FRAME_WIDTH, round(FRAME_WIDTH * height / width / 2) * 2
+    return width, height
 
 
 def _detections(result, t: float) -> list[Detection]:
@@ -67,18 +67,29 @@ def _detections(result, t: float) -> list[Detection]:
     return detections
 
 
-def _read_frames(video: str, width: int, height: int):
-    """Decoding with ffmpeg (GPU when available) is much faster than seeking with OpenCV."""
+def read_frames(
+    video: str,
+    width: int,
+    height: int,
+    fps: float = FPS,
+    span: tuple[float, float] | None = None,
+):
+    """Decoding with ffmpeg (GPU when available) is much faster than seeking with OpenCV.
+
+    `span` (start, end) in seconds decodes only that part of the video.
+    """
+    seek = ["-ss", f"{span[0]:.3f}", "-t", f"{span[1] - span[0]:.3f}"] if span else []
     command = [
         "ffmpeg",
         "-v",
         "error",
         "-hwaccel",
         "auto",
+        *seek,
         "-i",
         video,
         "-vf",
-        f"fps={FPS},scale={width}:{height}",
+        f"fps={fps},scale={width}:{height}",
         "-f",
         "rawvideo",
         "-pix_fmt",
@@ -103,15 +114,16 @@ def faces(video: str, shots_path: str, out_path: str) -> None:
 
     shots = json.loads(Path(shots_path).read_text("utf-8"))["shots"]
     options = vision.FaceLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=str(_model_path())),
+        base_options=BaseOptions(model_asset_path=str(model_path())),
         running_mode=vision.RunningMode.VIDEO,
         num_faces=4,
         output_face_blendshapes=True,
     )
-    width, height = _frame_size(video)
+    source_width, source_height = video_size(video)
+    width, height = FRAME_WIDTH, round(FRAME_WIDTH * source_height / source_width / 2) * 2
     frames: list[list[Detection]] = []
     with vision.FaceLandmarker.create_from_options(options) as landmarker:
-        for i, raw in enumerate(_read_frames(video, width, height)):
+        for i, raw in enumerate(read_frames(video, width, height)):
             pixels = np.frombuffer(raw, np.uint8).reshape(height, width, 3)
             image = mp.Image(image_format=mp.ImageFormat.SRGB, data=pixels)
             t = i / FPS

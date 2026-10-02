@@ -6,15 +6,18 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
   DAEMON_INFO_FILE,
+  type DaemonEvent,
+  DaemonEventSchema,
   type DaemonInfo,
   DaemonInfoSchema,
-  type StatusResponse,
-  StatusResponseSchema,
 } from '@snipster/shared';
 
 const START_TIMEOUT_MS = 10_000;
+const RECONNECT_MS = 3_000;
 
-const dataDir = () =>
+export type DaemonCall = { method: string; path: string; body?: unknown };
+
+export const dataDir = () =>
   process.env.SNIPSTER_HOME ?? join(process.env.LOCALAPPDATA ?? homedir(), 'Snipster');
 
 async function readInfo(): Promise<DaemonInfo | undefined> {
@@ -78,13 +81,59 @@ async function sharedEnsureDaemon(daemonEntry: string): Promise<DaemonInfo> {
   }
 }
 
-export async function fetchStatus(daemonEntry: string): Promise<StatusResponse> {
+// One API call to the daemon (starting it if needed). The answer is checked by the caller's schema.
+export async function callDaemon(
+  daemonEntry: string,
+  { method, path, body }: DaemonCall,
+): Promise<unknown> {
   const info = await sharedEnsureDaemon(daemonEntry);
-  const response = await fetch(`http://127.0.0.1:${info.port}/status`, {
-    headers: { authorization: `Bearer ${info.token}` },
+  const response = await fetch(`http://127.0.0.1:${info.port}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${info.token}`, 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  if (!response.ok) {
-    throw new Error(`Daemon /status answered ${response.status}`);
+  if (response.status === 204) {
+    return null;
   }
-  return StatusResponseSchema.parse(await response.json());
+  const json: unknown = await response.json();
+  if (!response.ok) {
+    const hasMessage = typeof json === 'object' && json !== null && 'error' in json;
+    throw new Error(hasMessage ? String(json.error) : `Daemon answered ${response.status}`);
+  }
+  return json;
+}
+
+// Reads one connection's events (one JSON per "data:" line) until the stream ends.
+async function readEvents(response: Response, onEvent: (event: DaemonEvent) => void) {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for await (const chunk of response.body ?? []) {
+    buffer += decoder.decode(chunk, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines.filter((l) => l.startsWith('data: '))) {
+      const event = DaemonEventSchema.safeParse(JSON.parse(line.slice('data: '.length)));
+      if (event.success) {
+        onEvent(event.data);
+      }
+    }
+  }
+}
+
+// The daemon's live events, reconnecting when the stream drops.
+export async function followEvents(daemonEntry: string, onEvent: (event: DaemonEvent) => void) {
+  for (;;) {
+    try {
+      const info = await sharedEnsureDaemon(daemonEntry);
+      const response = await fetch(`http://127.0.0.1:${info.port}/events?token=${info.token}`);
+      if (!response.ok) {
+        throw new Error(`/events answered ${response.status}`);
+      }
+      await readEvents(response, onEvent);
+    } catch (error) {
+      // The daemon restarted or the stream dropped: say why, then reconnect.
+      process.stderr.write(`events: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, RECONNECT_MS));
+  }
 }

@@ -139,6 +139,23 @@ describe('discover cache key', () => {
   });
 });
 
+describe('discovery settings', () => {
+  const sonnet = { model: 'sonnet', effort: 'medium' as const };
+
+  it('asks Claude with the model the settings name', async () => {
+    const { run, models } = fakeClaude([{ speakers: [], candidates: [] }]);
+    await discoverStep('emotion', ctx(run), null, sonnet).run(jobDir);
+    expect(models).toEqual(['sonnet']);
+  });
+
+  it('runs a pass again when its model changes', () => {
+    const { run } = fakeClaude([]);
+    expect(discoverStep('emotion', ctx(run), null, sonnet).params).not.toEqual(
+      discoverStep('emotion', ctx(run)).params,
+    );
+  });
+});
+
 describe('discovery with a niche style profile', () => {
   it('turns the shorts pass into a lens for what goes viral in the niche', async () => {
     const { run, prompts } = fakeClaude([{ speakers: [], candidates: [] }]);

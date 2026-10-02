@@ -11,7 +11,7 @@ import type { WorkerContext } from '../worker.ts';
 const SIDE = 32;
 const SAMPLES = 30;
 // Median L1 distance between colour histograms (0–2). Measured 2026-09-30: Shorts with the avatar
-// in place 0.2–0.75, with the avatar moved away 1.1–1.4 (Baelz and Calli).
+// in place 0.2–0.75, with the avatar moved away 1.1–1.4 (the eval's VTuber streams).
 const MOVED = 0.95;
 const FRAME_FILE = 'shorts/cam-check.rgb';
 

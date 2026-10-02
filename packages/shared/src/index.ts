@@ -4,6 +4,8 @@ export {
   type AudioInfo,
   type AudioScores,
   AudioScoresSchema,
+  type CamScan,
+  CamScanSchema,
   type Faces,
   FacesSchema,
   type FaceTrack,
@@ -18,12 +20,30 @@ export {
 } from './analysis.ts';
 export {
   type CheckResult,
+  type Clip,
+  ClipSchema,
+  ClipsResponseSchema,
   CreateJobRequestSchema,
   DAEMON_INFO_FILE,
+  type DaemonEvent,
+  DaemonEventSchema,
   type DaemonInfo,
   DaemonInfoSchema,
+  type Decision,
+  DecisionRequestSchema,
+  DecisionSchema,
+  FrameRequestSchema,
+  FrameResponseSchema,
+  FreeResponseSchema,
+  type JobLog,
+  JobLogSchema,
+  JobsResponseSchema,
+  NichesResponseSchema,
+  parseJson,
+  SourcesResponseSchema,
   type StatusResponse,
   StatusResponseSchema,
+  type StepProgress,
 } from './api.ts';
 export {
   type Box,
@@ -40,6 +60,12 @@ export {
   type Shorts,
   ShortsSchema,
 } from './edl.ts';
+export {
+  formatDuration,
+  STEP_COSTS,
+  stepCostS,
+  timeLeftS,
+} from './estimate.ts';
 export { type Job, JobSchema, type Status, type StepState } from './job.ts';
 export {
   FAILURES,
@@ -52,6 +78,7 @@ export {
 } from './judge.ts';
 export {
   type CamBox,
+  CamBoxSchema,
   type Candidate,
   type DiscoverOutput,
   DiscoverOutputSchema,
@@ -79,6 +106,15 @@ export {
   type Span,
 } from './moments.ts';
 export { reviewSchema } from './review.ts';
+export {
+  type ClaudeStep,
+  DEFAULT_SETTINGS,
+  EFFORTS,
+  type Settings,
+  SettingsSchema,
+  type StepModel,
+} from './settings.ts';
+export { type Source, type SourceInput, SourceInputSchema, SourceSchema } from './source.ts';
 export {
   type Measures,
   NicheSchema,
