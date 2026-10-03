@@ -3,6 +3,14 @@
 import { listJobs, listSources, readSettings, writeSettings } from '@snipster/core';
 import { SettingsSchema } from '@snipster/shared';
 import {
+  connectChannel,
+  disconnectChannel,
+  getChannels,
+  getCredentials,
+  putGoogleClient,
+  putTwitchClient,
+} from './api-channels.ts';
+import {
   type ApiDeps,
   type ApiRequest,
   type ApiResponse,
@@ -12,6 +20,7 @@ import {
   withBody,
 } from './api-http.ts';
 import { createJob, decide, freeNow, jobLog, listClips, retryJob } from './api-jobs.ts';
+import { cancelPost, dismiss, getAlerts, getPosts } from './api-posts.ts';
 import { createSource, frame, removeSource, updateSource } from './api-sources.ts';
 
 export type { ApiDeps, ApiRequest } from './api-http.ts';
@@ -33,12 +42,23 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['POST', /^\/jobs\/([^/]+)\/free$/, freeNow],
   ['GET', /^\/clips$/, listClips],
   ['POST', /^\/clips\/([^/]+)\/([^/]+)$/, decide],
+  ['GET', /^\/channels$/, getChannels],
+  ['POST', /^\/channels\/connect$/, connectChannel],
+  ['DELETE', /^\/channels\/([^/]+)$/, disconnectChannel],
+  ['GET', /^\/credentials$/, getCredentials],
+  ['PUT', /^\/credentials\/google$/, putGoogleClient],
+  ['PUT', /^\/credentials\/twitch$/, putTwitchClient],
+  ['GET', /^\/posts$/, getPosts],
+  ['POST', /^\/posts\/([^/]+)\/cancel$/, cancelPost],
+  ['GET', /^\/alerts$/, getAlerts],
+  ['POST', /^\/alerts\/(\d+)\/dismiss$/, dismiss],
   ['GET', /^\/settings$/, (deps) => ok(readSettings(deps.db))],
   [
     'PUT',
     /^\/settings$/,
     withBody(SettingsSchema, (deps, settings) => {
       writeSettings(deps.db, settings);
+      deps.settingsSaved(settings);
       return ok(settings);
     }),
   ],

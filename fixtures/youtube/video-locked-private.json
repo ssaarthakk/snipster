@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "id": "newVideo001",
+      "status": {
+        "uploadStatus": "processed",
+        "privacyStatus": "private"
+      },
+      "processingDetails": {
+        "processingStatus": "succeeded"
+      }
+    }
+  ]
+}

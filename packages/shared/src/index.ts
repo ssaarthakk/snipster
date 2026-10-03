@@ -19,6 +19,8 @@ export {
   SpeakerMapSchema,
 } from './analysis.ts';
 export {
+  AlertsResponseSchema,
+  ChannelsResponseSchema,
   type CheckResult,
   type Clip,
   ClipSchema,
@@ -39,6 +41,7 @@ export {
   JobLogSchema,
   JobsResponseSchema,
   NichesResponseSchema,
+  PostsResponseSchema,
   parseJson,
   SourcesResponseSchema,
   type StatusResponse,
@@ -105,6 +108,25 @@ export {
   type SentenceRange,
   type Span,
 } from './moments.ts';
+export {
+  type Alert,
+  AlertSchema,
+  type Channel,
+  ChannelSchema,
+  ConnectRequestSchema,
+  ConnectResponseSchema,
+  type CredentialsStatus,
+  CredentialsStatusSchema,
+  type GoogleClient,
+  GoogleClientFileSchema,
+  GoogleClientSchema,
+  POST_STATES,
+  type Post,
+  PostSchema,
+  type PostState,
+  type TwitchClient,
+  TwitchClientSchema,
+} from './posting.ts';
 export { reviewSchema } from './review.ts';
 export {
   type ClaudeStep,
@@ -113,6 +135,7 @@ export {
   type Settings,
   SettingsSchema,
   type StepModel,
+  TimeOfDaySchema,
 } from './settings.ts';
 export { type Source, type SourceInput, SourceInputSchema, SourceSchema } from './source.ts';
 export {

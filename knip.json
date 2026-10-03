@@ -6,7 +6,7 @@
       "entry": ["scripts/*.ts", ".claude/hooks/*.mjs"]
     },
     "packages/daemon": {
-      "entry": ["src/main.ts"]
+      "entry": ["src/main.ts", "src/start.ts"]
     }
   }
 }

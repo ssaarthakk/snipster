@@ -1,6 +1,7 @@
 import type { Clip, Decision } from '@snipster/shared';
 import { useState } from 'react';
 import { Button, ErrorText, Loaded } from '../components/ui.tsx';
+import { slotTime } from '../lib/use-live.ts';
 import { errorText, useLoad } from '../lib/use-load.ts';
 
 // A finished Short's video or thumbnail, served by the app's snipster-media:// protocol.
@@ -11,7 +12,7 @@ type Tab = 'review' | 'approved' | 'rejected';
 
 const TABS: readonly [Tab, string][] = [
   ['review', 'To review'],
-  ['approved', 'Approved (ready to post)'],
+  ['approved', 'Approved'],
   ['rejected', 'Rejected'],
 ];
 
@@ -30,6 +31,24 @@ function Verdict({ clip }: { readonly clip: Clip }) {
       {held ? 'gate: hold' : 'gate: post'}
     </span>
   );
+}
+
+// Where its post is (Phase 7), or null before it was scheduled.
+function postNote(post: Clip['post']): string | null {
+  if (!post) {
+    return null;
+  }
+  const at = slotTime(post.slotAt);
+  const notes: Record<NonNullable<Clip['post']>['state'], string> = {
+    scheduled: `scheduled for ${at}`,
+    uploading: `uploading, public ${at}`,
+    uploaded: `uploaded, public ${at}`,
+    published: `published ${at}`,
+    manual: 'uploaded private: publish it in YouTube Studio',
+    failed: 'posting failed (see Posts)',
+    cancelled: 'post cancelled',
+  };
+  return notes[post.state];
 }
 
 function ClipCard({
@@ -55,6 +74,7 @@ function ClipCard({
           {clip.sourceName ?? 'no source'} · {Math.round(clip.durationS)} s · #{clip.nn}
         </p>
         <Verdict clip={clip} />
+        {clip.post && <p className="text-sky-300 text-xs">{postNote(clip.post)}</p>}
         {clip.failures.map((f) => (
           <p key={`${f.kind}${f.detail}`} className="text-amber-200 text-xs">
             {f.kind}: {f.detail}

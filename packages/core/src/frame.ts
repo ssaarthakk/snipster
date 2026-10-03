@@ -10,8 +10,12 @@ import type { WorkerContext } from './worker.ts';
 const SECTION_S = 2;
 const MINUTE = 60_000;
 
+// Segmented (HLS) formats first: ffmpeg jumps straight to the time. On a single-file YouTube
+// format it reads through a throttled multi-GB download instead and can take many minutes.
+const FORMAT = 'bv*[protocol^=m3u8][height<=1080]/bv*[height<=1080]/b';
+
 export const sectionArgs = (url: string, atS: number) => [
-  ...['--download-sections', `*${atS}-${atS + SECTION_S}`, '-f', 'bv*[height<=1080]/b'],
+  ...['--download-sections', `*${atS}-${atS + SECTION_S}`, '-f', FORMAT],
   ...['--no-playlist', '--no-progress', '-o', 'section.%(ext)s'],
   ...['--print', 'after_move:filepath', url],
 ];
@@ -37,6 +41,8 @@ export async function grabFrame(ctx: WorkerContext, url: string, atS: number): P
     await runChecked(ctx.run, 'ffmpeg', frameJpegArgs(section), options);
     return await readFile(join(dir, 'frame.jpg'));
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    // A killed yt-dlp can hold the folder for a moment on Windows (EBUSY): retry, so a cleanup
+    // error never hides the real one.
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }

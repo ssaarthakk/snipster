@@ -43,6 +43,8 @@ function setup(steps: () => Step[], allowed = true) {
   const updates: Job[] = [];
   const scheduled: { ms: number; fn: () => void }[] = [];
   const built: string[] = [];
+  const window = { open: true };
+  const awake: string[] = [];
   const deps: RunnerDeps = {
     db,
     jobDir: (job) => join(root, job.id),
@@ -52,12 +54,34 @@ function setup(steps: () => Step[], allowed = true) {
     },
     notify: (job) => updates.push(job),
     schedule: (fn, ms) => scheduled.push({ fn, ms }),
+    allowAuto: () => window.open,
+    keepAwake: () => {
+      awake.push('on');
+      return () => awake.push('off');
+    },
   };
-  const add = (id: string) => insertJob(db, { id, url: `https://v/${id}`, sourceId: source.id });
-  return { db, deps, add, updates, scheduled, built };
+  const add = (id: string, origin: 'manual' | 'auto' = 'manual') =>
+    insertJob(db, { id, url: `https://v/${id}`, sourceId: source.id, origin });
+  return { db, deps, add, updates, scheduled, built, window, awake };
 }
 
 describe('the job runner', () => {
+  it('leaves a job found automatically until the nightly window opens', async () => {
+    const { deps, add, window } = setup(() => [step('fetch')]);
+    add('auto', 'auto');
+    window.open = false;
+    expect(await createRunner(deps).runNext()).toBeNull();
+    window.open = true;
+    expect((await createRunner(deps).runNext())?.status).toBe('done');
+  });
+
+  it('keeps the PC awake while a job runs, and lets it sleep after', async () => {
+    const { deps, add, awake } = setup(() => [step('fetch')]);
+    add('j1');
+    await createRunner(deps).runNext();
+    expect(awake).toEqual(['on', 'off']);
+  });
+
   it('runs the oldest pending job, recording each step and the final status', async () => {
     const { db, deps, add, updates } = setup(() => [step('fetch'), step('transcribe')]);
     add('j1');

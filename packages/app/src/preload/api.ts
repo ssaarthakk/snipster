@@ -1,13 +1,18 @@
 import type {
+  Alert,
+  Channel,
   Clip,
+  CredentialsStatus,
   DaemonEvent,
   Decision,
   Job,
   JobLog,
+  Post,
   Settings,
   Source,
   SourceInput,
   StatusResponse,
+  TwitchClient,
 } from '@snipster/shared';
 
 // What the renderer may ask the daemon, through the main process (which checks every answer).
@@ -30,12 +35,27 @@ export type DaemonCalls = {
   readonly decide: (jobId: string, nn: string, decision: Decision | null) => Promise<void>;
   readonly settings: () => Promise<Settings>;
   readonly saveSettings: (settings: Settings) => Promise<Settings>;
+  // Phase 7: YouTube channels, credentials, the posting schedule and alerts.
+  readonly channels: () => Promise<Channel[]>;
+  // Google's sign-in page for connecting a channel to the niche (the app opens it).
+  readonly connectChannel: (niche: string) => Promise<string>;
+  readonly disconnectChannel: (niche: string) => Promise<void>;
+  readonly credentials: () => Promise<CredentialsStatus>;
+  readonly saveTwitchClient: (client: TwitchClient) => Promise<void>;
+  readonly posts: () => Promise<Post[]>;
+  readonly cancelPost: (id: string) => Promise<Post>;
+  readonly alerts: () => Promise<Alert[]>;
+  readonly dismissAlert: (id: number) => Promise<void>;
 };
 
 // The only surface the renderer gets. Keep it typed and small.
 export type Api = DaemonCalls & {
   // Opens a job's Shorts folder in the file manager.
   readonly openFolder: (folder: string) => Promise<void>;
+  // Opens a page in your browser (only Google sign-in, YouTube and the setup consoles).
+  readonly openExternal: (url: string) => Promise<void>;
+  // Lets you pick the Google OAuth client file and hands it to the daemon; false if cancelled.
+  readonly pickGoogleClient: () => Promise<boolean>;
   // Live job updates, log lines and step progress; returns a function that stops listening.
   readonly onEvent: (listener: (event: DaemonEvent) => void) => () => void;
 };
@@ -44,4 +64,6 @@ export const CHANNELS = {
   daemon: 'daemon:call',
   event: 'daemon:event',
   openFolder: 'app:open-folder',
+  openExternal: 'app:open-external',
+  pickGoogleClient: 'app:pick-google-client',
 } as const;

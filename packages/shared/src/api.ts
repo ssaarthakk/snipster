@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { JobSchema } from './job.ts';
 import { JudgeAnswerSchema } from './judge.ts';
+import { AlertSchema, ChannelSchema, POST_STATES, PostSchema } from './posting.ts';
 import { SourceSchema } from './source.ts';
 
 // Contract between the daemon's local HTTP API and its clients (the app, the CLI).
@@ -54,6 +55,8 @@ export const ClipSchema = z.object({
   verdict: z.enum(['post', 'hold']).nullable(),
   failures: JudgeAnswerSchema.shape.failures,
   decision: DecisionSchema.nullable(),
+  // Its post, once scheduled: when it goes public and how far it got.
+  post: z.object({ slotAt: z.string(), state: z.enum(POST_STATES) }).nullable(),
 });
 export type Clip = z.infer<typeof ClipSchema>;
 
@@ -85,6 +88,10 @@ export const DaemonEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('job'), job: JobSchema }),
   z.object({ type: z.literal('log'), jobId: z.string(), line: z.string() }),
   StepProgressSchema.extend({ type: z.literal('progress'), jobId: z.string() }),
+  // Channels, posts or alerts changed: screens showing them load them again.
+  z.object({ type: z.literal('changed'), what: z.enum(['channels', 'posts', 'alerts']) }),
+  // A new alert, for a desktop notification.
+  z.object({ type: z.literal('alert'), alert: AlertSchema }),
 ]);
 export type DaemonEvent = z.infer<typeof DaemonEventSchema>;
 
@@ -102,3 +109,6 @@ export const JobsResponseSchema = z.object({ jobs: z.array(JobSchema) });
 export const ClipsResponseSchema = z.object({ clips: z.array(ClipSchema) });
 export const FrameResponseSchema = z.object({ image: z.string() });
 export const FreeResponseSchema = z.object({ freedBytes: z.number() });
+export const ChannelsResponseSchema = z.object({ channels: z.array(ChannelSchema) });
+export const PostsResponseSchema = z.object({ posts: z.array(PostSchema) });
+export const AlertsResponseSchema = z.object({ alerts: z.array(AlertSchema) });

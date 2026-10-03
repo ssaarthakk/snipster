@@ -1,0 +1,135 @@
+// Which Short goes out when (product-plan §6 S12, Phase 7). Pure: the daemon gathers the finished
+// Shorts and the existing posts, this fills each connected channel's free slots for today and
+// tomorrow. Rules:
+// - postable: the gate said post (or you approved it), you didn't reject it, its source is still
+//   allowed and its niche's channel is connected;
+// - never twice, and never a Short overlapping a posted one from the same stream by > 30%;
+// - the freshest stream first, at most 2 from one source in a row when another source has one.
+import type { Decision, PostState } from '@snipster/shared';
+import { addDays, localDate, localToUtc } from './time.ts';
+
+type Span = { readonly start: number; readonly end: number };
+
+export type Candidate = {
+  readonly jobId: string;
+  readonly nn: string;
+  readonly niche: string;
+  readonly sourceId: string | null;
+  readonly allowed: boolean;
+  readonly verdict: 'post' | 'hold' | null;
+  readonly decision: Decision | null;
+  // When the stream happened (ISO); fresher streams go first.
+  readonly streamAt: string;
+  readonly spans: readonly Span[];
+  readonly title: string;
+};
+
+export type Existing = Pick<Candidate, 'jobId' | 'nn' | 'niche' | 'sourceId' | 'spans'> & {
+  readonly slotAt: string;
+  readonly state: PostState;
+};
+
+export type Planned = Pick<Candidate, 'jobId' | 'nn' | 'niche' | 'title'> & {
+  readonly slotAt: string;
+};
+
+type PlanInput = {
+  readonly candidates: readonly Candidate[];
+  readonly existing: readonly Existing[];
+  // Local times of day ("19:00"), one post per channel each.
+  readonly slots: readonly string[];
+  // Niches whose channel can be posted to now.
+  readonly channels: ReadonlySet<string>;
+  readonly now: Date;
+  readonly tz: string;
+};
+
+const DAYS = 2;
+// A slot needs time for the upload and YouTube's processing before it goes public.
+export const LEAD_MS = 15 * 60_000;
+const MAX_OVERLAP = 0.3;
+const MAX_IN_A_ROW = 2;
+
+const length = (spans: readonly Span[]) => spans.reduce((sum, s) => sum + s.end - s.start, 0);
+const shared = (a: readonly Span[], b: readonly Span[]) =>
+  a.reduce(
+    (sum, x) =>
+      sum +
+      b.reduce((s, y) => s + Math.max(0, Math.min(x.end, y.end) - Math.max(x.start, y.start)), 0),
+    0,
+  );
+
+function overlaps(a: Pick<Candidate, 'jobId' | 'spans'>, b: Pick<Candidate, 'jobId' | 'spans'>) {
+  const shortest = Math.min(length(a.spans), length(b.spans));
+  return a.jobId === b.jobId && shortest > 0 && shared(a.spans, b.spans) / shortest > MAX_OVERLAP;
+}
+
+const postable = (c: Candidate, input: PlanInput) =>
+  c.allowed &&
+  input.channels.has(c.niche) &&
+  c.decision !== 'rejected' &&
+  (c.decision === 'approved' || c.verdict === 'post');
+
+type SlotInput = Pick<PlanInput, 'slots' | 'now' | 'tz'>;
+
+// The next days' slots that are still far enough ahead, in time order (ISO, UTC).
+function upcomingSlots({ slots, now, tz }: SlotInput): string[] {
+  const today = localDate(now, tz);
+  return Array.from({ length: DAYS }, (_, i) => addDays(today, i))
+    .flatMap((day) => slots.map((time) => localToUtc(day, time, tz)))
+    .filter((at) => at.getTime() >= now.getTime() + LEAD_MS)
+    .sort((a, b) => a.getTime() - b.getTime())
+    .map((at) => at.toISOString());
+}
+
+// The first candidate that isn't a third in a row from the same source; any if all are.
+function pick(
+  queue: readonly Candidate[],
+  before: readonly (string | null)[],
+): Candidate | undefined {
+  const last = before.slice(-MAX_IN_A_ROW);
+  const third = (c: Candidate) =>
+    last.length === MAX_IN_A_ROW && last.every((s) => s === c.sourceId);
+  return queue.find((c) => !third(c)) ?? queue[0];
+}
+
+const isActive = (p: Existing) => p.state !== 'cancelled' && p.state !== 'failed';
+
+// A niche's upcoming slots no post holds: where a post whose slot passed before its upload goes
+// (spaced from now, never all at once).
+export function freeSlots(
+  input: SlotInput & { readonly existing: readonly Existing[]; readonly niche: string },
+): string[] {
+  const taken = new Set(
+    input.existing.filter((p) => isActive(p) && p.niche === input.niche).map((p) => p.slotAt),
+  );
+  return upcomingSlots(input).filter((slot) => !taken.has(slot));
+}
+
+export function planPosts(input: PlanInput): Planned[] {
+  const active = input.existing.filter(isActive);
+  const placed: Existing[] = [...active];
+  const queue = input.candidates
+    .filter((c) => postable(c, input))
+    .filter((c) => !input.existing.some((p) => p.jobId === c.jobId && p.nn === c.nn))
+    .sort((a, b) => b.streamAt.localeCompare(a.streamAt) || a.nn.localeCompare(b.nn));
+  const planned: Planned[] = [];
+  for (const slotAt of upcomingSlots(input)) {
+    for (const niche of input.channels) {
+      if (placed.some((p) => p.niche === niche && p.slotAt === slotAt)) {
+        continue;
+      }
+      const before = placed
+        .filter((p) => p.niche === niche && p.slotAt < slotAt)
+        .sort((a, b) => a.slotAt.localeCompare(b.slotAt))
+        .map((p) => p.sourceId);
+      const open = queue.filter((c) => c.niche === niche && !placed.some((p) => overlaps(c, p)));
+      const chosen = pick(open, before);
+      if (chosen) {
+        placed.push({ ...chosen, slotAt, state: 'scheduled' });
+        planned.push({ jobId: chosen.jobId, nn: chosen.nn, niche, title: chosen.title, slotAt });
+      }
+    }
+  }
+  return planned;
+}

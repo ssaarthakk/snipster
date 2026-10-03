@@ -19,6 +19,7 @@ afterEach(async () => {
 
 const deps = () => {
   const woken: string[] = [];
+  const saved: boolean[] = [];
   const d: ApiDeps = {
     db: openDb(':memory:'),
     token: 'secret-token-123456',
@@ -28,8 +29,10 @@ const deps = () => {
     jobsDir: () => jobsRoot,
     grabFrame: async (url, atS) => Buffer.from(`frame of ${url} at ${atS}`),
     wake: () => woken.push('wake'),
+    connect: async (niche) => `https://accounts.google.com/x?niche=${niche}`,
+    settingsSaved: (settings) => saved.push(settings.startAtLogin),
   };
-  return Object.assign(d, { woken });
+  return Object.assign(d, { woken, saved });
 };
 
 const request = (overrides: Partial<ApiRequest> = {}): ApiRequest => ({
@@ -204,9 +207,11 @@ describe('settings', () => {
   it('returns the defaults, then the saved settings', async () => {
     const d = deps();
     expect((await call(d, 'GET', '/settings')).body).toEqual(DEFAULT_SETTINGS);
-    const changed = { ...DEFAULT_SETTINGS, postsPerVideo: 2 };
+    const changed = { ...DEFAULT_SETTINGS, postsPerVideo: 2, startAtLogin: true };
     expect(await call(d, 'PUT', '/settings', changed)).toEqual({ status: 200, body: changed });
     expect((await call(d, 'GET', '/settings')).body).toEqual(changed);
+    // The daemon then adds (or removes) its Windows login entry.
+    expect(d.saved).toEqual([true]);
   });
 
   it('rejects settings outside the allowed ranges', async () => {

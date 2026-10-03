@@ -3,15 +3,23 @@
 // is idle.
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
-import { jobIdFor, pipelineSteps, runProcess } from '@snipster/core';
+import {
+  inWindow,
+  jobIdFor,
+  localZone,
+  pipelineSteps,
+  readSettings,
+  runProcess,
+} from '@snipster/core';
 import type { Job, Settings, Source } from '@snipster/shared';
+import { type Notify, raise } from './alerts.ts';
 import { freeAllReady } from './cleanup.ts';
-import type { EventHub } from './events.ts';
 import { logSteps, throttle } from './job-log.ts';
+import { keepAwake } from './keep-awake.ts';
 import { dataDir, jobDirOf, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
 import { readProfile } from './style.ts';
+import { failedJobMessage } from './summary.ts';
 
 // A steady check so a job requeued after a usage limit starts even if nothing else wakes it.
 const IDLE_CHECK_MS = 60_000;
@@ -21,22 +29,27 @@ const CLEANUP_MS = 60 * 60_000;
 const PROGRESS_MS = 1000;
 
 // Each line goes to the job's log file and to the app.
-function logTo(job: Job, hub: EventHub) {
+function logTo(job: Job, publish: Notify['publish']) {
   const dir = join(jobDirOf(job.url), 'logs');
   mkdirSync(dir, { recursive: true });
   return (message: string) => {
     const line = `${new Date().toISOString()} ${message}`;
     appendFileSync(join(dir, 'job.log'), `${line}\n`);
-    hub.publish({ type: 'log', jobId: job.id, line });
+    publish({ type: 'log', jobId: job.id, line });
   };
 }
 
 // The job's pipeline, with each step's start, end and progress reported to the app.
-async function reportingSteps(job: Job, source: Source, settings: Settings, hub: EventHub) {
-  const log = logTo(job, hub);
+async function reportingSteps(
+  job: Job,
+  source: Source,
+  settings: Settings,
+  publish: Notify['publish'],
+) {
+  const log = logTo(job, publish);
   let current = '';
   const progress = throttle((fraction: number | null, detail: string) => {
-    hub.publish({ type: 'progress', jobId: job.id, step: current, fraction, detail });
+    publish({ type: 'progress', jobId: job.id, step: current, fraction, detail });
   }, PROGRESS_MS);
   const ctx = { run: runProcess, workerDir, ytDlp, log, progress };
   const style = await readProfile(source.niche);
@@ -49,17 +62,29 @@ async function reportingSteps(job: Job, source: Source, settings: Settings, hub:
   });
 }
 
-export function startJobs(db: DatabaseSync, hub: EventHub): () => void {
+export function startJobs(notify: Notify): () => void {
+  const { db, publish } = notify;
   const runner = createRunner({
     db,
     jobDir: (job) => jobDirOf(job.url),
-    stepsFor: (job, source, settings) => reportingSteps(job, source, settings, hub),
-    notify: (job) => hub.publish({ type: 'job', job }),
+    stepsFor: (job, source, settings) => reportingSteps(job, source, settings, publish),
+    notify: (job) => {
+      publish({ type: 'job', job });
+      if (job.status === 'failed') {
+        raise(notify, 'job-failed', failedJobMessage(job));
+      }
+    },
     schedule: (fn, ms) =>
       setTimeout(() => {
         fn();
         wake();
       }, ms),
+    // Jobs found automatically run only in the nightly window (the steady check starts them).
+    allowAuto: () => {
+      const { windowStart, windowEnd } = readSettings(db).autonomy;
+      return inWindow(new Date(), windowStart, windowEnd, localZone());
+    },
+    keepAwake,
   });
   // Runs queued jobs one after another until the queue is empty. While a job runs, runNext()
   // answers null, so a second wake ends at once and the first one carries on.

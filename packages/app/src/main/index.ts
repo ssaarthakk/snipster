@@ -2,11 +2,12 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, ipcMain, protocol, shell } from 'electron';
-import { CHANNELS, type DaemonCalls } from '../preload/api.ts';
-import { daemonCalls } from './daemon-calls.ts';
+import { app, BrowserWindow, protocol } from 'electron';
+import { CHANNELS } from '../preload/api.ts';
 import { dataDir, followEvents } from './daemon-client.ts';
-import { mediaFile, parseRange, shortsFolder } from './media.ts';
+import { registerIpc } from './ipc.ts';
+import { mediaFile, parseRange } from './media.ts';
+import { createTray, notify } from './tray.ts';
 
 // Snipster runs from the repo, so the daemon entry sits next to this package.
 const daemonEntry = () => join(app.getAppPath(), '..', 'daemon', 'src', 'main.ts');
@@ -45,7 +46,11 @@ function serveMedia(request: Request): Response {
   });
 }
 
-function createWindow(): void {
+// Closing the window hides it to the tray; only Quit (tray) ends the app.
+let quitting = false;
+let mainWindow: BrowserWindow | null = null;
+
+function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -62,43 +67,49 @@ function createWindow(): void {
   } else {
     void window.loadFile(fileURLToPath(new URL('../renderer/index.html', import.meta.url)));
   }
+  window.on('close', (event) => {
+    if (!quitting) {
+      event.preventDefault();
+      window.hide();
+    }
+  });
+  return window;
 }
 
-const calls = daemonCalls(daemonEntry());
+function showWindow(): void {
+  mainWindow ??= createWindow();
+  mainWindow.show();
+  mainWindow.focus();
+}
 
-ipcMain.handle(CHANNELS.daemon, (_event, name: unknown, ...args: unknown[]) => {
-  if (typeof name !== 'string' || !Object.hasOwn(calls, name)) {
-    throw new Error(`Unknown daemon call: ${String(name)}`);
-  }
-  // The renderer's arguments are checked again by the daemon's schemas.
-  const call = calls[name as keyof DaemonCalls] as (...a: unknown[]) => Promise<unknown>;
-  return call(...args);
-});
-
-ipcMain.handle(CHANNELS.openFolder, async (_event, folder: unknown) => {
-  const dir = typeof folder === 'string' ? shortsFolder(jobsDir(), folder) : null;
-  if (!dir) {
-    throw new Error('Not a job folder');
-  }
-  await shell.openPath(dir);
-});
+const calls = registerIpc(daemonEntry(), jobsDir);
 
 // Not top-level `await app.whenReady()`: Electron emits `ready` only after the ESM entry finishes
 // loading, so awaiting it here deadlocks.
 app.on('ready', () => {
+  // Windows shows desktop notifications under this name (not "Electron").
+  app.setAppUserModelId('Snipster');
   protocol.handle('snipster-media', serveMedia);
-  createWindow();
+  mainWindow = createWindow();
+  createTray({
+    calls,
+    show: showWindow,
+    // before-quit lets the window close for real.
+    quit: () => app.quit(),
+  });
   void followEvents(daemonEntry(), (event) => {
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send(CHANNELS.event, event);
     }
+    if (event.type === 'alert') {
+      notify(event.alert.message, showWindow);
+    }
   });
 });
-app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
-  }
+app.on('before-quit', () => {
+  quitting = true;
 });
+app.on('activate', showWindow);
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();

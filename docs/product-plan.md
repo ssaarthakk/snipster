@@ -415,6 +415,14 @@ Rubric (each scored 1–5): hook in the first 2 s, standalone clarity, payoff, v
 - **Audit:** projects that haven't passed Google's API audit can only upload as private. Apply for the audit early. Until it's approved, the app uploads as private and notifies you.
 - **OAuth:** the consent screen must be set to **In production** (unverified is fine for personal use). Apps left in "Testing" issue refresh tokens that expire after 7 days.
 - Duplicate check: never post a clip whose source range overlaps an already-posted clip from the same episode by more than 30%.
+- **As built (Phase 7, 2026-10-03, ADR-0008):**
+  - Plain `fetch`, no SDK.
+  - Uploads go up a day ahead, private with `publishAt`; a `ref` in the description makes retries idempotent.
+  - Auto-post what the gate passes, or what you approve.
+  - Default slots 12:00 and 19:00 per channel.
+  - A missed slot moves to the next free one.
+  - A post kept private (no audit) becomes "publish in Studio".
+  - The quota was verified: 100 uploads a day in their own bucket.
 
 ### S13 Learn (weekly)
 - Pull per-video stats after 48 hours and after 7 days: views, average view percentage, likes, subscribers gained.
@@ -531,6 +539,16 @@ The rules are an algorithm, so code computes the default shot plan from shots, f
 - **Notifications:** a daily summary (clips posted, held, rejected), plus alerts for auth expiry, audit or quota problems, repeated failures, and low disk space.
 - **Disk policy:** delete `source.mp4` and intermediate files 14 days after a job completes. Keep EDLs, metadata and the final clips.
 - **Kill switch:** a "Pause autonomous posting" toggle in the tray. Processing continues; posting stops.
+- **As built (Phase 7):**
+  - Discovery runs every 30 min:
+    - YouTube: RSS plus `videos.list` (`actualEndTime`, at least 30 min);
+    - Twitch: Helix archive (the VOD of a live stream waits);
+    - a 3-day lookback.
+  - Jobs found this way run in the nightly window; yours run at once.
+  - Keep-awake goes through `SetThreadExecutionState`.
+  - The tray has Pause/Resume posting.
+  - Alerts become Windows notifications, plus a daily summary after 21:00.
+  - Not built: Telegram (later), and the power-save blocker as Electron's. The daemon's PowerShell child does that job.
 
 ---
 

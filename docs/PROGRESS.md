@@ -1,7 +1,71 @@
 # Progress
 
 ## Current phase
-Phase 6 – the app (plan: docs/plans/2026-10-02-phase-6-app.md). Done. Next: Phase 7 (plan it with /plan-feature). First check after the commit: run the xQc VOD again in the app.
+Phase 7 – YouTube posting and autonomy (plan: docs/plans/2026-10-03-phase-7-posting-autonomy.md, ADR-0008, setup: docs/guides/youtube-setup.md). Done: the live uploads were verified by the user. Next: Phase 8 (the learning loop), planned first. Still to check in daily use: the first autonomous night and the startup entry (Task Manager → Startup apps).
+
+**Phase 7 built (2026-10-03), test-first.**
+- **7a, channels and posting:**
+  - **Connecting a channel:** browser sign-in with a loopback address and PKCE; the channel's title is confirmed in an alert; one niche per channel.
+  - **The planner** fills each connected channel's slots for today and tomorrow, in local time and daylight-saving safe:
+    - the gate's post verdict or your approval, never a rejected Short;
+    - only allowed sources;
+    - the freshest stream first, at most 2 from one source in a row, at most 30% overlap.
+  - **The poster** runs every 5 min:
+    - a missed slot moves to the next free one;
+    - uploads go up a day ahead, private with `publishAt` and resumable;
+    - the credit comes first in the description, and a `ref` finds a lost upload;
+    - the quota ledger counts uploads per Pacific day;
+    - quota, upload-limit and `invalid_grant` errors each get their own handling;
+    - each upload is then checked: processed, published, a Short (heuristic), rejected, or private with "publish in Studio".
+  - **App screens:** Channels (Google client file, connect or reconnect per niche, Twitch app), Posts (upcoming and done, cancel, Open in Studio), Alerts. Settings gains the posting slots and Pause posting; Clips shows each Short's post; Startup checks gains YouTube channels.
+- **7b, discovery and the nightly window:**
+  - Every 30 min when autonomous mode is on (a Home toggle):
+    - allowed YouTube sources are read through RSS and `videos.list`;
+    - Twitch sources through Helix, where the VOD of a stream that's still live waits;
+    - a video must be finished, at least 30 min long, and from the last 3 days, and is queued once.
+  - Jobs found this way run only in the nightly window (Settings, 00:00–08:00); Clip it runs at once.
+  - The PC stays awake while a job runs: a PowerShell child calls `SetThreadExecutionState`. Its argument had to be converted to an unsigned number, which a real run caught.
+- **7c, tray and alerts:**
+  - Closing the window keeps Snipster in the tray: Posting on/paused, Pause/Resume, Open, Quit. The daemon keeps posting after you quit.
+  - Alerts become Windows notifications, each raised at most once an hour: a channel to reconnect, quota, the upload limit, "publish in Studio", a rejected upload, a failed job, low disk (under 20 GB).
+  - A daily summary comes after 21:00.
+- **After the first live run (2026-10-03, the user):** Shorts uploaded and published end to end.
+  - **Source checks** now run every N hours (Settings, default 6) instead of every 30 min, plus once soon after the daemon starts, which catches up after the PC was off.
+  - **Start at login** (the user's choice, brought forward from Phase 9) is a Settings checkbox. It writes a value under HKCU `...\CurrentVersion\Run` that runs `conhost --headless <daemon's node> start.ts`.
+    - `start.ts` starts the daemon detached with its log.
+    - The entry is rewritten at each daemon start, so a Node update can't break it.
+    - A failure raises an alert.
+    - `reg.exe` couldn't be run from Claude's sandbox. Check it once with Task Manager → Startup apps ("Snipster daemon").
+- **Sources (2026-10-03):** 18 English-speaking creators from the user's top-20 list, picked after checking their real activity (Twitch Helix VODs, YouTube feeds).
+  - **Streamers:** xQc, TheBurntPeanut, Jynxzi, Caedrel, Asmongold (zackrawrr), HasanAbi, IShowSpeed (YouTube), CaseOh, ohnePixel, Stable Ronaldo, summit1g, Emiru, Kai Cenat.
+  - **VTubers:** Koseki Bijou (YouTube), Ironmouse, Neuro-sama (vedal987), Zentreya, Deme.
+  - All are marked allowed, the user's call. Hololive allows monetized clips explicitly; the others have no written policy.
+  - **Left out:**
+    - non-English creators (captions aren't translated);
+    - Nijisanji (needs registration and approval to monetize);
+    - eliasn97 (no public VODs);
+    - Tfue (on Kick);
+    - BaianoTV (YouTube dormant).
+  - **A dry run** of discovery on the real APIs found 37 finished streams in 3 days (IShowSpeed: none).
+  - **The nightly limit** (Settings, default 3): at most that many found streams wait in the queue, and nothing is queued while the nightly window is open. The newest stream of each creator goes first.
+  - **To watch:**
+    - Stable Ronaldo's latest stream was titled as his last.
+    - Caedrel co-streams Riot esports broadcasts (rights).
+    - HasanAbi is political.
+    - Asmongold is mostly reactions to third-party video.
+    - The VTubers have no avatar box yet, so they use the full-frame layout until one is drawn.
+- **Last changes before the commit (2026-10-03):**
+  - **The nightly limit** is set to 1, with − / + on Home.
+  - **"Other" sources** have no channel link: they're for links you paste yourself, and are never checked for new streams. The database stores them as '' because the column is NOT NULL. "Other (streamers)" and "Other (vtubers)" were added.
+  - **YouTube frames for the cam box:** a segmented HLS format is now preferred, which jumps to the time. A single 4 GB YouTube file had hung the grab for more than 5 minutes; the same frame now takes 5 s. Temp cleanup retries on EBUSY.
+  - **Avatar boxes:** drawn for Deme and Ironmouse. Neuro-sama and Zentreya stay without one (no fixed avatar spot, so the full frame is used). Bijou is to be retried now that YouTube frames load.
+- **Database migration 3:** channels, posts, alerts, the quota ledger, `jobs.origin` and `sources.external_id`. It applied cleanly to a copy of the real database, and every new route answered.
+- **Fixtures:** `fixtures/{youtube,twitch,feeds}` were written from the documented shapes. Replace them with recorded responses after the first live calls.
+- **Not done yet (needs you):** the Google and Twitch setup, connecting both channels, and the first live upload, which tests whether `publishAt` works before the audit. Telegram comes later.
+- **Known limits:**
+  - Changing the slot times doesn't move posts that are already scheduled.
+  - Members-only YouTube videos can't be told apart in the feed; their job fails with an alert.
+  - Collabs streamed on two channels aren't deduplicated.
 
 **Built (2026-10-02), test-first.** Each behaviour's test was written and run red before the code.
 - **The daemon now runs jobs.**
@@ -114,7 +178,7 @@ Other agencies and streamers have their own rules; check them per creator.
   - A consent screen left in Testing mode makes the refresh token expire after 7 days.
   - On `invalid_grant`, pause the channel and ask to re-authorize.
 - **Quota:**
-  - Keep a ledger that resets at midnight Pacific; at about 1,600 units per upload, that's ~6 uploads a day per project.
+  - Keep a ledger that resets at midnight Pacific. Checked 2026-10-03: uploads have their own bucket of 100 a day per project, and other calls share 10,000 units (the spec's "~1,600 units, ~6 a day" is out of date).
   - Treat `quotaExceeded` as the truth; defer `uploadLimitExceeded` for 24 h.
   - Never use `search.list`.
   - An unverified project uploads private only until the API audit passes, so apply early.
@@ -153,9 +217,9 @@ Other agencies and streamers have their own rules; check them per creator.
 - [x] Phase 4 – Style profile: per-niche profiles from clip channels, used by S8 design and the niche discovery lens
 - [x] Phase 5 – Review + judge: contact sheets, S10 patch loop, S11 judge as a safety gate (audience benchmark), hold queue data
 - [x] Phase 6 – App UI: home, queue, clips, sources, settings, startup checks; queue progress and log; facecam per piece
-- [ ] Phase 7 – YouTube + daemon autonomy: OAuth, uploads, quota, RSS, nightly window, tray, notifications
+- [x] Phase 7 – YouTube + daemon autonomy: OAuth, uploads, quota, RSS, nightly window, tray, notifications, start at login
 - [ ] Phase 8 – Learning loop: analytics, weekly style updates, rollback, stats
-- [ ] Phase 9 – Hardening: failure-table tests, disk policy, start at login
+- [ ] Phase 9 – Hardening: failure-table tests, disk policy (start at login was done in Phase 7)
 
 ## Log
 - 2026-09-26: scaffolded the repo, tooling, guardrails, and Claude Code configuration.
@@ -219,6 +283,10 @@ Other agencies and streamers have their own rules; check them per creator.
   - The discovery transcript is cached across passes: about −55% Claude cost on discovery.
   - `pnpm snip benchmark`.
 - 2026-10-02: Phase 5 committed (1c55fca). Phase 6 built test-first: the daemon job runner, sources, decisions, settings, SSE, and six app screens.
+- 2026-10-03: Phase 7 done (built test-first; the live uploads were verified by the user).
+  - 7a posting, 7b discovery and the nightly window, 7c tray and alerts.
+  - Start at login, brought forward from Phase 9.
+  - 18 creator sources and 2 "Other" sources.
 - 2026-10-02: Phase 6 done.
   - The first real job (xQc, 3 h) ran end to end in the app.
   - It led to the Queue's progress, time left and live log; Retry; renaming the download instead of copying it; below-normal priority; the saved Hugging Face login; and the facecam found per piece.

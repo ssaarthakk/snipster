@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <title>Test Channel</title>
+ <entry>
+  <id>yt:video:finished001</id>
+  <yt:videoId>finished001</yt:videoId>
+  <yt:channelId>UCsourceChannel000000000</yt:channelId>
+  <title>Finished stream &amp; more</title>
+  <published>2026-10-02T20:05:00+00:00</published>
+ </entry>
+ <entry>
+  <id>yt:video:liveNow0001</id>
+  <yt:videoId>liveNow0001</yt:videoId>
+  <title>Live now</title>
+  <published>2026-10-03T08:00:00+00:00</published>
+ </entry>
+</feed>

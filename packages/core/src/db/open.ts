@@ -1,7 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 
 // Append-only: each entry upgrades the schema by one version (tracked in PRAGMA user_version).
-// Later phases add their tables (posts, …) as new entries.
 const MIGRATIONS: readonly string[] = [
   `CREATE TABLE jobs (
      id TEXT PRIMARY KEY,
@@ -30,6 +29,41 @@ const MIGRATIONS: readonly string[] = [
    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
   // When a finished job's source video and audio were deleted to free disk space.
   'ALTER TABLE jobs ADD COLUMN freed_at TEXT;',
+  // Phase 7: YouTube channels (one per niche), posts, alerts, the quota ledger; where a job came
+  // from (manual or found automatically) and each source's resolved channel/user id.
+  `CREATE TABLE channels (
+     niche TEXT PRIMARY KEY,
+     channel_id TEXT NOT NULL UNIQUE,
+     title TEXT NOT NULL,
+     refresh_token TEXT NOT NULL,
+     status TEXT NOT NULL,
+     paused_until TEXT
+   );
+   CREATE TABLE posts (
+     id TEXT PRIMARY KEY,
+     job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+     nn TEXT NOT NULL,
+     niche TEXT NOT NULL,
+     slot_at TEXT NOT NULL,
+     state TEXT NOT NULL,
+     title TEXT NOT NULL,
+     video_id TEXT,
+     ref TEXT NOT NULL,
+     error TEXT,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     is_short INTEGER,
+     updated_at TEXT NOT NULL
+   );
+   CREATE TABLE alerts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind TEXT NOT NULL,
+     message TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     dismissed INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE TABLE quota (day TEXT PRIMARY KEY, uploads INTEGER NOT NULL, units INTEGER NOT NULL);
+   ALTER TABLE jobs ADD COLUMN origin TEXT NOT NULL DEFAULT 'manual';
+   ALTER TABLE sources ADD COLUMN external_id TEXT;`,
 ];
 
 function migrate(db: DatabaseSync): void {

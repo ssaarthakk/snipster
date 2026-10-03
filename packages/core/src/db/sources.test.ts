@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { insertJob } from './jobs.ts';
 import { openDb } from './open.ts';
-import { deleteSource, getSource, listSources, saveSource } from './sources.ts';
+import {
+  deleteSource,
+  getSource,
+  listSources,
+  saveSource,
+  setSourceExternalId,
+  sourceExternalId,
+} from './sources.ts';
 
 const caseoh = {
   name: 'CaseOh',
@@ -45,5 +52,22 @@ describe('sources', () => {
     deleteSource(db, id);
     expect(listSources(db)).toEqual([]);
     expect(db.prepare('SELECT source_id FROM jobs').get()).toEqual({ source_id: null });
+  });
+
+  it('keeps the resolved channel id across edits, and forgets it when the link changes', () => {
+    const db = openDb(':memory:');
+    const { id } = saveSource(db, caseoh);
+    setSourceExternalId(db, id, 'UCcaseoh');
+    saveSource(db, { ...caseoh, id, name: 'CaseOh (edited)' });
+    expect(sourceExternalId(db, id)).toBe('UCcaseoh');
+    saveSource(db, { ...caseoh, id, channelUrl: 'https://www.twitch.tv/someone_else' });
+    expect(sourceExternalId(db, id)).toBeNull();
+  });
+
+  it('saves an "Other" source with no channel link (for links you paste yourself)', () => {
+    const db = openDb(':memory:');
+    const other = { ...caseoh, name: 'Other (streamers)', channelUrl: null, cam: null };
+    const { id } = saveSource(db, other);
+    expect(getSource(db, id)).toEqual({ ...other, id });
   });
 });

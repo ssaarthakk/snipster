@@ -33,13 +33,24 @@ function SourceFields({
           onChange={(e) => update({ name: e.target.value })}
         />
       </Field>
-      <Field label="Channel link">
+      <label className="flex items-center gap-2 text-sm">
         <input
-          className={inputClass}
-          value={draft.channelUrl}
-          onChange={(e) => update({ channelUrl: e.target.value })}
+          type="checkbox"
+          checked={draft.channelUrl === null}
+          onChange={(e) => update({ channelUrl: e.target.checked ? null : '' })}
         />
-      </Field>
+        Other: no channel. For any stream or video link you paste on Home (never checked for new
+        streams).
+      </label>
+      {draft.channelUrl !== null && (
+        <Field label="Channel link (YouTube @handle or Twitch channel page)">
+          <input
+            className={inputClass}
+            value={draft.channelUrl}
+            onChange={(e) => update({ channelUrl: e.target.value })}
+          />
+        </Field>
+      )}
       <Field label="Niche (which channel and style its Shorts follow)">
         <select
           className={inputClass}

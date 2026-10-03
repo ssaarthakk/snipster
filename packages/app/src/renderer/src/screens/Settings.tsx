@@ -6,7 +6,8 @@ import {
 } from '@snipster/shared';
 import { useState } from 'react';
 import { Button, ErrorText, Field, inputClass, Loaded } from '../components/ui.tsx';
-import { errorText, useLoad } from '../lib/use-load.ts';
+import { errorText, updateSettings, useLoad } from '../lib/use-load.ts';
+import { NightlyWindow, PostingSettings } from './SettingsPosting.tsx';
 
 const STEPS: readonly [ClaudeStep, string][] = [
   ['discover', 'Find moments (3 passes over the transcript)'],
@@ -55,8 +56,14 @@ function SettingsForm({ initial }: { readonly initial: AppSettings }) {
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
     try {
-      setSettings(await window.api.saveSettings(settings));
-      setStatus('Saved. New jobs use these settings.');
+      // Pause (tray, Posts) and autonomous mode (Home) are changed elsewhere: keep their latest.
+      const saved = await updateSettings((current) => ({
+        ...settings,
+        posting: { ...settings.posting, paused: current.posting.paused },
+        autonomy: { ...settings.autonomy, enabled: current.autonomy.enabled },
+      }));
+      setSettings(saved);
+      setStatus('Saved. New jobs and the next posting run use these settings.');
       setError(null);
     } catch (e) {
       setError(errorText(e));
@@ -98,6 +105,23 @@ function SettingsForm({ initial }: { readonly initial: AppSettings }) {
         <Field label="Shorts per video">{count('shortsPerVideo')}</Field>
         <Field label="Posts per video (the rest wait on hold)">{count('postsPerVideo')}</Field>
       </div>
+      <PostingSettings
+        value={settings.posting}
+        onChange={(posting) => setSettings({ ...settings, posting })}
+      />
+      <NightlyWindow
+        value={settings.autonomy}
+        onChange={(autonomy) => setSettings({ ...settings, autonomy })}
+      />
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={settings.startAtLogin}
+          onChange={(e) => setSettings({ ...settings, startAtLogin: e.target.checked })}
+        />
+        Start Snipster in the background when I sign in to Windows (posting, source checks and
+        overnight clipping go on after a restart, without opening the app)
+      </label>
       <Button tone="primary" onClick={() => void save()}>
         Save settings
       </Button>

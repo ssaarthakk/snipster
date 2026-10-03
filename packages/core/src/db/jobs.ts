@@ -15,11 +15,30 @@ const toJob = (row: Row): Job =>
     stepStates: JSON.parse(String(row.step_states)),
   });
 
-export function insertJob(db: DatabaseSync, job: Pick<Job, 'id' | 'url' | 'sourceId'>): Job {
+// `auto`: found by discovery (Phase 7); it runs only in the nightly window.
+type NewJob = Pick<Job, 'id' | 'url' | 'sourceId'> & { readonly origin?: 'manual' | 'auto' };
+
+export function insertJob(db: DatabaseSync, job: NewJob): Job {
   db.prepare(
-    'INSERT INTO jobs (id, url, source_id, status, created_at) VALUES (?, ?, ?, ?, ?)',
-  ).run(job.id, job.url, job.sourceId, 'pending', new Date().toISOString());
+    'INSERT INTO jobs (id, url, source_id, status, created_at, origin) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(job.id, job.url, job.sourceId, 'pending', new Date().toISOString(), job.origin ?? 'manual');
   return getJob(db, job.id);
+}
+
+// Jobs found automatically that haven't started yet (discovery keeps at most a night's worth).
+export function pendingAutoJobs(db: DatabaseSync): number {
+  const row = db
+    .prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'pending' AND origin = 'auto'")
+    .get();
+  return Number(row?.n ?? 0);
+}
+
+// The newest job for a video, so discovery never queues it twice.
+export function jobForUrl(db: DatabaseSync, url: string): Job | null {
+  const row = db
+    .prepare('SELECT * FROM jobs WHERE url = ? ORDER BY created_at DESC LIMIT 1')
+    .get(url);
+  return row ? toJob(row) : null;
 }
 
 export function getJob(db: DatabaseSync, id: string): Job {
@@ -44,11 +63,14 @@ export function setJobStatus(db: DatabaseSync, id: string, status: Status): void
   db.prepare('UPDATE jobs SET status = ? WHERE id = ?').run(status, id);
 }
 
-// The queue: the oldest job still waiting to run.
-export function nextPendingJob(db: DatabaseSync): Job | null {
+// The queue: jobs you started first, then (when `allowAuto`) ones found automatically; oldest first.
+export function nextPendingJob(db: DatabaseSync, { allowAuto = true } = {}): Job | null {
   const row = db
-    .prepare("SELECT * FROM jobs WHERE status = 'pending' ORDER BY created_at, rowid LIMIT 1")
-    .get();
+    .prepare(
+      `SELECT * FROM jobs WHERE status = 'pending' AND (origin = 'manual' OR ?)
+       ORDER BY origin = 'auto', created_at, rowid LIMIT 1`,
+    )
+    .get(allowAuto ? 1 : 0);
   return row ? toJob(row) : null;
 }
 

@@ -11,6 +11,12 @@ describe('sectionArgs', () => {
     expect(args).toContain('--no-playlist');
     expect(args.at(-1)).toBe('https://www.twitch.tv/videos/1');
   });
+
+  it('prefers a segmented (HLS) format, which seeks straight to the time', () => {
+    // A single-file YouTube format made ffmpeg crawl through a throttled 4 GB file (2026-10-03).
+    const args = sectionArgs('https://www.youtube.com/watch?v=x', 1800);
+    expect(args[args.indexOf('-f') + 1]?.startsWith('bv*[protocol^=m3u8]')).toBe(true);
+  });
 });
 
 // yt-dlp "downloads" section.mp4 and ffmpeg "writes" frame.jpg into the working folder.

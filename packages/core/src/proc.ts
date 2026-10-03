@@ -91,3 +91,18 @@ export const runProcess: Runner = (command, args, options = {}) =>
     child.stdin.on('error', () => undefined);
     child.stdin.end(options.input ?? '');
   });
+
+// A helper process that runs until stopped (the daemon's keep-awake). Returns the stop function,
+// whose promise settles once the process is gone.
+export function startProcess(command: string, args: readonly string[]): () => Promise<boolean> {
+  const child = spawn(command, args, { stdio: 'ignore', windowsHide: true });
+  const exited = new Promise<boolean>((resolve) => {
+    child.on('exit', () => resolve(true));
+    // It could not start at all (e.g. no PowerShell): nothing to stop.
+    child.on('error', () => resolve(false));
+  });
+  return () => {
+    child.kill();
+    return exited;
+  };
+}

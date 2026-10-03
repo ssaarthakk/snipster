@@ -6,6 +6,7 @@ import {
   getJob,
   insertJob,
   jobExists,
+  jobForUrl,
   listJobs,
   nextPendingJob,
   requeueStoppedJobs,
@@ -83,6 +84,17 @@ describe('the job queue', () => {
     setJobStatus(db, 'old', 'done');
     insertJob(db, { id: 'newer', url: 'c', sourceId: null });
     expect(nextPendingJob(db)?.id).toBe('new');
+  });
+
+  it('runs a job you started before one found automatically, which waits for the nightly window', () => {
+    const db = openDb(':memory:');
+    insertJob(db, { id: 'found', url: 'a', sourceId: null, origin: 'auto' });
+    expect(nextPendingJob(db, { allowAuto: false })).toBeNull();
+    expect(nextPendingJob(db, { allowAuto: true })?.id).toBe('found');
+    insertJob(db, { id: 'mine', url: 'b', sourceId: null });
+    expect(nextPendingJob(db, { allowAuto: true })?.id).toBe('mine');
+    expect(jobForUrl(db, 'a')?.id).toBe('found');
+    expect(jobForUrl(db, 'z')).toBeNull();
   });
 
   it('puts jobs that were running or waiting for quota back in the queue after a restart', () => {

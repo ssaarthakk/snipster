@@ -23,7 +23,18 @@ const api: Api = {
   decide: call('decide'),
   settings: call('settings'),
   saveSettings: call('saveSettings'),
+  channels: call('channels'),
+  connectChannel: call('connectChannel'),
+  disconnectChannel: call('disconnectChannel'),
+  credentials: call('credentials'),
+  saveTwitchClient: call('saveTwitchClient'),
+  posts: call('posts'),
+  cancelPost: call('cancelPost'),
+  alerts: call('alerts'),
+  dismissAlert: call('dismissAlert'),
   openFolder: (folder) => ipcRenderer.invoke(CHANNELS.openFolder, folder),
+  openExternal: (url) => ipcRenderer.invoke(CHANNELS.openExternal, url),
+  pickGoogleClient: () => ipcRenderer.invoke(CHANNELS.pickGoogleClient),
   onEvent: (listener) => {
     const handler = (_event: IpcRendererEvent, event: DaemonEvent) => listener(event);
     ipcRenderer.on(CHANNELS.event, handler);

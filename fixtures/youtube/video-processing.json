@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "id": "newVideo001",
+      "status": {
+        "uploadStatus": "uploaded",
+        "privacyStatus": "private",
+        "publishAt": "2026-10-04T13:30:00Z"
+      },
+      "processingDetails": {
+        "processingStatus": "processing"
+      }
+    }
+  ]
+}

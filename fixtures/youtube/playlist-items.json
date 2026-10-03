@@ -1,0 +1,23 @@
+{
+  "kind": "youtube#playlistItemListResponse",
+  "items": [
+    {
+      "snippet": {
+        "description": "Credit: an older Short\n\nref: sn-00000000",
+        "resourceId": {
+          "kind": "youtube#video",
+          "videoId": "oldVideo001"
+        }
+      }
+    },
+    {
+      "snippet": {
+        "description": "Credit: xQc \u2014 Stream\nhttps://www.twitch.tv/videos/1\n\nref: sn-1a2b3c4d",
+        "resourceId": {
+          "kind": "youtube#video",
+          "videoId": "lostVideo01"
+        }
+      }
+    }
+  ]
+}

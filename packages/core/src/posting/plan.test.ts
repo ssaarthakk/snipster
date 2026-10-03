@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { type Candidate, type Existing, planPosts } from './plan.ts';
+
+// 2026-10-03 09:00 in UTC; slots are UTC times here so the expected instants are easy to read.
+const NOW = new Date('2026-10-03T09:00:00Z');
+const base = { slots: ['12:00', '19:00'], channels: new Set(['streamers']), now: NOW, tz: 'UTC' };
+
+let n = 0;
+const short = (overrides: Partial<Candidate> = {}): Candidate => {
+  n += 1;
+  return {
+    jobId: 'j1',
+    nn: String(n).padStart(2, '0'),
+    niche: 'streamers',
+    sourceId: 's1',
+    allowed: true,
+    verdict: 'post',
+    decision: null,
+    streamAt: '2026-10-02T00:00:00Z',
+    spans: [{ start: n * 100, end: n * 100 + 30 }],
+    title: `Short ${n}`,
+    ...overrides,
+  };
+};
+
+const plan = (candidates: Candidate[], existing: Existing[] = [], extra = {}) =>
+  planPosts({ ...base, candidates, existing, ...extra });
+
+describe('planPosts', () => {
+  it('fills the free slots of today and tomorrow in order', () => {
+    const shorts = [short(), short(), short(), short(), short()];
+    expect(plan(shorts).map((p) => [p.nn, p.slotAt])).toEqual([
+      [shorts[0]?.nn, '2026-10-03T12:00:00.000Z'],
+      [shorts[1]?.nn, '2026-10-03T19:00:00.000Z'],
+      [shorts[2]?.nn, '2026-10-04T12:00:00.000Z'],
+      [shorts[3]?.nn, '2026-10-04T19:00:00.000Z'],
+    ]);
+  });
+
+  it('skips a slot that has passed or is too close to upload in time', () => {
+    const later = { now: new Date('2026-10-03T11:55:00Z') };
+    expect(plan([short()], [], later)[0]?.slotAt).toBe('2026-10-03T19:00:00.000Z');
+  });
+
+  it('posts the freshest stream first', () => {
+    const old = short({ jobId: 'old', streamAt: '2026-09-30T00:00:00Z' });
+    const fresh = short({ jobId: 'fresh', streamAt: '2026-10-02T00:00:00Z' });
+    expect(plan([old, fresh]).map((p) => p.jobId)).toEqual(['fresh', 'old']);
+  });
+
+  it('puts at most 2 Shorts from one source in a row when another source has one', () => {
+    const a = [1, 2, 3].map(() => short({ sourceId: 'a', streamAt: '2026-10-02T00:00:00Z' }));
+    const b = short({ jobId: 'j2', sourceId: 'b', streamAt: '2026-10-01T00:00:00Z' });
+    expect(plan([...a, b]).map((p) => (p.jobId === 'j2' ? 'b' : 'a'))).toEqual([
+      'a',
+      'a',
+      'b',
+      'a',
+    ]);
+  });
+
+  it('still posts from one source when it is the only one', () => {
+    expect(plan([short(), short(), short()])).toHaveLength(3);
+  });
+
+  it('posts only what the gate passed or you approved, never what you rejected', () => {
+    const shorts = [
+      short({ verdict: 'hold' }),
+      short({ verdict: 'hold', decision: 'approved', title: 'approved' }),
+      short({ decision: 'rejected' }),
+      short({ verdict: null }),
+    ];
+    expect(plan(shorts).map((p) => p.title)).toEqual(['approved']);
+  });
+
+  it('never posts from a source that is not allowed, or to a niche without a connected channel', () => {
+    expect(plan([short({ allowed: false }), short({ niche: 'vtubers' })])).toEqual([]);
+  });
+
+  it('never schedules a Short twice, nor one overlapping a posted one by more than 30%', () => {
+    const posted = short();
+    const overlapping = short({ spans: [{ start: posted.spans[0]?.start ?? 0, end: 9999 }] });
+    const existing: Existing[] = [
+      { ...posted, slotAt: '2026-10-02T12:00:00.000Z', state: 'published' },
+    ];
+    expect(plan([posted, overlapping], existing)).toEqual([]);
+  });
+
+  it('leaves slots that are already taken on that channel', () => {
+    const taken: Existing = { ...short(), slotAt: '2026-10-03T12:00:00.000Z', state: 'uploaded' };
+    expect(plan([short()], [taken])[0]?.slotAt).toBe('2026-10-03T19:00:00.000Z');
+  });
+
+  it('does not schedule a Short you cancelled again', () => {
+    const cancelled = short();
+    const existing: Existing[] = [
+      { ...cancelled, slotAt: '2026-10-03T12:00:00.000Z', state: 'cancelled' },
+    ];
+    expect(plan([cancelled], existing)).toEqual([]);
+  });
+});

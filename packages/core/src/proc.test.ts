@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ProcessError } from './errors.ts';
-import { runProcess } from './proc.ts';
+import { runProcess, startProcess } from './proc.ts';
 
 const node = process.execPath;
 
@@ -61,5 +61,11 @@ describe('runProcess', () => {
 
   it('rejects with a ProcessError when the command does not exist', async () => {
     await expect(runProcess('snipster-no-such-binary', [])).rejects.toBeInstanceOf(ProcessError);
+  });
+
+  it('starts a process that keeps running until it is stopped', async () => {
+    const stop = startProcess(node, ['-e', 'setInterval(() => {}, 1000)']);
+    const exited = stop();
+    expect(await exited).toBe(true);
   });
 });

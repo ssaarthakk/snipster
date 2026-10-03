@@ -1,21 +1,27 @@
 import { useState } from 'react';
+import { Alerts } from './screens/Alerts.tsx';
+import { Channels } from './screens/Channels.tsx';
 import { Checks } from './screens/Checks.tsx';
 import { Clips } from './screens/Clips.tsx';
 import { Home } from './screens/Home.tsx';
+import { Posts } from './screens/Posts.tsx';
 import { Queue } from './screens/Queue.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { Sources } from './screens/Sources.tsx';
 
-type Screen = 'home' | 'queue' | 'clips' | 'sources' | 'settings' | 'checks';
-
-const SCREENS: readonly [Screen, string][] = [
+const SCREENS = [
   ['home', 'Home'],
   ['queue', 'Queue'],
   ['clips', 'Clips'],
+  ['posts', 'Posts'],
   ['sources', 'Sources'],
+  ['channels', 'Channels'],
+  ['alerts', 'Alerts'],
   ['settings', 'Settings'],
   ['checks', 'Startup checks'],
-];
+] as const;
+
+type Screen = (typeof SCREENS)[number][0];
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
@@ -41,7 +47,10 @@ export function App() {
         {screen === 'home' && <Home onQueued={() => setScreen('queue')} />}
         {screen === 'queue' && <Queue />}
         {screen === 'clips' && <Clips />}
+        {screen === 'posts' && <Posts />}
         {screen === 'sources' && <Sources />}
+        {screen === 'channels' && <Channels />}
+        {screen === 'alerts' && <Alerts />}
         {screen === 'settings' && <Settings />}
         {screen === 'checks' && <Checks />}
       </main>

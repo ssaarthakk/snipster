@@ -6,6 +6,37 @@ export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 const StepModelSchema = z.object({ model: z.string().trim().min(1), effort: z.enum(EFFORTS) });
 export type StepModel = z.infer<typeof StepModelSchema>;
 
+// A local time of day, "HH:MM".
+export const TimeOfDaySchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+// Phase 7. Each slot is one post per channel per day, at that local time.
+const PostingSchema = z.object({
+  slots: z.array(TimeOfDaySchema).max(6),
+  // The kill switch: Shorts are still made, nothing is uploaded.
+  paused: z.boolean(),
+});
+// New videos from allowed sources become jobs; those run only in the nightly window (a job you
+// start yourself runs at once).
+const AutonomySchema = z.object({
+  enabled: z.boolean(),
+  windowStart: TimeOfDaySchema,
+  windowEnd: TimeOfDaySchema,
+  // How often sources are checked for new streams. VODs only matter overnight, so a few hours is
+  // plenty; a default fills in settings saved before this existed.
+  checkEveryHours: z.number().int().min(1).max(24).default(6),
+  // Found streams clipped per night at most (about 2 h each on this PC); the newest of each
+  // creator go first.
+  jobsPerNight: z.number().int().min(1).max(10).default(3),
+});
+const DEFAULT_POSTING = { slots: ['12:00', '19:00'], paused: false };
+const DEFAULT_AUTONOMY = {
+  enabled: false,
+  windowStart: '00:00',
+  windowEnd: '08:00',
+  checkEveryHours: 6,
+  jobsPerNight: 3,
+};
+
 export const SettingsSchema = z.object({
   // Model and effort of each Claude step.
   models: z.object({
@@ -19,6 +50,12 @@ export const SettingsSchema = z.object({
   shortsPerVideo: z.number().int().min(1).max(12),
   // Shorts the safety gate posts per video; the rest wait on hold.
   postsPerVideo: z.number().int().min(0).max(12),
+  // Defaults fill in settings saved before Phase 7.
+  posting: PostingSchema.default(DEFAULT_POSTING),
+  autonomy: AutonomySchema.default(DEFAULT_AUTONOMY),
+  // The daemon starts when you sign in to Windows, so posting, source checks and overnight
+  // clipping go on after a restart without opening the app.
+  startAtLogin: z.boolean().default(false),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type ClaudeStep = keyof Settings['models'];
@@ -29,4 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   models: { discover: OPUS, rank: OPUS, design: OPUS, review: OPUS, judge: OPUS },
   shortsPerVideo: 6,
   postsPerVideo: 4,
+  posting: DEFAULT_POSTING,
+  autonomy: DEFAULT_AUTONOMY,
+  startAtLogin: false,
 };

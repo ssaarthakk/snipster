@@ -1,0 +1,35 @@
+{
+  "data": [
+    {
+      "id": "2900000001",
+      "stream_id": "live-stream-1",
+      "user_login": "xqc",
+      "title": "Still live",
+      "created_at": "2026-10-03T06:00:00Z",
+      "url": "https://www.twitch.tv/videos/2900000001",
+      "type": "archive",
+      "duration": "3h2m"
+    },
+    {
+      "id": "2882100152",
+      "stream_id": "old-stream",
+      "user_login": "xqc",
+      "title": "GTA and react",
+      "created_at": "2026-10-01T20:00:00Z",
+      "url": "https://www.twitch.tv/videos/2882100152",
+      "type": "archive",
+      "duration": "2h59m23s"
+    },
+    {
+      "id": "2880000000",
+      "stream_id": "short-stream",
+      "user_login": "xqc",
+      "title": "Quick one",
+      "created_at": "2026-10-01T10:00:00Z",
+      "url": "https://www.twitch.tv/videos/2880000000",
+      "type": "archive",
+      "duration": "12m5s"
+    }
+  ],
+  "pagination": {}
+}

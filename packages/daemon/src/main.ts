@@ -6,11 +6,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
-import { grabFrame, jobIdFor, openDb, runChecks, runProcess } from '@snipster/core';
+import { grabFrame, jobIdFor, openDb, readSettings, runChecks, runProcess } from '@snipster/core';
 import { DAEMON_INFO_FILE, type DaemonInfo, DaemonInfoSchema } from '@snipster/shared';
+import { type Notify, raise } from './alerts.ts';
 import { type ApiDeps, handleRequest } from './api.ts';
+import { youtubeCheck } from './api-channels.ts';
+import { startConnect } from './connect.ts';
 import { createEventHub, type EventHub, serveEvents } from './events.ts';
 import { startJobs } from './job-runtime.ts';
+import { syncLoginItem } from './login-item.ts';
+import { startLoops } from './loops.ts';
 import { dataDir, workerDir, ytDlp } from './paths.ts';
 import { listNiches } from './style.ts';
 
@@ -65,6 +70,14 @@ async function respond(
   }
 }
 
+// Failing to update the login entry never stops the daemon: an alert says why.
+function keepLoginItem(notify: Notify, enabled: boolean): void {
+  syncLoginItem(runProcess, enabled).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    raise(notify, 'startup', `Couldn't update Snipster's Windows startup entry: ${message}`);
+  });
+}
+
 async function main(): Promise<void> {
   const infoPath = join(dataDir(), DAEMON_INFO_FILE);
   if (existsSync(infoPath)) {
@@ -80,17 +93,26 @@ async function main(): Promise<void> {
   mkdirSync(dataDir(), { recursive: true });
   const db = openDb(join(dataDir(), 'snipster.db'));
   const hub = createEventHub();
+  // What the background work shares: alerts, events, and web APIs over fetch.
+  const base = { db, now: () => new Date(), publish: hub.publish, http: fetch };
   const tools = { run: runProcess, workerDir, ytDlp, log: () => {} };
   const deps: ApiDeps = {
     db,
     token: randomBytes(24).toString('hex'),
-    checks: () => runChecks(runProcess, { workerDir, ytDlp }, process.env),
+    checks: async () => [
+      ...(await runChecks(runProcess, { workerDir, ytDlp }, process.env)),
+      youtubeCheck(db),
+    ],
     niches: listNiches,
     jobFolder: jobIdFor,
     jobsDir: () => join(dataDir(), 'jobs'),
     grabFrame: (url, atS) => grabFrame(tools, url, atS),
-    wake: startJobs(db, hub),
+    wake: startJobs(base),
+    connect: async (niche) => (await startConnect(base, niche)).authUrl,
+    settingsSaved: (settings) => keepLoginItem(base, settings.startAtLogin),
   };
+  keepLoginItem(base, readSettings(db).startAtLogin);
+  startLoops(base, deps.wake);
   const server = createServer((request, response) => {
     void respond(request, response, deps, hub);
   });

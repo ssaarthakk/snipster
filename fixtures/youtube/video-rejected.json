@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "id": "newVideo001",
+      "status": {
+        "uploadStatus": "rejected",
+        "rejectionReason": "duplicate",
+        "privacyStatus": "private"
+      },
+      "processingDetails": {
+        "processingStatus": "terminated"
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 // Types and helpers shared by the API's route files.
 import type { DatabaseSync } from 'node:sqlite';
-import { type CheckResult, parseJson } from '@snipster/shared';
+import { type CheckResult, parseJson, type Settings } from '@snipster/shared';
 
 export type ApiDeps = {
   readonly db: DatabaseSync;
@@ -14,6 +14,10 @@ export type ApiDeps = {
   readonly grabFrame: (url: string, atS: number) => Promise<Buffer>;
   // A job was queued: the runner starts it if it is idle.
   readonly wake: () => void;
+  // Starts connecting a YouTube channel for a niche: Google's sign-in page to open.
+  readonly connect: (niche: string) => Promise<string>;
+  // Settings were saved (the daemon keeps its Windows login entry in line with them).
+  readonly settingsSaved: (settings: Settings) => void;
 };
 
 export type ApiRequest = {

@@ -28,3 +28,33 @@ export class EdlError extends Error {
 export class StyleError extends Error {
   override readonly name: string = 'StyleError';
 }
+
+// A YouTube or Google API call failed. `reason` is the API's own error reason, when it gave one.
+export class YouTubeError extends Error {
+  override readonly name: string = 'YouTubeError';
+  readonly reason: string | null;
+  constructor(message: string, reason: string | null = null) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+// The project's daily quota is used up: nothing more until midnight Pacific.
+export class QuotaExceededError extends YouTubeError {
+  override readonly name: string = 'QuotaExceededError';
+}
+
+// The channel uploaded as much as YouTube allows for now: wait a day.
+export class UploadLimitError extends YouTubeError {
+  override readonly name: string = 'UploadLimitError';
+}
+
+// Google refused the channel's saved login (invalid_grant): it must be connected again.
+export class AuthExpiredError extends Error {
+  override readonly name: string = 'AuthExpiredError';
+}
+
+// A Twitch Helix call failed (the app's credentials, or the channel).
+export class TwitchError extends Error {
+  override readonly name: string = 'TwitchError';
+}

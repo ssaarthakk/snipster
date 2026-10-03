@@ -6,7 +6,8 @@ import { NicheSchema } from './style.ts';
 // is not allowed. The cam box is where its facecam or VTuber avatar sits (0..1 of the frame).
 export const SourceInputSchema = z.object({
   name: z.string().trim().min(1),
-  channelUrl: z.url(),
+  // null: an "Other" source for links you paste yourself; it is never checked for new streams.
+  channelUrl: z.url().nullable(),
   niche: NicheSchema,
   allowed: z.boolean(),
   cam: CamBoxSchema.nullable(),

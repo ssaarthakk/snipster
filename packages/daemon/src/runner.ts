@@ -26,6 +26,10 @@ export type RunnerDeps = {
   // Every change to a job (the app's live queue).
   readonly notify: (job: Job) => void;
   readonly schedule: (fn: () => void, ms: number) => void;
+  // Whether jobs found automatically may run now (the nightly window, Phase 7).
+  readonly allowAuto: () => boolean;
+  // Keeps Windows from sleeping while a job runs; returns the function that lets it sleep again.
+  readonly keepAwake: () => () => void;
 };
 
 function setStatus(deps: RunnerDeps, id: string, status: Status) {
@@ -91,14 +95,16 @@ export function createRunner(deps: RunnerDeps) {
 
     // Runs the next pending job to its end; null when the queue is empty or a job is running.
     async runNext(): Promise<Job | null> {
-      const job = busy ? null : nextPendingJob(deps.db);
+      const job = busy ? null : nextPendingJob(deps.db, { allowAuto: deps.allowAuto() });
       if (!job) {
         return null;
       }
       busy = true;
+      const sleepAgain = deps.keepAwake();
       try {
         await runQueuedJob(deps, job);
       } finally {
+        sleepAgain();
         busy = false;
       }
       return getJob(deps.db, job.id);

@@ -4,5 +4,7 @@
 - `*.mp4` and `*.wav` are tracked with Git LFS (see .gitattributes). CI does not fetch LFS files,
   so tests that need them are marked heavy or skipped in CI.
 - `llm/`: recorded Claude `structured_output` JSON (see llm/README.md).
-- `youtube/`: recorded YouTube API responses.
+- `youtube/`, `twitch/`, `feeds/`: YouTube Data API, Twitch Helix and YouTube RSS responses.
+  First written from the documented response shapes (2026-10-03, Phase 7, before any live call);
+  replace each with a recorded response once the real API has answered it.
 - `golden/`: expected render outputs (durations, frame hashes). Human-managed; Claude must not edit.

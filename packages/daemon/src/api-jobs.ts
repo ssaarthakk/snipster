@@ -11,6 +11,7 @@ import {
   latestShorts,
   listDecisions,
   listJobs,
+  listPosts,
   setDecision,
   setJobStatus,
 } from '@snipster/core';
@@ -41,6 +42,10 @@ export const createJob = withBody(CreateJobRequestSchema, (deps, request) => {
 // Every job's finished Shorts (newest job first), with the gate's verdict and your decision.
 export const listClips: Handler = async (deps) => {
   const decisions = listDecisions(deps.db);
+  // Each Short's post (a cancelled one too: it won't be posted again), by "jobId/nn".
+  const posts = new Map(
+    listPosts(deps.db).map((p) => [`${p.jobId}/${p.nn}`, { slotAt: p.slotAt, state: p.state }]),
+  );
   const clips: Clip[] = [];
   for (const job of listJobs(deps.db)) {
     const folder = deps.jobFolder(job.url);
@@ -57,6 +62,7 @@ export const listClips: Handler = async (deps) => {
         verdict: short.judge?.verdict ?? null,
         failures: short.judge?.failures ?? [],
         decision: decisions.get(`${job.id}/${short.nn}`) ?? null,
+        post: posts.get(`${job.id}/${short.nn}`) ?? null,
       });
     }
   }

@@ -1,3 +1,4 @@
+import type { Settings } from '@snipster/shared';
 import { useCallback, useEffect, useState } from 'react';
 
 export type Load<T> =
@@ -27,4 +28,10 @@ export function useLoad<T>(fetch: () => Promise<T>) {
     );
   }, []);
   return { load, reload, set };
+}
+
+// Changes the latest settings, not a copy loaded earlier: the tray (pause), Home (autonomous mode)
+// and Settings each change their own part without undoing the others'.
+export async function updateSettings(change: (current: Settings) => Settings): Promise<Settings> {
+  return window.api.saveSettings(change(await window.api.settings()));
 }

@@ -1,0 +1,17 @@
+{
+  "kind": "youtube#channelListResponse",
+  "items": [
+    {
+      "kind": "youtube#channel",
+      "id": "UCtestStreamers0000000000",
+      "snippet": {
+        "title": "Peak Stream Moments"
+      },
+      "contentDetails": {
+        "relatedPlaylists": {
+          "uploads": "UUtestStreamers0000000000"
+        }
+      }
+    }
+  ]
+}

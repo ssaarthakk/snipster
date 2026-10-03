@@ -1,0 +1,69 @@
+{
+  "items": [
+    {
+      "id": "finished001",
+      "snippet": {
+        "title": "Finished stream",
+        "publishedAt": "2026-10-02T20:00:00Z",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT3H2M10S"
+      },
+      "liveStreamingDetails": {
+        "actualStartTime": "2026-10-02T17:00:00Z",
+        "actualEndTime": "2026-10-02T20:02:10Z"
+      }
+    },
+    {
+      "id": "liveNow0001",
+      "snippet": {
+        "title": "Live now",
+        "publishedAt": "2026-10-03T08:00:00Z",
+        "liveBroadcastContent": "live"
+      },
+      "contentDetails": {
+        "duration": "P0D"
+      },
+      "liveStreamingDetails": {
+        "actualStartTime": "2026-10-03T08:00:00Z"
+      }
+    },
+    {
+      "id": "upcoming001",
+      "snippet": {
+        "title": "Tomorrow",
+        "publishedAt": "2026-10-03T07:00:00Z",
+        "liveBroadcastContent": "upcoming"
+      },
+      "contentDetails": {
+        "duration": "P0D"
+      },
+      "liveStreamingDetails": {
+        "scheduledStartTime": "2026-10-04T17:00:00Z"
+      }
+    },
+    {
+      "id": "shortClip01",
+      "snippet": {
+        "title": "A Short",
+        "publishedAt": "2026-10-02T12:00:00Z",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT45S"
+      }
+    },
+    {
+      "id": "oldVideo001",
+      "snippet": {
+        "title": "Old video",
+        "publishedAt": "2026-09-01T12:00:00Z",
+        "liveBroadcastContent": "none"
+      },
+      "contentDetails": {
+        "duration": "PT2H"
+      }
+    }
+  ]
+}

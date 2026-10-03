@@ -1,0 +1,12 @@
+{
+  "kind": "youtube#video",
+  "id": "newVideo001",
+  "snippet": {
+    "title": "A Short"
+  },
+  "status": {
+    "uploadStatus": "uploaded",
+    "privacyStatus": "private",
+    "publishAt": "2026-10-04T13:30:00Z"
+  }
+}
