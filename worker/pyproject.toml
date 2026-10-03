@@ -8,7 +8,7 @@ dependencies = []            # ML deps are added in the product phases, with app
 snipster-worker = "snipster_worker.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12,<0.13"]
+requires = ["uv_build>=0.12.21,<0.13"]
 build-backend = "uv_build"
 
 [dependency-groups]
