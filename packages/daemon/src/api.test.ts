@@ -31,6 +31,7 @@ const deps = () => {
     wake: () => woken.push('wake'),
     connect: async (niche) => `https://accounts.google.com/x?niche=${niche}`,
     settingsSaved: (settings) => saved.push(settings.startAtLogin),
+    learn: () => {},
   };
   return Object.assign(d, { woken, saved });
 };

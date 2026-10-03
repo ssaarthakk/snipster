@@ -1,5 +1,6 @@
-// Autonomous mode (product-plan §10 Sources): every 30 minutes, each allowed source is checked for
-// new finished streams; each becomes a job found automatically, which runs in the nightly window.
+// Autonomous mode (product-plan §10 Sources): every few hours (Settings), each allowed source is
+// checked for new finished streams; each becomes a job found automatically, which runs in the
+// nightly window.
 // Sources that are not allowed are never checked, no exceptions.
 import { randomUUID } from 'node:crypto';
 import {
@@ -136,11 +137,10 @@ type Found = { readonly source: Source; readonly videos: FoundVideo[] };
 
 // Each allowed source's new videos (not queued before). A source that can't be read is skipped
 // with an alert; the others still count.
-async function findAll(deps: DiscoveryDeps): Promise<Found[]> {
+async function findAll(deps: DiscoveryDeps, sources: readonly Source[]): Promise<Found[]> {
   const login = logins(deps);
   const found: Found[] = [];
-  // An "Other" source has no channel to check.
-  for (const source of listSources(deps.db).filter((s) => s.allowed && s.channelUrl)) {
+  for (const source of sources) {
     try {
       const videos = await findVideos(deps, source, login);
       found.push({ source, videos: videos.filter((v) => !jobForUrl(deps.db, v.url)) });
@@ -164,19 +164,25 @@ function freshestFirst(found: readonly Found[]) {
     .sort((a, b) => a.rank - b.rank || b.video.publishedAt.localeCompare(a.video.publishedAt));
 }
 
-// At most a night's worth of found streams waits in the queue, and nothing is added while the
-// nightly window is open, so each night clips at most `jobsPerNight` of them.
+// At most a night's worth of found streams per channel waits in the queue, and nothing is added
+// while the nightly window is open, so each night clips at most `jobsPerNight` streams per channel.
 export async function discoveryTick(deps: DiscoveryDeps): Promise<void> {
   const { autonomy } = readSettings(deps.db);
   const now = deps.now();
   if (!autonomy.enabled || inWindow(now, autonomy.windowStart, autonomy.windowEnd, deps.tz)) {
     return;
   }
-  const room = autonomy.jobsPerNight - pendingAutoJobs(deps.db);
-  if (room <= 0) {
+  const pending = pendingAutoJobs(deps.db);
+  const room = (niche: string) => autonomy.jobsPerNight - (pending.get(niche) ?? 0);
+  // An "Other" source has no channel to check; a full channel's sources wait for tomorrow.
+  const sources = listSources(deps.db).filter(
+    (s) => s.allowed && s.channelUrl && room(s.niche) > 0,
+  );
+  if (!sources.length) {
     return;
   }
-  const chosen = freshestFirst(await findAll(deps)).slice(0, room);
+  const found = Map.groupBy(await findAll(deps, sources), (f) => f.source.niche);
+  const chosen = [...found].flatMap(([niche, list]) => freshestFirst(list).slice(0, room(niche)));
   for (const { source, video } of chosen) {
     const job = insertJob(deps.db, {
       id: randomUUID(),

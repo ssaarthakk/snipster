@@ -1,0 +1,11 @@
+{
+  "kind": "youtubeAnalytics#resultTable",
+  "columnHeaders": [
+    { "name": "views", "columnType": "METRIC", "dataType": "INTEGER" },
+    { "name": "engagedViews", "columnType": "METRIC", "dataType": "INTEGER" },
+    { "name": "averageViewPercentage", "columnType": "METRIC", "dataType": "FLOAT" },
+    { "name": "averageViewDuration", "columnType": "METRIC", "dataType": "INTEGER" },
+    { "name": "likes", "columnType": "METRIC", "dataType": "INTEGER" },
+    { "name": "subscribersGained", "columnType": "METRIC", "dataType": "INTEGER" }
+  ]
+}

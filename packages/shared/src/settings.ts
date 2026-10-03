@@ -24,8 +24,8 @@ const AutonomySchema = z.object({
   // How often sources are checked for new streams. VODs only matter overnight, so a few hours is
   // plenty; a default fills in settings saved before this existed.
   checkEveryHours: z.number().int().min(1).max(24).default(6),
-  // Found streams clipped per night at most (about 2 h each on this PC); the newest of each
-  // creator go first.
+  // Found streams clipped per night at most for each channel (niche), so every channel gets new
+  // Shorts (about 2 h each on this PC); the newest of each creator go first.
   jobsPerNight: z.number().int().min(1).max(10).default(3),
 });
 const DEFAULT_POSTING = { slots: ['12:00', '19:00'], paused: false };

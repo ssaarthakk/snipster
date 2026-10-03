@@ -68,7 +68,7 @@ function PerNight({
 }) {
   return (
     <div className="flex items-center gap-2 text-sm">
-      <span>Found streams clipped per night:</span>
+      <span>Found streams clipped per channel, per night:</span>
       <Button disabled={value <= 1} onClick={() => onChange(value - 1)}>
         −
       </Button>

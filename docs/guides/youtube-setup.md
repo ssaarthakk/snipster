@@ -35,7 +35,7 @@ the "app". When you connect a channel in Snipster, sign in with the account that
 - **The YouTube API audit** (step 3): needed, and it takes time.
 
 1. Go to https://console.cloud.google.com and **create a project**, for example "snipster".
-2. Open **APIs & Services → Library → YouTube Data API v3 → Enable**.
+2. Open **APIs & Services → Library → YouTube Data API v3 → Enable**. Then do the same for **YouTube Analytics API** (Phase 8 reads each Short's first-week stats with it).
 3. Open **Google Auth Platform**:
    - **First**, check the project picker at the top left shows your project.
    - **Then** use any of: the URL https://console.cloud.google.com/auth/overview; the menu ☰ →

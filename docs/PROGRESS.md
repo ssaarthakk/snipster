@@ -1,7 +1,58 @@
 # Progress
 
 ## Current phase
-Phase 7 – YouTube posting and autonomy (plan: docs/plans/2026-10-03-phase-7-posting-autonomy.md, ADR-0008, setup: docs/guides/youtube-setup.md). Done: the live uploads were verified by the user. Next: Phase 8 (the learning loop), planned first. Still to check in daily use: the first autonomous night and the startup entry (Task Manager → Startup apps).
+Phase 8 – the learning loop (plan: docs/plans/2026-10-03-phase-8-learning-loop.md, ADR-0009). Built and green; waiting for real stats. Next: Phase 9, speed (plan written, waiting for approval). Posting must be resumed for numbers to arrive. Phase 7 is done (commit 044ab72). Still to check in daily use: the first autonomous night and the startup entry (Task Manager → Startup apps).
+
+**Phase 8 built (2026-10-03), test-first.** Each behaviour's test was written and run red before the code.
+- **The stats pull** runs every 6 hours in the daemon.
+  - **What it reads:** each published Short's numbers over its first 7 Pacific days, via one YouTube Analytics `reports` query per video: views, engaged views, average view %, average view duration, likes and subscribers gained.
+  - **Timing:** a Short is first read on day 2, and its numbers are final on day 10 (the week plus YouTube's delay). After that it isn't read again. A Short with no rows once final is saved as zeros.
+  - **Not tracked:** Shorts kept private and published by hand in Studio.
+  - **Alerts:**
+    - a 403 `accessNotConfigured` asks you to enable the API;
+    - any other 403 asks you to reconnect the channel;
+    - an expired login raises the existing reconnect alert.
+  - **Checked live on 2026-10-03:** the existing `youtube.readonly` login reads Analytics, all six metrics work in one query, and the response matched the fixture's shape. No reconnect is needed.
+- **Labels:** over a niche's latest 60 final Shorts, the top quarter by average view % (ties broken by engaged views) are winners and the bottom quarter losers.
+- **The learner** works per connected channel.
+  - **When:** 20 or more final Shorts, a week since the niche's newest version, and 5 new final Shorts.
+    - It counts from the newest version, not the active one, so a rollback isn't undone by the next run.
+    - Learn now skips the wait but not the 20.
+    - It skips learning if fewer than 3 winners still have their files.
+  - **How:** one Claude call (`prompts/learn{,-system}.md`) gets:
+    - the active profile's patterns;
+    - each winner and loser, best first: title, hook text, spoken words from the render EDL, the design step's `why`, the creator, and the numbers.
+  - **The result:** a new active `style_versions` row with new patterns and notes, and the 3 examples from your winners (a loser as an example is sent back for repair). The pacing stays.
+  - It raises an alert.
+  - Runs queue one after another, so a Learn now during the weekly run still happens.
+- **The simplifier's review:** 5 bugs were fixed test-first:
+  - the starting profile's row counted every channel's Shorts;
+  - a rollback was undone within hours;
+  - Learn now was dropped while a run was going;
+  - fewer than 3 winners made Claude fail every 6 hours;
+  - one failing video blocked all stats and learning.
+  - Also, a quota 403 no longer says to reconnect.
+- **New jobs** use the active version (`styleFor`) and record it in `jobs.style_version`. The CLI and eval keep the checked-in profiles.
+- **Database migration 4:** `post_stats`, `style_versions` and `jobs.style_version`. It applied cleanly to a copy of the real database (now at version 5).
+- **API:**
+  - `GET /stats`: published Shorts with stats and labels, plus each niche's versions (the checked-in profile first in history) with their Shorts' average view %;
+  - `PUT /styles/:niche/active`: rollback;
+  - `POST /styles/:niche/learn`: 409 under 20 final Shorts.
+- **App: a Stats screen** with, per channel:
+  - Learn now;
+  - versions with "Use this version" and their notes;
+  - each Short's views, % watched, likes, subscribers gained, and its winner or loser badge.
+- **Differences from the plan:**
+  - The learn tests use inline Claude answers, as the Phase 4 profile tests do. A real `learn` fixture will be recorded once there are 20 final Shorts.
+  - There is no separate `GET /styles`: `/stats` carries the versions.
+- **Posting changes (the user's choice, 2026-10-03):**
+  - Posting is on or paused in one place: a switch at the top of Settings that saves at once and says what it means.
+  - The Posts screen only notes when posting is paused. The tray shows the status without a toggle.
+  - There are now 3 posting times per channel: 21:30, 02:30 and 06:30 IST (noon, 5 PM and 9 PM New York time while US daylight saving lasts). The presets use these.
+- **Found while building:** a daemon started by the dev app died silently when the app closed. This is likely the terminal's Windows job object; `detached: true` doesn't escape it.
+  - It was started again outside any terminal, via WMI with the login entry's command. The login entry itself starts it the same independent way after a reboot.
+  - A Phase 10 fix: the app starts the daemon like that too.
+- **An older note in this file** suggested about 30 data points and medians. The product plan's guardrail of 20 is used; raise `MIN_TO_LEARN` if the first versions look noisy.
 
 **Phase 7 built (2026-10-03), test-first.**
 - **7a, channels and posting:**
@@ -31,7 +82,7 @@ Phase 7 – YouTube posting and autonomy (plan: docs/plans/2026-10-03-phase-7-po
   - A daily summary comes after 21:00.
 - **After the first live run (2026-10-03, the user):** Shorts uploaded and published end to end.
   - **Source checks** now run every N hours (Settings, default 6) instead of every 30 min, plus once soon after the daemon starts, which catches up after the PC was off.
-  - **Start at login** (the user's choice, brought forward from Phase 9) is a Settings checkbox. It writes a value under HKCU `...\CurrentVersion\Run` that runs `conhost --headless <daemon's node> start.ts`.
+  - **Start at login** (the user's choice, brought forward from the hardening phase) is a Settings checkbox. It writes a value under HKCU `...\CurrentVersion\Run` that runs `conhost --headless <daemon's node> start.ts`.
     - `start.ts` starts the daemon detached with its log.
     - The entry is rewritten at each daemon start, so a Node update can't break it.
     - A failure raises an alert.
@@ -59,6 +110,20 @@ Phase 7 – YouTube posting and autonomy (plan: docs/plans/2026-10-03-phase-7-po
   - **"Other" sources** have no channel link: they're for links you paste yourself, and are never checked for new streams. The database stores them as '' because the column is NOT NULL. "Other (streamers)" and "Other (vtubers)" were added.
   - **YouTube frames for the cam box:** a segmented HLS format is now preferred, which jumps to the time. A single 4 GB YouTube file had hung the grab for more than 5 minutes; the same frame now takes 5 s. Temp cleanup retries on EBUSY.
   - **Avatar boxes:** drawn for Deme and Ironmouse. Neuro-sama and Zentreya stay without one (no fixed avatar spot, so the full frame is used). Bijou is to be retried now that YouTube frames load.
+- **More sources (after the commit, 2026-10-03):** 24 more, each checked for English streams with public VODs in the last 14 days. That makes 44 sources.
+  - **VTubers (18):**
+    - Hololive EN on YouTube: Mori Calliope, Takanashi Kiara, Ninomae Ina'nis, IRyS, Ouro Kronii, Hakos Baelz, Shiori Novella, Nerissa Ravencroft, FUWAMOCO, Elizabeth Rose Bloodflame, Gigi Murin, Cecilia Immergreen, Raora Panthera;
+    - Dokibird (YouTube);
+    - on Twitch: Shoto (shxtou), Henya the Genius, Sinder, Nyanners.
+  - **IRL/travel streamers on Twitch (6):** Robcdee, Jinnytty, JakenbakeLIVE, ExtraEmily, Marlon, Hachubby. They use the single-face layout. Face-follow cropping (cam-follow) is the planned fix for moving cameras, once Phase 8 numbers show IRL Shorts are worth it.
+  - **Left out:**
+    - Projekt Melody (18+);
+    - filian, Silvervale, Bao, Nimi, Juniper, Pippa (no VODs in 14 days);
+    - Fanum (VODs too short).
+  - The user draws the avatar boxes for these from VOD links. Until then they use the full-frame layout.
+- **The nightly limit counts per channel (2026-10-03, the user's choice):** at 1, each night clips one streamer and one VTuber stream, so both channels get daily uploads.
+  - Discovery checks only the sources of channels that still have room.
+  - The labels on Home and in Settings say "per channel, per night".
 - **Database migration 3:** channels, posts, alerts, the quota ledger, `jobs.origin` and `sources.external_id`. It applied cleanly to a copy of the real database, and every new route answered.
 - **Fixtures:** `fixtures/{youtube,twitch,feeds}` were written from the documented shapes. Replace them with recorded responses after the first live calls.
 - **Not done yet (needs you):** the Google and Twitch setup, connecting both channels, and the first live upload, which tests whether `publishAt` works before the audit. Telegram comes later.
@@ -88,7 +153,7 @@ Phase 7 – YouTube posting and autonomy (plan: docs/plans/2026-10-03-phase-7-po
   - Settings;
   - Startup checks.
 - **Video playback:** a `snipster-media://` protocol serves only `jobs/<12-hex>/shorts/NN.mp4|jpg`, with Range support for seeking. `webSecurity` stays on.
-- **Disk cleanup (user's choice, brought forward from Phase 9):**
+- **Disk cleanup (user's choice, brought forward from the hardening phase):**
   - A finished job's source video and audio (15–20 GB for a long stream) are deleted once every one of its Shorts is approved or rejected, or 7 days after it finished. The daemon checks hourly.
   - The Queue has a "Free space" button.
   - The Shorts, thumbnails, edit plans and analysis stay. Undecided Shorts keep the source until then, so they can still be fixed.
@@ -218,8 +283,10 @@ Other agencies and streamers have their own rules; check them per creator.
 - [x] Phase 5 – Review + judge: contact sheets, S10 patch loop, S11 judge as a safety gate (audience benchmark), hold queue data
 - [x] Phase 6 – App UI: home, queue, clips, sources, settings, startup checks; queue progress and log; facecam per piece
 - [x] Phase 7 – YouTube + daemon autonomy: OAuth, uploads, quota, RSS, nightly window, tray, notifications, start at login
-- [ ] Phase 8 – Learning loop: analytics, weekly style updates, rollback, stats
-- [ ] Phase 9 – Hardening: failure-table tests, disk policy (start at login was done in Phase 7)
+- [x] Phase 8 – Learning loop: analytics, weekly style updates, rollback, stats (built; first learning once 20 Shorts per channel have final stats)
+- [ ] Phase 9 – Speed: audio first, video only around the designed Shorts (plan: docs/plans/2026-10-03-phase-9-speed.md)
+- [ ] Phase 10 – Hardening: failure-table tests, the app starting the daemon outside its terminal (disk policy and start at login were done early)
+- [ ] Phase 11 – Standalone Windows app: installer, bundled tools, first-run worker setup (selling is a separate, later decision)
 
 ## Log
 - 2026-09-26: scaffolded the repo, tooling, guardrails, and Claude Code configuration.
@@ -283,9 +350,13 @@ Other agencies and streamers have their own rules; check them per creator.
   - The discovery transcript is cached across passes: about −55% Claude cost on discovery.
   - `pnpm snip benchmark`.
 - 2026-10-02: Phase 5 committed (1c55fca). Phase 6 built test-first: the daemon job runner, sources, decisions, settings, SSE, and six app screens.
+- 2026-10-03: Phase 8 built (ADR-0009, learned style versions).
+  - The stats pull, labels, the learner, rollback and the Stats screen.
+  - 24 more sources (Hololive EN, indie VTubers, IRL streamers).
+  - The nightly limit now counts per channel.
 - 2026-10-03: Phase 7 done (built test-first; the live uploads were verified by the user).
   - 7a posting, 7b discovery and the nightly window, 7c tray and alerts.
-  - Start at login, brought forward from Phase 9.
+  - Start at login, brought forward from the hardening phase.
   - 18 creator sources and 2 "Other" sources.
 - 2026-10-02: Phase 6 done.
   - The first real job (xQc, 3 h) ran end to end in the app.

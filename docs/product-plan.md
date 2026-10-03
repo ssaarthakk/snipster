@@ -429,6 +429,11 @@ Rubric (each scored 1–5): hook in the first 2 s, standalone clarity, payoff, v
 - Label clips: the top 25% are winners and the bottom 25% losers (by average view percentage first, then views).
 - Claude reads the winners' and losers' transcripts, EDL intents and titles. It writes a new **style profile** + **prompt examples**, saved as a new `style_versions` row.
 - Guardrail: a new style version replaces the old one only if it's based on ≥ 20 posted clips. Old versions are kept for rollback.
+- **As built (Phase 8, 2026-10-03, ADR-0009):**
+  - **Stats:** each Short's numbers cover its first 7 Pacific days. They're read every 6 hours from day 2 and are final at day 10. Engaged views break ties.
+  - **Learning:** weekly per channel, from 20 final Shorts (the latest 60). Claude rewrites the patterns, notes and examples; the pacing stays.
+  - **New jobs** use the active version.
+  - **Stats screen:** rollback and Learn now.
 
 ---
 
@@ -584,6 +589,7 @@ The rules are an algorithm, so code computes the default shot plan from shots, f
    - Media is served through a custom `snipster-media://` protocol limited to the jobs folder. `webSecurity` is never turned off.
 4. **Sources:** add a channel, mark it **allowed**, and add a rights note and a niche description.
 5. **Stats:** posted clips with views and retention; the current style profile; style history with rollback; Claude calls per day.
+   *As built (Phase 8):* per channel, each published Short's first-week numbers with a winner or loser badge, and the style versions with their notes, their Shorts' average view %, Use this version, and Learn now. Claude calls per day aren't shown.
 6. **Settings:** clips per episode, post limit per day, posting slots, model and effort per step, caption fonts, disk policy, nightly window.
 *As built (Phase 6):*
 - **Home:** a link plus an allowed source, then Clip it. Autonomous mode comes in Phase 7.
@@ -630,7 +636,9 @@ Each phase gets a one-page plan (`/plan-feature`), is built test-first for pure 
 | 6 | App UI | Home, queue, clips, sources, settings, startup-check screen (through the daemon API) |
 | 7 | YouTube + daemon autonomy | OAuth, upload scheduling, quota ledger, RSS sources, nightly window, tray, kill switch, notifications |
 | 8 | Learning loop | Analytics pulls, weekly style updates, rollback, stats screen |
-| 9 | Hardening | §11 failure-table tests, disk policy, start at login |
+| 9 | Speed | Audio-only download first; moments found from text; only the video around the designed Shorts downloaded and aligned to the audio (plan: docs/plans/2026-10-03-phase-9-speed.md) |
+| 10 | Hardening | §11 failure-table tests; disk policy and start at login (both done early); the app starts the daemon outside its terminal |
+| 11 | Standalone Windows app | Installer and Start menu entry, bundled tools, worker set up on first run, no dev terminal; for your own use (selling is a separate, later decision) |
 
 **Phase 0 deliverables:**
 - `shared` schemas: job, step state, settings.

@@ -17,6 +17,7 @@ import {
   SettingsSchema,
   SourceSchema,
   SourcesResponseSchema,
+  StatsResponseSchema,
   StatusResponseSchema,
 } from '@snipster/shared';
 import type { DaemonCalls } from '../preload/api.ts';
@@ -67,6 +68,13 @@ export function daemonCalls(daemonEntry: string): DaemonCalls {
     alerts: async () => AlertsResponseSchema.parse(await call('GET', '/alerts')).alerts,
     dismissAlert: async (id) => {
       await call('POST', `/alerts/${id}/dismiss`);
+    },
+    stats: async () => StatsResponseSchema.parse(await call('GET', '/stats')),
+    setActiveStyle: async (niche, versionId) => {
+      await call('PUT', `/styles/${encodeURIComponent(niche)}/active`, { versionId });
+    },
+    learnNow: async (niche) => {
+      await call('POST', `/styles/${encodeURIComponent(niche)}/learn`);
     },
   };
 }

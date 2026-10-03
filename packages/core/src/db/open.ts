@@ -64,6 +64,21 @@ const MIGRATIONS: readonly string[] = [
    CREATE TABLE quota (day TEXT PRIMARY KEY, uploads INTEGER NOT NULL, units INTEGER NOT NULL);
    ALTER TABLE jobs ADD COLUMN origin TEXT NOT NULL DEFAULT 'manual';
    ALTER TABLE sources ADD COLUMN external_id TEXT;`,
+  // Phase 8: each posted Short's first-week stats, the style versions learned from them, and the
+  // version each job was designed with (null: the checked-in profile).
+  `CREATE TABLE post_stats (
+     post_id TEXT PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+     value TEXT NOT NULL
+   );
+   CREATE TABLE style_versions (
+     id TEXT PRIMARY KEY,
+     niche TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     based_on INTEGER NOT NULL,
+     active INTEGER NOT NULL,
+     profile TEXT NOT NULL
+   );
+   ALTER TABLE jobs ADD COLUMN style_version TEXT;`,
 ];
 
 function migrate(db: DatabaseSync): void {

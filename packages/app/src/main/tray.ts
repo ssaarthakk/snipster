@@ -1,5 +1,5 @@
 // The tray (Phase 7, product-plan §10): closing the window keeps Snipster in the tray; the menu shows
-// whether posting runs, pauses or resumes it (the kill switch), opens the window, or quits. Quitting
+// whether posting is on (the switch itself is in Settings), opens the window, or quits. Quitting
 // closes only the app: the daemon keeps clipping and posting.
 import { join } from 'node:path';
 import { app, Menu, Notification, nativeImage, Tray } from 'electron';
@@ -12,21 +12,12 @@ type TrayDeps = {
   readonly quit: () => void;
 };
 
+// Whether posting is on; it is turned on and off in Settings only.
 async function postingMenu(calls: DaemonCalls) {
   try {
-    const settings = await calls.settings();
-    const { paused } = settings.posting;
-    return [
-      { label: paused ? 'Posting is paused' : 'Posting is on', enabled: false },
-      {
-        label: paused ? 'Resume posting' : 'Pause posting',
-        click: () =>
-          void calls.saveSettings({
-            ...settings,
-            posting: { ...settings.posting, paused: !paused },
-          }),
-      },
-    ];
+    const { paused } = (await calls.settings()).posting;
+    const label = paused ? 'Posting is paused (turn it on in Settings)' : 'Posting is on';
+    return [{ label, enabled: false }];
   } catch {
     return [{ label: 'Snipster daemon is not answering', enabled: false }];
   }

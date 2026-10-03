@@ -28,7 +28,7 @@ import {
   videoState,
 } from '@snipster/core';
 import type { GoogleClient, Post } from '@snipster/shared';
-import { raise } from './alerts.ts';
+import { type Notify, raise, type WebDeps } from './alerts.ts';
 import type { PosterDeps } from './poster.ts';
 import { type ShortInfo, shortKey } from './posting-data.ts';
 
@@ -47,10 +47,10 @@ function quotaLeft(deps: PosterDeps) {
   return { uploads: UPLOADS_PER_DAY - used.uploads, units: UNITS_PER_DAY - used.units };
 }
 
-const changed = (deps: PosterDeps, what: 'posts' | 'channels') =>
+const changed = (deps: Notify, what: 'posts' | 'channels') =>
   deps.publish({ type: 'changed', what });
 
-async function freshToken(deps: PosterDeps, client: GoogleClient, niche: string) {
+async function freshToken(deps: WebDeps, client: GoogleClient, niche: string) {
   const refresh = channelToken(deps.db, niche);
   if (!refresh) {
     return null;
@@ -73,7 +73,7 @@ async function freshToken(deps: PosterDeps, client: GoogleClient, niche: string)
 }
 
 // One access token per channel per run; null when the channel can't be used now.
-function tokens(deps: PosterDeps, client: GoogleClient) {
+export function tokens(deps: WebDeps, client: GoogleClient) {
   const cache = new Map<string, Promise<string | null>>();
   return (niche: string) => {
     const known = cache.get(niche) ?? freshToken(deps, client, niche);

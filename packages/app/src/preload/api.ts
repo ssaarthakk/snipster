@@ -11,6 +11,7 @@ import type {
   Settings,
   Source,
   SourceInput,
+  StatsResponse,
   StatusResponse,
   TwitchClient,
 } from '@snipster/shared';
@@ -46,6 +47,12 @@ export type DaemonCalls = {
   readonly cancelPost: (id: string) => Promise<Post>;
   readonly alerts: () => Promise<Alert[]>;
   readonly dismissAlert: (id: number) => Promise<void>;
+  // Phase 8: posted Shorts' stats and the style versions learned from them.
+  readonly stats: () => Promise<StatsResponse>;
+  // Makes a learned version the niche's style (null: back to the checked-in profile).
+  readonly setActiveStyle: (niche: string, versionId: string | null) => Promise<void>;
+  // Starts learning now; the result arrives as an alert.
+  readonly learnNow: (niche: string) => Promise<void>;
 };
 
 // The only surface the renderer gets. Keep it typed and small.

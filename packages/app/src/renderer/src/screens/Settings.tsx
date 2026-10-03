@@ -7,7 +7,7 @@ import {
 import { useState } from 'react';
 import { Button, ErrorText, Field, inputClass, Loaded } from '../components/ui.tsx';
 import { errorText, updateSettings, useLoad } from '../lib/use-load.ts';
-import { NightlyWindow, PostingSettings } from './SettingsPosting.tsx';
+import { NightlyWindow, PostingSettings, PostingSwitch } from './SettingsPosting.tsx';
 
 const STEPS: readonly [ClaudeStep, string][] = [
   ['discover', 'Find moments (3 passes over the transcript)'],
@@ -56,7 +56,7 @@ function SettingsForm({ initial }: { readonly initial: AppSettings }) {
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
     try {
-      // Pause (tray, Posts) and autonomous mode (Home) are changed elsewhere: keep their latest.
+      // The posting switch (above) and autonomous mode (Home) save at once: keep their latest.
       const saved = await updateSettings((current) => ({
         ...settings,
         posting: { ...settings.posting, paused: current.posting.paused },
@@ -81,6 +81,7 @@ function SettingsForm({ initial }: { readonly initial: AppSettings }) {
   );
   return (
     <div className="max-w-3xl space-y-6">
+      <PostingSwitch initial={initial.posting.paused} />
       <datalist id="models">
         <option value="opus" />
         <option value="sonnet" />

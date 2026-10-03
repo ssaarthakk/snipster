@@ -7,4 +7,7 @@
 - `youtube/`, `twitch/`, `feeds/`: YouTube Data API, Twitch Helix and YouTube RSS responses.
   First written from the documented response shapes (2026-10-03, Phase 7, before any live call);
   replace each with a recorded response once the real API has answered it.
+  `youtube/analytics-*.json` (Phase 8): `analytics-video.json` has the same shape as a live
+  Analytics answer recorded on 2026-10-03 (same column names and order); its numbers are invented.
+  `analytics-forbidden.json` and `analytics-disabled.json` follow Google's documented error shape.
 - `golden/`: expected render outputs (durations, frame hashes). Human-managed; Claude must not edit.

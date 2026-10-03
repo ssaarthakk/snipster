@@ -4,10 +4,12 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import {
   type AnalyzedReference,
+  activeStyleVersion,
   buildProfile,
   listChannel,
   measureReference,
@@ -45,6 +47,14 @@ export const listNiches = (): string[] =>
 
 export const readProfile = (niche: string): Promise<StyleProfile> =>
   readJson(join(stylesDir, `${NicheSchema.parse(niche)}.profile.json`), StyleProfileSchema);
+
+// The style a niche's new jobs use: its active learned version (Phase 8), or the checked-in profile.
+export async function styleFor(db: DatabaseSync, niche: string) {
+  const version = activeStyleVersion(db, niche);
+  return version
+    ? { profile: version.profile, versionId: version.id }
+    : { profile: await readProfile(niche), versionId: null };
+}
 
 // Each clip channel's latest Shorts with their views, in channel order (the style profile and the
 // judge benchmark both start here).

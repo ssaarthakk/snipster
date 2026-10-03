@@ -10,6 +10,7 @@ import {
   pipelineSteps,
   readSettings,
   runProcess,
+  setJobStyleVersion,
 } from '@snipster/core';
 import type { Job, Settings, Source } from '@snipster/shared';
 import { type Notify, raise } from './alerts.ts';
@@ -18,7 +19,7 @@ import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
 import { dataDir, jobDirOf, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
-import { readProfile } from './style.ts';
+import { styleFor } from './style.ts';
 import { failedJobMessage } from './summary.ts';
 
 // A steady check so a job requeued after a usage limit starts even if nothing else wakes it.
@@ -40,19 +41,17 @@ function logTo(job: Job, publish: Notify['publish']) {
 }
 
 // The job's pipeline, with each step's start, end and progress reported to the app.
-async function reportingSteps(
-  job: Job,
-  source: Source,
-  settings: Settings,
-  publish: Notify['publish'],
-) {
+async function reportingSteps(job: Job, source: Source, settings: Settings, notify: Notify) {
+  const { db, publish } = notify;
   const log = logTo(job, publish);
   let current = '';
   const progress = throttle((fraction: number | null, detail: string) => {
     publish({ type: 'progress', jobId: job.id, step: current, fraction, detail });
   }, PROGRESS_MS);
   const ctx = { run: runProcess, workerDir, ytDlp, log, progress };
-  const style = await readProfile(source.niche);
+  // The niche's active style version; the job remembers it for the Stats screen.
+  const { profile: style, versionId } = await styleFor(db, source.niche);
+  setJobStyleVersion(db, job.id, versionId);
   const steps = await pipelineSteps(job.url, ctx, { cam: source.cam, style, settings });
   return logSteps(steps, {
     log,
@@ -67,7 +66,7 @@ export function startJobs(notify: Notify): () => void {
   const runner = createRunner({
     db,
     jobDir: (job) => jobDirOf(job.url),
-    stepsFor: (job, source, settings) => reportingSteps(job, source, settings, publish),
+    stepsFor: (job, source, settings) => reportingSteps(job, source, settings, notify),
     notify: (job) => {
       publish({ type: 'job', job });
       if (job.status === 'failed') {

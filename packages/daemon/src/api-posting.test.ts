@@ -15,6 +15,7 @@ const deps = (): ApiDeps => ({
   wake: () => {},
   connect: async (niche) => `https://accounts.google.com/x?niche=${niche}`,
   settingsSaved: () => {},
+  learn: () => {},
 });
 
 const call = (d: ApiDeps, method: string, path: string, body?: unknown) => {

@@ -18,6 +18,8 @@ export type ApiDeps = {
   readonly connect: (niche: string) => Promise<string>;
   // Settings were saved (the daemon keeps its Windows login entry in line with them).
   readonly settingsSaved: (settings: Settings) => void;
+  // Learn now (Stats screen): starts learning a niche's style; the result arrives as an alert.
+  readonly learn: (niche: string) => void;
 };
 
 export type ApiRequest = {

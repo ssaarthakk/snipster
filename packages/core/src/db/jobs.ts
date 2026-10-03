@@ -25,12 +25,15 @@ export function insertJob(db: DatabaseSync, job: NewJob): Job {
   return getJob(db, job.id);
 }
 
-// Jobs found automatically that haven't started yet (discovery keeps at most a night's worth).
-export function pendingAutoJobs(db: DatabaseSync): number {
-  const row = db
-    .prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'pending' AND origin = 'auto'")
-    .get();
-  return Number(row?.n ?? 0);
+// Found streams waiting to start, per channel niche (discovery keeps at most a night's worth each).
+export function pendingAutoJobs(db: DatabaseSync): Map<string, number> {
+  const rows = db
+    .prepare(
+      `SELECT s.niche AS niche, COUNT(*) AS n FROM jobs j JOIN sources s ON s.id = j.source_id
+       WHERE j.status = 'pending' AND j.origin = 'auto' GROUP BY s.niche`,
+    )
+    .all();
+  return new Map(rows.map((row) => [String(row.niche), Number(row.n)]));
 }
 
 // The newest job for a video, so discovery never queues it twice.
@@ -61,6 +64,18 @@ export function setStepState(db: DatabaseSync, id: string, step: string, state: 
 
 export function setJobStatus(db: DatabaseSync, id: string, status: Status): void {
   db.prepare('UPDATE jobs SET status = ? WHERE id = ?').run(status, id);
+}
+
+// The style version a job was designed with (null: the checked-in profile), for the Stats screen.
+export function setJobStyleVersion(db: DatabaseSync, id: string, version: string | null): void {
+  db.prepare('UPDATE jobs SET style_version = ? WHERE id = ?').run(version, id);
+}
+
+export function jobStyleVersions(db: DatabaseSync): Map<string, string | null> {
+  const rows = db.prepare('SELECT id, style_version FROM jobs').all();
+  return new Map(
+    rows.map((row) => [String(row.id), row.style_version ? String(row.style_version) : null]),
+  );
 }
 
 // The queue: jobs you started first, then (when `allowAuto`) ones found automatically; oldest first.

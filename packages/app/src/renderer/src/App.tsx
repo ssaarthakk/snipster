@@ -8,12 +8,14 @@ import { Posts } from './screens/Posts.tsx';
 import { Queue } from './screens/Queue.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { Sources } from './screens/Sources.tsx';
+import { Stats } from './screens/Stats.tsx';
 
 const SCREENS = [
   ['home', 'Home'],
   ['queue', 'Queue'],
   ['clips', 'Clips'],
   ['posts', 'Posts'],
+  ['stats', 'Stats'],
   ['sources', 'Sources'],
   ['channels', 'Channels'],
   ['alerts', 'Alerts'],
@@ -48,6 +50,7 @@ export function App() {
         {screen === 'queue' && <Queue />}
         {screen === 'clips' && <Clips />}
         {screen === 'posts' && <Posts />}
+        {screen === 'stats' && <Stats />}
         {screen === 'sources' && <Sources />}
         {screen === 'channels' && <Channels />}
         {screen === 'alerts' && <Alerts />}

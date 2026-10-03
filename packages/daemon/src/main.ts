@@ -14,9 +14,10 @@ import { youtubeCheck } from './api-channels.ts';
 import { startConnect } from './connect.ts';
 import { createEventHub, type EventHub, serveEvents } from './events.ts';
 import { startJobs } from './job-runtime.ts';
+import { createLearner } from './learner.ts';
 import { syncLoginItem } from './login-item.ts';
 import { startLoops } from './loops.ts';
-import { dataDir, workerDir, ytDlp } from './paths.ts';
+import { dataDir, jobDirOf, workerDir, ytDlp } from './paths.ts';
 import { listNiches } from './style.ts';
 
 async function isRunning(info: DaemonInfo): Promise<boolean> {
@@ -90,12 +91,19 @@ async function main(): Promise<void> {
   // Clipping runs for hours: below-normal priority (inherited by ffmpeg, yt-dlp and the worker)
   // keeps the PC responsive while it does.
   setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
-  mkdirSync(dataDir(), { recursive: true });
+  // The data folder, and its logs folder for the learner's Claude runs.
+  mkdirSync(join(dataDir(), 'logs'), { recursive: true });
   const db = openDb(join(dataDir(), 'snipster.db'));
   const hub = createEventHub();
   // What the background work shares: alerts, events, and web APIs over fetch.
   const base = { db, now: () => new Date(), publish: hub.publish, http: fetch };
   const tools = { run: runProcess, workerDir, ytDlp, log: () => {} };
+  const learn = createLearner({
+    ...base,
+    run: runProcess,
+    jobDir: (job) => jobDirOf(job.url),
+    logDir: join(dataDir(), 'logs'),
+  });
   const deps: ApiDeps = {
     db,
     token: randomBytes(24).toString('hex'),
@@ -110,9 +118,15 @@ async function main(): Promise<void> {
     wake: startJobs(base),
     connect: async (niche) => (await startConnect(base, niche)).authUrl,
     settingsSaved: (settings) => keepLoginItem(base, settings.startAtLogin),
+    learn: (niche) => {
+      learn({ niche, force: true }).catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        raise(base, `style-${niche}`, `Couldn't learn a new ${niche} style: ${message}`);
+      });
+    },
   };
   keepLoginItem(base, readSettings(db).startAtLogin);
-  startLoops(base, deps.wake);
+  startLoops(base, deps.wake, learn);
   const server = createServer((request, response) => {
     void respond(request, response, deps, hub);
   });

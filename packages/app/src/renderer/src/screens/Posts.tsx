@@ -2,7 +2,7 @@ import type { Post, PostState } from '@snipster/shared';
 import { useState } from 'react';
 import { Button, ErrorText, Loaded } from '../components/ui.tsx';
 import { slotTime, useLiveLoad } from '../lib/use-live.ts';
-import { errorText, updateSettings, useLoad } from '../lib/use-load.ts';
+import { errorText, useLoad } from '../lib/use-load.ts';
 
 const STATE: Record<PostState, readonly [label: string, className: string]> = {
   scheduled: ['scheduled', 'bg-neutral-700 text-neutral-100'],
@@ -44,38 +44,14 @@ function PostRow({ post, onCancel }: { readonly post: Post; readonly onCancel: (
 const fetchPosts = () => window.api.posts();
 const fetchSettings = () => window.api.settings();
 
-// The kill switch: Shorts are still made, nothing is uploaded.
-function PauseToggle() {
-  const { load, set } = useLoad(fetchSettings);
-  const [error, setError] = useState<string | null>(null);
-  const toggle = async (paused: boolean) => {
-    try {
-      const saved = await updateSettings((current) => ({
-        ...current,
-        posting: { ...current.posting, paused },
-      }));
-      set(() => saved);
-    } catch (e) {
-      setError(errorText(e));
-    }
-  };
-  return (
-    <Loaded load={load}>
-      {(settings) => (
-        <div className="space-y-1">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={settings.posting.paused}
-              onChange={(e) => void toggle(e.target.checked)}
-            />
-            Pause posting (Shorts are still made; nothing is uploaded)
-          </label>
-          <ErrorText message={error} />
-        </div>
-      )}
-    </Loaded>
-  );
+// Posting is turned on and off in Settings; this only says when it is off.
+function PausedNote() {
+  const { load } = useLoad(fetchSettings);
+  return load.kind === 'ready' && load.data.posting.paused ? (
+    <p className="rounded-lg border border-amber-700 bg-amber-950/40 px-4 py-2 text-amber-200 text-sm">
+      Posting is paused: nothing is uploaded. Turn it on in Settings.
+    </p>
+  ) : null;
 }
 
 export function Posts() {
@@ -103,7 +79,7 @@ export function Posts() {
         );
         return (
           <div className="space-y-6">
-            <PauseToggle />
+            <PausedNote />
             <ErrorText message={error} />
             <section className="space-y-2">
               <h3 className="font-medium">Upcoming</h3>

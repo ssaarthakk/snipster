@@ -140,12 +140,44 @@ describe('discoveryTick', () => {
     });
   };
 
-  it('queues at most the nightly number, the newest stream of each creator first', async () => {
+  it('queues the nightly number for each channel, so both channels get a stream', async () => {
     const { db, deps } = setup({ perNight: 1 });
     addYouTube(db);
     await discoveryTick(deps);
-    // The YouTube stream (2026-10-02) is newer than xQc's (2026-10-01).
+    expect(
+      listJobs(db)
+        .map((j) => j.url)
+        .sort(),
+    ).toEqual([
+      'https://www.twitch.tv/videos/2882100152',
+      'https://www.youtube.com/watch?v=finished001',
+    ]);
+  });
+
+  it('queues the newest stream of each creator first within a channel', async () => {
+    const { db, deps } = setup({ perNight: 1 });
+    writeSecret(db, 'google', { clientId: 'c', clientSecret: 's' });
+    saveChannel(db, { niche: 'vtubers', channelId: 'UCmine', title: 'Mine', refreshToken: 'r' });
+    saveSource(db, {
+      name: 'xQc on YouTube',
+      channelUrl: 'https://www.youtube.com/@y',
+      niche: 'streamers',
+      allowed: true,
+      cam: null,
+    });
+    await discoveryTick(deps);
+    // The YouTube stream (2026-10-02) is newer than xQc's Twitch one (2026-10-01).
     expect(listJobs(db).map((j) => j.url)).toEqual(['https://www.youtube.com/watch?v=finished001']);
+  });
+
+  it('checks only the channels that still have room tonight', async () => {
+    const { db, deps, requests } = setup({ perNight: 1 });
+    await discoveryTick(deps);
+    addYouTube(db);
+    const before = requests.length;
+    await discoveryTick(deps);
+    expect(requests.slice(before).some((r) => r.url.host.endsWith('twitch.tv'))).toBe(false);
+    expect(jobForUrl(db, 'https://www.youtube.com/watch?v=finished001')).not.toBeNull();
   });
 
   it('checks nothing while the queue already holds a night of found streams', async () => {

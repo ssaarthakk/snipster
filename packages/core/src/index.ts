@@ -14,12 +14,14 @@ export {
   insertJob,
   jobExists,
   jobForUrl,
+  jobStyleVersions,
   listJobs,
   nextPendingJob,
   pendingAutoJobs,
   requeueStoppedJobs,
   setJobFreed,
   setJobStatus,
+  setJobStyleVersion,
   setStepState,
 } from './db/jobs.ts';
 export { openDb } from './db/open.ts';
@@ -34,6 +36,13 @@ export {
   setSourceExternalId,
   sourceExternalId,
 } from './db/sources.ts';
+export { listPostStats, savePostStats } from './db/stats.ts';
+export {
+  activeStyleVersion,
+  addStyleVersion,
+  listStyleVersions,
+  setActiveStyle,
+} from './db/styles.ts';
 export {
   finishedVods,
   type TwitchAuth,
@@ -64,6 +73,9 @@ export { freeSourceFiles } from './jobs/free.ts';
 export type { Step } from './jobs/manifest.ts';
 export { runSteps } from './jobs/run-steps.ts';
 export { readJson } from './json-file.ts';
+export { LEARN_POOL, labelPosts, shouldLearn } from './learn/label.ts';
+export { type LearnShort, learnStyle } from './learn/learn.ts';
+export { statsWindow } from './learn/window.ts';
 export { runClaudeCli } from './llm/claude-cli.ts';
 export { clock } from './moments/tagged-transcript.ts';
 export { clipSteps, jobIdFor, pipelineSteps, referenceSteps } from './pipeline.ts';
@@ -77,11 +89,13 @@ export {
 export { inWindow, localDate, localZone, pacificDay } from './posting/time.ts';
 export { type Runner, runProcess, startProcess } from './proc.ts';
 export { BENCHMARK_FILE, benchmarkJudgeStep } from './steps/benchmark.ts';
+export { intentFile } from './steps/design.ts';
 export { previewFile, previewsStep } from './steps/previews.ts';
 export { edlFile, latestShorts, renderedShorts, shortFile } from './steps/shorts.ts';
 export { listChannel, pickBenchmark, pickReferences } from './style/list.ts';
 export { measureReference } from './style/measure.ts';
 export { type AnalyzedReference, buildProfile } from './style/profile.ts';
+export { videoStats } from './youtube/analytics.ts';
 export { accessToken, authUrl, exchangeCode, pkce } from './youtube/oauth.ts';
 export { type Credit, uploadVideo, videoResource } from './youtube/upload.ts';
 export {

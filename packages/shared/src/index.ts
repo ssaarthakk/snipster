@@ -139,6 +139,19 @@ export {
 } from './settings.ts';
 export { type Source, type SourceInput, SourceInputSchema, SourceSchema } from './source.ts';
 export {
+  ActiveStyleRequestSchema,
+  type Label,
+  MIN_TO_LEARN,
+  type PostStats,
+  PostStatsSchema,
+  type StatsResponse,
+  StatsResponseSchema,
+  type StatsRow,
+  type StyleVersion,
+  StyleVersionSchema,
+  type VersionSummary,
+} from './stats.ts';
+export {
   type Measures,
   NicheSchema,
   type Reference,

@@ -88,8 +88,11 @@ export const DaemonEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('job'), job: JobSchema }),
   z.object({ type: z.literal('log'), jobId: z.string(), line: z.string() }),
   StepProgressSchema.extend({ type: z.literal('progress'), jobId: z.string() }),
-  // Channels, posts or alerts changed: screens showing them load them again.
-  z.object({ type: z.literal('changed'), what: z.enum(['channels', 'posts', 'alerts']) }),
+  // Channels, posts, alerts or stats changed: screens showing them load them again.
+  z.object({
+    type: z.literal('changed'),
+    what: z.enum(['channels', 'posts', 'alerts', 'stats']),
+  }),
   // A new alert, for a desktop notification.
   z.object({ type: z.literal('alert'), alert: AlertSchema }),
 ]);
