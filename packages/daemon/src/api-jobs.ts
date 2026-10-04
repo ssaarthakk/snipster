@@ -20,6 +20,7 @@ import {
   CreateJobRequestSchema,
   DecisionRequestSchema,
   type JobLog,
+  MediaSchema,
   SourceInfoSchema,
 } from '@snipster/shared';
 import { error, type Handler, ok, withBody } from './api-http.ts';
@@ -93,11 +94,15 @@ export const jobLog: Handler = async (deps, _body, [jobId = '']) => {
   }
   const dir = jobDirIn(deps, getJob(deps.db, jobId));
   const log = await readIfExists(join(dir, 'logs', 'job.log'));
+  // A link's job knows its length from the audio (Phase 9), a local file's from the video.
+  const media = await readIfExists(join(dir, 'media.json'));
   const probe = await readIfExists(join(dir, 'probe.json'));
-  const body: JobLog = {
-    lines: log ? log.trimEnd().split('\n').slice(-LOG_LINES) : [],
-    durationS: probe ? SourceInfoSchema.parse(JSON.parse(probe)).durationS : null,
-  };
+  const durationS = media
+    ? MediaSchema.parse(JSON.parse(media)).durationS
+    : probe
+      ? SourceInfoSchema.parse(JSON.parse(probe)).durationS
+      : null;
+  const body: JobLog = { lines: log ? log.trimEnd().split('\n').slice(-LOG_LINES) : [], durationS };
   return ok(body);
 };
 

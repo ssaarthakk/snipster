@@ -86,9 +86,22 @@ export const SignalsSchema = z.object({
       loudnessLufs: z.number().nullable(),
       wordsPerSecond: z.number(),
       speakerSwitch: z.boolean(),
-      smile: z.number(),
-      surprise: z.number(),
     }),
   ),
 });
 export type Signals = z.infer<typeof SignalsSchema>;
+
+// media.json (Phase 9, sections mode): the source's length, known from its audio before any video
+// is downloaded.
+export const MediaSchema = z.object({ durationS: z.number() });
+export type Media = z.infer<typeof MediaSchema>;
+
+// video/index.json: the video files a job has, each with the source times it covers. A link's job
+// downloads only the stretches its Shorts can use; a local file (or the eval) has one entry for the
+// whole source.mp4.
+export const VideoIndexSchema = z.object({
+  // Empty when no Short was designed (no video needed).
+  sections: z.array(z.object({ file: z.string(), start: z.number(), end: z.number() })),
+});
+export type VideoIndex = z.infer<typeof VideoIndexSchema>;
+export type VideoSection = VideoIndex['sections'][number];

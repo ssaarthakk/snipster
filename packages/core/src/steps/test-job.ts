@@ -20,8 +20,6 @@ export async function jobWithAnalysis(rows: readonly Row[]): Promise<string> {
       loudnessLufs: -20,
       wordsPerSecond: 2,
       speakerSwitch: false,
-      smile: 0,
-      surprise: 0,
     })),
   });
   await writeJson(join(dir, 'audio_events.json'), { events: [] });

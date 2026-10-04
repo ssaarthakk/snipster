@@ -37,6 +37,8 @@ function jobDir() {
   const dir = mkdtempSync(join(tmpdir(), 'snipster-camfind-'));
   dirs.push(dir);
   mkdirSync(join(dir, 'shorts'));
+  const probe = { durationS: 18_000, width: 1920, height: 1080, fps: 60, reencoded: false };
+  writeFileSync(join(dir, 'probe.json'), JSON.stringify(probe));
   return dir;
 }
 
@@ -46,6 +48,22 @@ const spans = [
 ];
 
 describe('scanCams', () => {
+  it('reads the spans from the downloaded section that holds them (Phase 9)', async () => {
+    const { run, calls } = fakeWorker();
+    const dir = jobDir();
+    mkdirSync(join(dir, 'video'));
+    const sections = [{ file: 'video/00.mp4', start: 4100, end: 4400 }];
+    writeFileSync(join(dir, 'video', 'index.json'), JSON.stringify({ sections }));
+    const samples = await scanCams(stepContext(run), dir, '01', spans);
+    expect(calls[0]?.at(-3)).toBe(join(dir, 'video', '00.mp4'));
+    const sent = JSON.parse(readFileSync(calls[0]?.at(-2) ?? '', 'utf8')) as { spans: unknown };
+    expect(sent.spans).toEqual([
+      { start: 45.4, end: 60 },
+      { start: 70, end: 86 },
+    ]);
+    expect(samples.map((s) => s.t)).toEqual([4145.4, 4170]);
+  });
+
   it('scans the Short’s source spans for the facecam', async () => {
     const { run, calls } = fakeWorker();
     const samples = await scanCams(stepContext(run), jobDir(), '02', spans);

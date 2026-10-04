@@ -25,14 +25,14 @@ describe('progressView', () => {
   });
 
   it('shows the running step’s own progress and where it is in the pipeline', () => {
-    const live = { step: 'fetch', fraction: 0.4, detail: '4.0 of 10.0 GB' };
-    const view = progressView(job({ fetch: runningSince(5) }), null, live, NOW);
+    const live = { step: 'fetch-audio', fraction: 0.4, detail: '0.2 of 0.6 GB' };
+    const view = progressView(job({ 'fetch-audio': runningSince(5) }), null, live, NOW);
     expect(view).toMatchObject({
-      step: 'fetch',
+      step: 'fetch-audio',
       index: 1,
       count: STEP_COSTS.length,
       stepFraction: 0.4,
-      stepDetail: '4.0 of 10.0 GB',
+      stepDetail: '0.2 of 0.6 GB',
       leftS: null,
     });
   });

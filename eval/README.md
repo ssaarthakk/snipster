@@ -5,7 +5,7 @@ The eval measures clip quality by **your ratings** (product-plan §13):
 1. Add videos to `set.json`.
 2. Run `pnpm eval`. Each video goes through ranking, and each candidate gets a plain 720p preview.
 3. Run `pnpm eval judge`. Open the printed local URL and rate each clip Good / OK / Bad. Clips appear in time order without scores, so the ranking can't bias you.
-4. Run `pnpm eval` again. The report lands in `reports/<date>.md`.
+4. Run `pnpm eval` again. The report lands in `reports/<date>.md`. `pnpm eval <id> <id>` runs only those videos (ids from `set.json`).
 
 `set.json`:
 

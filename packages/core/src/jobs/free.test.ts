@@ -24,6 +24,16 @@ describe('freeSourceFiles', () => {
     }
   });
 
+  it("deletes a link's audio download and its downloaded video sections (Phase 9)", async () => {
+    await mkdir(join(jobDir, 'video'));
+    await writeFile(join(jobDir, 'source-audio.m4a'), 'x'.repeat(600));
+    await writeFile(join(jobDir, 'video', '00.mp4'), 'x'.repeat(500));
+    await writeFile(join(jobDir, 'video', 'index.json'), 'x'.repeat(20));
+    expect(await freeSourceFiles(jobDir)).toBe(1120);
+    expect(existsSync(join(jobDir, 'video'))).toBe(false);
+    expect(existsSync(join(jobDir, 'source-audio.m4a'))).toBe(false);
+  });
+
   it('keeps the finished Shorts and the small analysis files', async () => {
     await mkdir(join(jobDir, 'shorts'));
     const kept = ['shorts/01.mp4', 'shorts/01.jpg', 'shorts/judged.json', 'transcript.json'];

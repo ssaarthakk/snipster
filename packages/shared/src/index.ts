@@ -9,6 +9,8 @@ export {
   type Faces,
   FacesSchema,
   type FaceTrack,
+  type Media,
+  MediaSchema,
   type Shots,
   ShotsSchema,
   type Signals,
@@ -17,6 +19,9 @@ export {
   SourceInfoSchema,
   type SpeakerMap,
   SpeakerMapSchema,
+  type VideoIndex,
+  VideoIndexSchema,
+  type VideoSection,
 } from './analysis.ts';
 export {
   AlertsResponseSchema,

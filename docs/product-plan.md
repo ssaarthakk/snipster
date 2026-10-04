@@ -638,7 +638,8 @@ Each phase gets a one-page plan (`/plan-feature`), is built test-first for pure 
 | 8 | Learning loop | Analytics pulls, weekly style updates, rollback, stats screen |
 | 9 | Speed | Audio-only download first; moments found from text; only the video around the designed Shorts downloaded and aligned to the audio (plan: docs/plans/2026-10-03-phase-9-speed.md) |
 | 10 | Hardening | §11 failure-table tests; disk policy and start at login (both done early); the app starts the daemon outside its terminal |
-| 11 | Standalone Windows app | Installer and Start menu entry, bundled tools, worker set up on first run, no dev terminal; for your own use (selling is a separate, later decision) |
+| 11 | Redesign | A premium, professional look for every screen from the user's HTML/Tailwind mockups: design tokens, a shared component set, each screen rebuilt with the same functions (React + Tailwind, no component library) |
+| 12 | Standalone Windows app | Installer and Start menu entry, bundled tools, worker set up on first run, no dev terminal; for your own use (selling is a separate, later decision) |
 
 **Phase 0 deliverables:**
 - `shared` schemas: job, step state, settings.

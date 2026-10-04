@@ -1,31 +1,23 @@
 // The numbered, tagged transcript that discovery and ranking read (product-plan §6 S5):
 //   [143] (12:09–12:15) SPEAKER_01: The first ten investors all said no. [LOUD]
-//   [—] (12:15–12:22) no speech: cheering, 6 cuts
-// Non-speech lines keep action-driven videos (stunts, reveals) visible to a text-only reader.
-import type {
-  AudioEvents,
-  Sentence,
-  SentenceRange,
-  Shots,
-  Signals,
-  Transcript,
-} from '@snipster/shared';
+//   [—] (12:15–12:22) no speech: cheering
+// Non-speech lines keep action-driven videos (stunts, reveals) visible to a text-only reader. Tags come
+// from the audio only (Phase 9): moments are found before any video is downloaded.
+import type { AudioEvents, Sentence, SentenceRange, Signals, Transcript } from '@snipster/shared';
 
 export type TagInputs = {
   readonly transcript: Transcript;
   readonly signals: Signals;
   readonly events: AudioEvents;
-  readonly shots: Shots;
 };
 
 // Bump when the line format or a threshold changes: the Claude steps that read it then re-run.
-export const TAGGER_VERSION = 1;
+// 2: no expression or cut tags (Phase 9).
+export const TAGGER_VERSION = 2;
 
 const LOUD_LU = 6;
-const EXPRESSION = 0.6;
 const EVENT_AFTER_S = 1.5;
 const GAP_S = 3;
-const FAST_CUTS_MIN = 2;
 
 export function clock(seconds: number): string {
   const total = Math.floor(seconds);
@@ -38,9 +30,6 @@ function median(values: readonly number[]): number | null {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)] ?? null;
 }
-
-const cutsBetween = (shots: Shots, start: number, end: number) =>
-  shots.shots.filter((shot) => shot.start > start && shot.start < end).length;
 
 // Each event is tagged once: on the sentence it starts in, or the one it follows closely
 // (laughter comes right after the joke).
@@ -63,8 +52,7 @@ function gapLine(inputs: TagInputs, start: number, end: number): string {
   const labels = new Set(
     inputs.events.events.filter((e) => e.start < end && e.end > start).map((e) => e.label),
   );
-  const cuts = cutsBetween(inputs.shots, start, end);
-  const details = [...labels, ...(cuts ? [`${cuts} cuts`] : [])];
+  const details = [...labels];
   return `[—] (${clock(start)}–${clock(end)}) no speech${details.length ? `: ${details.join(', ')}` : ''}`;
 }
 
@@ -79,14 +67,9 @@ type Context = {
 function tags(ctx: Context, s: Sentence): string[] {
   const signal = ctx.signals.get(s.index);
   const loud = signal?.loudnessLufs != null && signal.loudnessLufs >= ctx.loudAt;
-  const fastCuts =
-    cutsBetween(ctx.inputs.shots, s.start, s.end) >= Math.max(FAST_CUTS_MIN, s.end - s.start);
   return [
     ...(loud ? ['[LOUD]'] : []),
     ...(ctx.events.get(s.index) ?? []),
-    ...((signal?.smile ?? 0) >= EXPRESSION ? ['[SMILE]'] : []),
-    ...((signal?.surprise ?? 0) >= EXPRESSION ? ['[SURPRISE-FACE]'] : []),
-    ...(fastCuts ? ['[FAST-CUTS]'] : []),
     ...(s.lowConfidence ? ['[LOW-CONF]'] : []),
   ];
 }
@@ -120,11 +103,9 @@ function fullLines(ctx: Context): string[] {
   if (!first || !last) {
     return [];
   }
-  const videoEnd = ctx.inputs.shots.shots.at(-1)?.end ?? last.end;
   return [
     ...(first.start >= GAP_S ? [gapLine(ctx.inputs, 0, first.start)] : []),
     ...rangeLines(ctx, { from: 0, to: sentences.length - 1 }),
-    ...(videoEnd - last.end >= GAP_S ? [gapLine(ctx.inputs, last.end, videoEnd)] : []),
   ];
 }
 

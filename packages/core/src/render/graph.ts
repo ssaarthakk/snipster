@@ -2,6 +2,7 @@
 // ffmpeg runs with cwd = the job folder, so every path is relative (no Windows `C\:` escaping).
 import type { Box, Piece, RenderEdl } from '@snipster/shared';
 import { even } from '../edl/reframe.ts';
+import type { VideoAt } from '../media/sections.ts';
 import { audioChains, audioInputArgs, finishChains, type Loudness } from './audio.ts';
 
 const W = 1080;
@@ -13,6 +14,8 @@ export type RenderFiles = {
   readonly ass: string;
   readonly fontsDir: string;
   readonly output: string;
+  // Each EDL input's video file and where in it the input starts (media/sections.ts locate).
+  readonly videos: readonly VideoAt[];
 };
 
 // The punch-in: the same crop, zoomed around its center.
@@ -86,10 +89,13 @@ export function renderArgs(
   loudness: Loudness,
   encoder: Encoder,
 ): string[] {
-  const videoInputs = edl.inputs.flatMap((input) => [
-    ...['-ss', input.srcStart.toFixed(3), '-t', (input.srcEnd - input.srcStart).toFixed(3)],
-    ...['-i', 'source.mp4'],
-  ]);
+  const videoInputs = edl.inputs.flatMap((input, i) => {
+    const video = files.videos[i] ?? { file: 'source.mp4', seekS: input.srcStart };
+    return [
+      ...['-ss', video.seekS.toFixed(3), '-t', (input.srcEnd - input.srcStart).toFixed(3)],
+      ...['-i', video.file],
+    ];
+  });
   const graph = [
     ...videoChains(edl, files),
     ...audioChains(edl, edl.inputs.length),

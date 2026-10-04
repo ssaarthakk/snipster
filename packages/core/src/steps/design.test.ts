@@ -4,7 +4,7 @@ import { EdlIntentSchema, ShortsSchema } from '@snipster/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeJson } from '../json-file.ts';
 import type { Row } from '../test-transcript.ts';
-import { designStep, intentFile, pickDistinct } from './design.ts';
+import { designStep, designWindows, intentFile, pickDistinct } from './design.ts';
 import { fakeClaude, jobWithAnalysis, stepContext, testProfile } from './test-job.ts';
 
 // 60 sentences of 10 s with 5 words each: word i spans [2 i, 2 i + 2].
@@ -66,6 +66,18 @@ afterEach(async () => {
 
 const readShorts = async () =>
   ShortsSchema.parse(JSON.parse(await readFile(join(jobDir, 'shorts', 'index.json'), 'utf8')));
+
+describe('designWindows', () => {
+  it('gives the stretch of the source each designed Short may use (its sentences ±30)', async () => {
+    const { run } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
+    await designStep(stepContext(run)).run(jobDir);
+    // c02 (sentences 20–22) may use sentences 0–52; c01 (50–52) sentences 20–59.
+    expect(await designWindows(jobDir)).toEqual([
+      { start: 0, end: 530 },
+      { start: 200, end: 600 },
+    ]);
+  });
+});
 
 describe('designStep', () => {
   it('writes an intent per top-ranked moment, numbered by rank', async () => {

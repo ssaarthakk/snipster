@@ -1,6 +1,6 @@
-// Per-sentence signals: loudness (ffmpeg ebur128), pace, speaker switches, expressions.
+// Per-sentence signals: loudness (ffmpeg ebur128), pace and speaker switches.
 import { join } from 'node:path';
-import { FacesSchema, TranscriptSchema } from '@snipster/shared';
+import { TranscriptSchema } from '@snipster/shared';
 import { computeSignals, type LoudnessSample } from '../analysis/signals.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
@@ -33,8 +33,9 @@ export function parseLoudness(stdout: string): LoudnessSample[] {
 export function signalsStep(ctx: WorkerContext): Step {
   return {
     name: 'signals',
-    version: 1,
-    inputs: ['audio_48k.wav', 'transcript.json', 'faces.json'],
+    // 2: no facial expressions (Phase 9: no video yet when moments are found).
+    version: 2,
+    inputs: ['audio_48k.wav', 'transcript.json'],
     outputs: ['signals.json'],
     run: async (jobDir) => {
       const result = await runChecked(ctx.run, 'ffmpeg', loudnessArgs, {
@@ -42,8 +43,7 @@ export function signalsStep(ctx: WorkerContext): Step {
         timeoutMs: 60 * 60_000,
       });
       const transcript = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
-      const faces = await readJson(join(jobDir, 'faces.json'), FacesSchema);
-      const signals = computeSignals(transcript, parseLoudness(result.stdout), faces);
+      const signals = computeSignals(transcript, parseLoudness(result.stdout));
       await writeJson(join(jobDir, 'signals.json'), signals);
     },
   };

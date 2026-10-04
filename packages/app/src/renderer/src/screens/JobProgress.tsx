@@ -46,7 +46,7 @@ export function JobProgress({
   }
   const left =
     view.leftS === null
-      ? 'time left is known once the video is downloaded'
+      ? 'time left is known once the audio is downloaded'
       : `about ${formatDuration(view.leftS)} left`;
   return (
     <div className="space-y-2 text-sm">

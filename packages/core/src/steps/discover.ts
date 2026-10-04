@@ -10,9 +10,7 @@ import {
   LENSES,
   type Lens,
   MetadataSchema,
-  ShotsSchema,
   SignalsSchema,
-  SourceInfoSchema,
   type StepModel,
   type StyleProfile,
   TranscriptSchema,
@@ -33,21 +31,16 @@ export const LLM_SETTINGS: StepModel = DEFAULT_SETTINGS.models.discover;
 // Long channel descriptions are mostly links and sponsors.
 const MAX_DESCRIPTION = 2000;
 
-export const TAG_INPUT_FILES = [
-  'transcript.json',
-  'signals.json',
-  'audio_events.json',
-  'shots.json',
-];
+// Text and audio only (Phase 9): moments are found before any video is downloaded.
+export const TAG_INPUT_FILES = ['transcript.json', 'signals.json', 'audio_events.json'];
 
 export async function loadTagInputs(jobDir: string): Promise<TagInputs> {
-  const [transcript, signals, events, shots] = await Promise.all([
+  const [transcript, signals, events] = await Promise.all([
     readJson(join(jobDir, 'transcript.json'), TranscriptSchema),
     readJson(join(jobDir, 'signals.json'), SignalsSchema),
     readJson(join(jobDir, 'audio_events.json'), AudioEventsSchema),
-    readJson(join(jobDir, 'shots.json'), ShotsSchema),
   ]);
-  return { transcript, signals, events, shots };
+  return { transcript, signals, events };
 }
 
 // Everything that shapes a Claude step's prompt, so changing any of it re-runs only that step.
@@ -76,7 +69,8 @@ export async function freshLog(jobDir: string, name: string): Promise<string> {
 // second and third pass read the transcript from the cache.
 async function discoverContexts(jobDir: string, inputs: TagInputs): Promise<string[]> {
   const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
-  const { durationS } = await readJson(join(jobDir, 'probe.json'), SourceInfoSchema);
+  // The end of the last sentence: the length is known before the video is (Phase 9).
+  const durationS = inputs.transcript.sentences.at(-1)?.end ?? 0;
   const text = tagger(inputs);
   const parts = discoveryParts(inputs.transcript.sentences);
   return parts.map((range, i) =>
@@ -121,7 +115,7 @@ export function discoverStep(
     version: 1,
     // Only the lens that uses the profile reruns when it changes.
     params: { ...promptParams(templates, llm), ...(niche ? { style: niche } : {}) },
-    inputs: ['metadata.json', 'probe.json', ...TAG_INPUT_FILES],
+    inputs: ['metadata.json', ...TAG_INPUT_FILES],
     outputs: [candidatesFile(lens)],
     run: async (jobDir) => {
       const inputs = await loadTagInputs(jobDir);

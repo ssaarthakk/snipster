@@ -1,4 +1,4 @@
-import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,6 +90,9 @@ beforeAll(async () => {
     ...lavfi('sine=frequency=440:duration=10:sample_rate=48000'),
     join(jobDir, 'audio_48k.wav'),
   ]);
+  // A local file's job: the whole 10 s source.mp4 is its video.
+  const probe = { durationS: 10, width: 1920, height: 1080, fps: 30, reencoded: false };
+  await writeFile(join(jobDir, 'probe.json'), JSON.stringify(probe));
   await mkdir(join(jobDir, 'shorts'));
   await mkdir(join(jobDir, 'fonts'));
   const font = fileURLToPath(

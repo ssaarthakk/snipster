@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runChecked } from './proc.ts';
-import { BOT_CHECK, MOBILE_WEB } from './steps/fetch.ts';
+import { lastLine, withBotRetry } from './steps/fetch.ts';
 import type { WorkerContext } from './worker.ts';
 
 const SECTION_S = 2;
@@ -29,15 +29,10 @@ export async function grabFrame(ctx: WorkerContext, url: string, atS: number): P
   const dir = await mkdtemp(join(tmpdir(), 'snipster-frame-'));
   try {
     const options = { cwd: dir, timeoutMs: 5 * MINUTE };
-    const download = (extra: readonly string[] = []) =>
-      runChecked(ctx.run, ctx.ytDlp, [...extra, ...sectionArgs(url, atS)], options);
-    const result = await download().catch((error: unknown) => {
-      if (BOT_CHECK.test(String(error))) {
-        return download(MOBILE_WEB);
-      }
-      throw error;
-    });
-    const section = result.stdout.trim().split('\n').at(-1)?.trim() || 'section.mp4';
+    const result = await withBotRetry((extra) =>
+      runChecked(ctx.run, ctx.ytDlp, [...extra, ...sectionArgs(url, atS)], options),
+    );
+    const section = lastLine(result.stdout) || 'section.mp4';
     await runChecked(ctx.run, 'ffmpeg', frameJpegArgs(section), options);
     return await readFile(join(dir, 'frame.jpg'));
   } finally {

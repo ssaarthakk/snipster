@@ -11,6 +11,7 @@ import {
   MetadataSchema,
   RankingSchema,
   type Shorts,
+  ShortsSchema,
   type StepModel,
   type StyleProfile,
   TranscriptSchema,
@@ -20,6 +21,7 @@ import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
 import { runLlm } from '../llm/index.ts';
 import { promptText, renderPrompt } from '../llm/prompts.ts';
+import type { Range } from '../media/sections.ts';
 import { tagger } from '../moments/tagged-transcript.ts';
 import { styleBlock } from '../style/prompt.ts';
 import type { WorkerContext } from '../worker.ts';
@@ -56,6 +58,24 @@ export async function momentWords(jobDir: string) {
     return { from, to, first, last, text: text.wordRange(window) };
   };
   return { words, names, around };
+}
+
+// The stretch of source time each designed Short may use: its window above. Phase 9 downloads only
+// these stretches of video (fetch-video); a review fix stays inside them.
+export async function designWindows(jobDir: string): Promise<Range[]> {
+  const { shorts } = await readJson(join(jobDir, 'shorts', 'index.json'), ShortsSchema);
+  const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
+  const { words, around } = await momentWords(jobDir);
+  return shorts
+    .filter((s) => s.error === null)
+    .flatMap((s) => {
+      const candidate = candidates.find((c) => c.id === s.candidateId);
+      if (!candidate) {
+        return [];
+      }
+      const { first, last } = around(candidate);
+      return [{ start: words[first]?.start ?? 0, end: words[last]?.end ?? 0 }];
+    });
 }
 
 async function designer(jobDir: string, style: StyleProfile | null) {

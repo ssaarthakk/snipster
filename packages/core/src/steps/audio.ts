@@ -13,25 +13,17 @@ const NOISY_FLOOR_DB = -50;
 const clampFloor = (db: number) => Math.min(-20, Math.max(-80, db));
 const MINUTE = 60_000;
 
-const transcriptionAudioArgs = [
-  '-y',
-  '-i',
-  'source.mp4',
-  '-vn',
-  '-ac',
-  '1',
-  '-ar',
-  '16000',
-  'audio.wav',
+const transcriptionAudioArgs = (input: string) => [
+  ...['-y', '-i', input, '-vn', '-ac', '1', '-ar', '16000', 'audio.wav'],
 ];
 
-const noiseFloorArgs = [
-  ...['-hide_banner', '-nostats', '-i', 'source.mp4', '-vn'],
+const noiseFloorArgs = (input: string) => [
+  ...['-hide_banner', '-nostats', '-i', input, '-vn'],
   ...['-af', 'astats=measure_perchannel=none:measure_overall=Noise_floor', '-f', 'null', '-'],
 ];
 
-export const clipAudioArgs = (noiseFloorDb: number | null) => [
-  ...['-y', '-i', 'source.mp4', '-vn', '-ac', '2', '-ar', '48000'],
+export const clipAudioArgs = (noiseFloorDb: number | null, input = 'source.mp4') => [
+  ...['-y', '-i', input, '-vn', '-ac', '2', '-ar', '48000'],
   ...(noiseFloorDb === null ? [] : ['-af', `afftdn=nf=${clampFloor(noiseFloorDb)}`]),
   'audio_48k.wav',
 ];
@@ -46,21 +38,22 @@ export function parseNoiseFloor(stderr: string): number {
   return last.endsWith('inf') ? -120 : Number(last);
 }
 
-export function audioStep(ctx: WorkerContext): Step {
+// `input`: the downloaded video (full mode), or a link's audio-only download (Phase 9).
+export function audioStep(ctx: WorkerContext, input = 'source.mp4'): Step {
   return {
     name: 'audio',
     version: 1,
     params: { noisyFloorDb: NOISY_FLOOR_DB },
-    inputs: ['source.mp4'],
+    inputs: [input],
     outputs: ['audio.wav', 'audio_48k.wav', 'audio.json'],
     run: async (jobDir) => {
       const options = { cwd: jobDir, timeoutMs: 30 * MINUTE };
-      await runChecked(ctx.run, 'ffmpeg', transcriptionAudioArgs, options);
+      await runChecked(ctx.run, 'ffmpeg', transcriptionAudioArgs(input), options);
       const floor = parseNoiseFloor(
-        (await runChecked(ctx.run, 'ffmpeg', noiseFloorArgs, options)).stderr,
+        (await runChecked(ctx.run, 'ffmpeg', noiseFloorArgs(input), options)).stderr,
       );
       const denoised = floor > NOISY_FLOOR_DB;
-      await runChecked(ctx.run, 'ffmpeg', clipAudioArgs(denoised ? floor : null), options);
+      await runChecked(ctx.run, 'ffmpeg', clipAudioArgs(denoised ? floor : null, input), options);
       const info: AudioInfo = { noiseFloorDb: floor, denoised };
       await writeJson(join(jobDir, 'audio.json'), info);
     },

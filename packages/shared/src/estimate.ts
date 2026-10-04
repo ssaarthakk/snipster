@@ -1,6 +1,6 @@
 // How long a job has left (the Queue screen). Each step's usual cost on this PC, measured from the
 // eval jobs' manifest times (2026-09, 1–4.4 h sources): seconds per hour of source, plus fixed
-// seconds (Claude calls, renders). The order is the pipeline's run order (checked in core).
+// seconds (Claude calls, renders). The order is a link's pipeline run order (checked in core).
 import type { StepProgress } from './api.ts';
 import type { StepState } from './job.ts';
 import { LENSES } from './moments.ts';
@@ -10,15 +10,13 @@ type StepCost = { readonly step: string; readonly perHourS: number; readonly fix
 const cost = (step: string, perHourS: number, fixedS = 0): StepCost => ({ step, perHourS, fixedS });
 
 export const STEP_COSTS: readonly StepCost[] = [
-  // The download depends on the network; it shows yt-dlp's own time left instead.
-  cost('fetch', 0),
+  // A link's job (Phase 9): the audio first, the video only around the designed Shorts. The
+  // downloads depend on the network; they show their own progress.
+  cost('fetch-audio', 0),
   cost('audio', 40),
   cost('transcribe', 150),
   cost('diarize', 300),
   cost('transcript', 0, 1),
-  cost('shots', 300),
-  cost('faces', 330),
-  cost('speakers', 0, 1),
   cost('audio-events', 120),
   cost('signals', 10),
   cost('metadata', 0, 5),
@@ -26,6 +24,11 @@ export const STEP_COSTS: readonly StepCost[] = [
   cost('merge', 0, 1),
   cost('rank', 0, 100),
   cost('design', 0, 100),
+  cost('fetch-video', 0, 600),
+  // On the downloaded sections only: about 25 min of video, whatever the stream's length.
+  cost('shots', 0, 150),
+  cost('faces', 0, 150),
+  cost('speakers', 0, 1),
   cost('render', 0, 90),
   cost('review', 0, 600),
   cost('judge', 0, 150),

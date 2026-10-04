@@ -1,10 +1,12 @@
 // A VTuber sometimes moves her avatar out of its usual corner (for a cutscene or a menu), and the
 // stream layout would then show an empty patch of game. Face detection does not see anime faces,
 // so the cam box's colours are compared with the avatar's usual look instead: the most typical of
-// frames sampled across the whole stream.
+// frames sampled across the video the job has (the whole stream, or its downloaded stretches).
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CamBox, Piece } from '@snipster/shared';
+import { locate, spreadTimes, type VideoAt } from '../media/sections.ts';
+import { readVideoIndex } from '../media/video-index.ts';
 import { runChecked } from '../proc.ts';
 import type { WorkerContext } from '../worker.ts';
 
@@ -15,8 +17,8 @@ const SAMPLES = 30;
 const MOVED = 0.95;
 const FRAME_FILE = 'shorts/cam-check.rgb';
 
-export const camFrameArgs = (cam: CamBox, t: number, output: string) => [
-  ...['-v', 'error', '-y', '-ss', t.toFixed(3), '-i', 'source.mp4', '-frames:v', '1'],
+export const camFrameArgs = (cam: CamBox, at: VideoAt, output: string) => [
+  ...['-v', 'error', '-y', '-ss', at.seekS.toFixed(3), '-i', at.file, '-frames:v', '1'],
   ...['-vf', `crop=iw*${cam.w}:ih*${cam.h}:iw*${cam.x}:ih*${cam.y},scale=${SIDE}:${SIDE}`],
   ...['-f', 'rawvideo', '-pix_fmt', 'rgb24', output],
 ];
@@ -48,22 +50,18 @@ export function avatarMoved(distances: readonly number[]): boolean {
 }
 
 // Returns a check for one Short's pieces: true when the avatar is away from its box.
-export async function avatarChecker(
-  ctx: WorkerContext,
-  jobDir: string,
-  cam: CamBox,
-  durationS: number,
-) {
+export async function avatarChecker(ctx: WorkerContext, jobDir: string, cam: CamBox) {
+  const { sections } = await readVideoIndex(jobDir);
   const histogramAt = async (t: number) => {
-    const args = camFrameArgs(cam, t, FRAME_FILE);
+    const args = camFrameArgs(cam, locate(sections, t, t), FRAME_FILE);
     await runChecked(ctx.run, 'ffmpeg', args, { cwd: jobDir, timeoutMs: 60_000 });
     const rgb = await readFile(join(jobDir, FRAME_FILE));
     await rm(join(jobDir, FRAME_FILE));
     return colorHistogram(rgb);
   };
   const samples: number[][] = [];
-  for (let i = 0; i < SAMPLES; i++) {
-    samples.push(await histogramAt((durationS * (i + 0.5)) / SAMPLES));
+  for (const t of spreadTimes(sections, SAMPLES)) {
+    samples.push(await histogramAt(t));
   }
   const usual = typical(samples);
   return async (pieces: readonly Piece[]) => {

@@ -10,6 +10,7 @@ import {
   type StyleProfile,
 } from '@snipster/shared';
 import type { Step } from './jobs/manifest.ts';
+import type { VideoMode } from './media/video-index.ts';
 import {
   audioEventsStep,
   diarizeStep,
@@ -22,6 +23,8 @@ import { audioStep } from './steps/audio.ts';
 import { designStep } from './steps/design.ts';
 import { discoverStep, mergeStep } from './steps/discover.ts';
 import { fetchStep, isUrl } from './steps/fetch.ts';
+import { AUDIO_SOURCE, fetchAudioStep } from './steps/fetch-audio.ts';
+import { fetchVideoStep } from './steps/fetch-video.ts';
 import { judgeStep } from './steps/judge.ts';
 import { metadataStep } from './steps/metadata.ts';
 import { rankStep } from './steps/rank.ts';
@@ -44,22 +47,25 @@ type PipelineOptions = {
   readonly style?: StyleProfile | null;
   // The app's settings: each Claude step's model, Shorts and posts per video.
   readonly settings?: Settings;
+  // Download the whole video first, as before Phase 9 (the eval: its previews cut every moment).
+  readonly full?: boolean;
 };
 
+// A link (Phase 9): the audio first, the Shorts designed from it, then only the video they can use.
+// A local file, or `full`: the whole video first.
 export async function pipelineSteps(
   source: string,
   ctx: WorkerContext,
-  { cam = null, style = null, settings = DEFAULT_SETTINGS }: PipelineOptions = {},
+  { cam = null, style = null, settings = DEFAULT_SETTINGS, full = false }: PipelineOptions = {},
 ): Promise<Step[]> {
+  const mode: VideoMode = full || !isUrl(source) ? 'full' : 'sections';
   return [
-    await fetchStep(source, ctx),
-    audioStep(ctx),
+    ...(mode === 'full'
+      ? [await fetchStep(source, ctx), audioStep(ctx)]
+      : [fetchAudioStep(source, ctx), audioStep(ctx, AUDIO_SOURCE)]),
     transcribeStep(ctx),
     diarizeStep(ctx),
     transcriptStep,
-    shotsStep(ctx),
-    facesStep(ctx),
-    speakersStep,
     audioEventsStep(ctx),
     signalsStep(ctx),
     metadataStep(source, ctx),
@@ -67,7 +73,11 @@ export async function pipelineSteps(
     mergeStep,
     rankStep(ctx, settings.models.rank),
     designStep(ctx, style, settings.models.design, settings.shortsPerVideo),
-    renderStep(ctx, cam),
+    ...(mode === 'sections' ? [fetchVideoStep(source, ctx)] : []),
+    shotsStep(ctx, mode),
+    facesStep(ctx, mode),
+    speakersStep,
+    renderStep(ctx, cam, mode),
     reviewStep(ctx, cam, settings.models.review),
     judgeStep(ctx, settings.models.judge, settings.postsPerVideo),
   ];

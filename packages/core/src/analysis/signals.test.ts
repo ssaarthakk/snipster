@@ -1,4 +1,4 @@
-import type { Faces, Sentence, Transcript } from '@snipster/shared';
+import type { Sentence, Transcript } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 import { computeSignals } from './signals.ts';
 
@@ -27,14 +27,11 @@ const transcript = (...sentences: Sentence[]): Transcript => ({
   sentences,
 });
 
-const noFaces: Faces = { fps: 5, tracks: [] };
-
 describe('computeSignals', () => {
   it('computes words per second and speaker switches', () => {
     const signals = computeSignals(
       transcript(sentence(0, 0, 2, 'A', 6), sentence(1, 2, 4, 'A', 4), sentence(2, 4, 5, 'B', 3)),
       [],
-      noFaces,
     );
     expect(signals.sentences.map((s) => [s.wordsPerSecond, s.speakerSwitch])).toEqual([
       [3, false],
@@ -50,36 +47,22 @@ describe('computeSignals', () => {
       { t: 1.5, lufs: -120 },
       { t: 3, lufs: -10 },
     ];
-    const signals = computeSignals(transcript(sentence(0, 0, 2, 'A', 5)), loudness, noFaces);
+    const signals = computeSignals(transcript(sentence(0, 0, 2, 'A', 5)), loudness);
     expect(signals.sentences[0]?.loudnessLufs).toBe(-22);
   });
 
   it('reports null loudness when a sentence has only silence', () => {
-    const signals = computeSignals(
-      transcript(sentence(0, 0, 2, 'A', 5)),
-      [{ t: 1, lufs: -120 }],
-      noFaces,
-    );
+    const signals = computeSignals(transcript(sentence(0, 0, 2, 'A', 5)), [{ t: 1, lufs: -120 }]);
     expect(signals.sentences[0]?.loudnessLufs).toBeNull();
   });
 
-  it('takes the strongest smile and surprise of any face during the sentence', () => {
-    const box = { x: 0, y: 0, w: 0.1, h: 0.1 };
-    const faces: Faces = {
-      fps: 5,
-      tracks: [
-        {
-          id: 't1',
-          shot: 0,
-          samples: [
-            { t: 0.5, box, jawOpen: 0, smile: 0.2, surprise: 0.7 },
-            { t: 1.5, box, jawOpen: 0, smile: 0.9, surprise: 0.1 },
-            { t: 5, box, jawOpen: 0, smile: 1, surprise: 1 },
-          ],
-        },
-      ],
-    };
-    const signals = computeSignals(transcript(sentence(0, 0, 2, 'A', 5)), [], faces);
-    expect(signals.sentences[0]).toMatchObject({ smile: 0.9, surprise: 0.7 });
+  it('reads the audio and transcript only, no video (Phase 9)', () => {
+    const signals = computeSignals(transcript(sentence(0, 0, 2, 'A', 5)), []);
+    expect(Object.keys(signals.sentences[0] ?? {}).sort()).toEqual([
+      'index',
+      'loudnessLufs',
+      'speakerSwitch',
+      'wordsPerSecond',
+    ]);
   });
 });

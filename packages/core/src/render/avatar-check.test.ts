@@ -49,8 +49,9 @@ describe('avatarMoved', () => {
 
 describe('camFrameArgs', () => {
   it('grabs one small frame of the cam box at the given time', () => {
-    const args = camFrameArgs({ x: 0.78, y: 0.56, w: 0.22, h: 0.44 }, 13120.5, 'cam.rgb');
-    expect(args.join(' ')).toContain('-ss 13120.500 -i source.mp4 -frames:v 1');
+    const at = { file: 'video/02.mp4', seekS: 120.5 };
+    const args = camFrameArgs({ x: 0.78, y: 0.56, w: 0.22, h: 0.44 }, at, 'cam.rgb');
+    expect(args.join(' ')).toContain('-ss 120.500 -i video/02.mp4 -frames:v 1');
     expect(args.join(' ')).toContain('crop=iw*0.22:ih*0.44:iw*0.78:ih*0.56,scale=32:32');
     expect(args.at(-1)).toBe('cam.rgb');
   });

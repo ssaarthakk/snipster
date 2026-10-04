@@ -40,7 +40,8 @@ async function evaluateVideo(video: Video): Promise<EpisodeResult> {
   const { id, kind } = video;
   const style = video.style ? await readProfile(video.style) : null;
   const steps = [
-    ...(await pipelineSteps(video.url, stepContext, { cam: video.cam ?? null, style })),
+    // The whole video: the previews cut every candidate moment, not just the designed Shorts.
+    ...(await pipelineSteps(video.url, stepContext, { cam: video.cam ?? null, style, full: true })),
     previewsStep(stepContext),
   ];
   const { jobDir, status } = await runJob(video.url, steps);
@@ -54,8 +55,15 @@ async function evaluateVideo(video: Video): Promise<EpisodeResult> {
   return { id, kind, outcome: await evaluateJob(jobDir, await judgmentsOf(id), clips) };
 }
 
-async function runEval(): Promise<number> {
-  const { episodes } = await readEvalSet();
+// `pnpm eval [id …]`: only the named videos (for example while another needs hours of re-analysis).
+async function runEval(only: readonly string[]): Promise<number> {
+  const all = (await readEvalSet()).episodes;
+  const unknown = only.filter((id) => !all.some((v) => v.id === id));
+  if (unknown.length) {
+    print(`Not in eval/set.json: ${unknown.join(', ')}`);
+    return 1;
+  }
+  const episodes = only.length ? all.filter((v) => only.includes(v.id)) : all;
   if (!episodes.length) {
     print('eval/set.json has no videos yet (see eval/README.md).');
     return 1;
@@ -80,5 +88,5 @@ async function runEval(): Promise<number> {
 if (process.argv[2] === 'judge') {
   await serveJudge();
 } else {
-  process.exitCode = await runEval();
+  process.exitCode = await runEval(process.argv.slice(2));
 }

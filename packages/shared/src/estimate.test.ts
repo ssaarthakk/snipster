@@ -55,8 +55,10 @@ describe('timeLeftS', () => {
 });
 
 describe('stepCostS', () => {
-  it('grows with the source length for analysis steps and is fixed for Claude steps', () => {
-    expect(stepCostS('faces', 2 * HOUR)).toBe(2 * stepCostS('faces', HOUR));
+  it('grows with the source length for audio steps and is fixed for Claude and video steps', () => {
+    expect(stepCostS('transcribe', 2 * HOUR)).toBe(2 * stepCostS('transcribe', HOUR));
+    // Faces run on the downloaded sections only (Phase 9), whatever the stream's length.
+    expect(stepCostS('faces', 2 * HOUR)).toBe(stepCostS('faces', HOUR));
     expect(stepCostS('rank', 2 * HOUR)).toBe(stepCostS('rank', HOUR));
     expect(stepCostS('setup', HOUR)).toBe(0);
   });

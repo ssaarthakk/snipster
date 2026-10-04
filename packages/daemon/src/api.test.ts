@@ -284,6 +284,18 @@ describe('a job’s log', () => {
     expect(result.body).toEqual({ lines: lines.slice(-200), durationS: 10763.5 });
   });
 
+  it('knows the length from the audio, before any video is downloaded (Phase 9)', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v3', sourceId: id }))
+      .body as { id: string };
+    const folder = join(jobsRoot, 'folder-v3');
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, 'media.json'), JSON.stringify({ durationS: 19583.3 }));
+    const result = await call(d, 'GET', `/jobs/${job.id}/log`);
+    expect(result.body).toMatchObject({ durationS: 19583.3 });
+  });
+
   it('is empty before the job wrote anything, and 404 for an unknown job', async () => {
     const d = deps();
     const { id } = await addSource(d);

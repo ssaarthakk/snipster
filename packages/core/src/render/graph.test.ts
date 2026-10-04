@@ -39,7 +39,16 @@ const edl: RenderEdl = {
   meta: { title: 'T', description: '', hashtags: [] },
 };
 
-const files = { ass: 'shorts/01.ass', fontsDir: 'fonts', output: 'shorts/01.mp4' };
+const files = {
+  ass: 'shorts/01.ass',
+  fontsDir: 'fonts',
+  output: 'shorts/01.mp4',
+  // Where each EDL input's video is: the whole source here.
+  videos: [
+    { file: 'source.mp4', seekS: 100 },
+    { file: 'source.mp4', seekS: 40 },
+  ],
+};
 const loudness = {
   input_i: '-20.1',
   input_tp: '-3.2',
@@ -76,6 +85,16 @@ describe('renderArgs', () => {
   it('reads video then audio inputs with the same seeks', () => {
     expect(args.join(' ')).toContain(
       '-ss 100.000 -t 3.000 -i source.mp4 -ss 40.000 -t 20.000 -i source.mp4 -ss 100.000 -t 3.000 -i audio_48k.wav',
+    );
+  });
+
+  it('seeks into the downloaded section that holds each input (Phase 9)', () => {
+    const videos = [
+      { file: 'video/01.mp4', seekS: 9.98 },
+      { file: 'video/01.mp4', seekS: 2 },
+    ];
+    expect(renderArgs(edl, { ...files, videos }, loudness, 'libx264').join(' ')).toContain(
+      '-ss 9.980 -t 3.000 -i video/01.mp4 -ss 2.000 -t 20.000 -i video/01.mp4 -ss 100.000 -t 3.000 -i audio_48k.wav',
     );
   });
 

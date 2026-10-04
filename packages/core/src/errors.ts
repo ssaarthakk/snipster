@@ -58,3 +58,8 @@ export class AuthExpiredError extends Error {
 export class TwitchError extends Error {
   override readonly name: string = 'TwitchError';
 }
+
+// A job's video doesn't cover a span it needs, or a downloaded section couldn't be placed in time.
+export class MediaError extends Error {
+  override readonly name: string = 'MediaError';
+}

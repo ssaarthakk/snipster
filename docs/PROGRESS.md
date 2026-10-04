@@ -1,7 +1,69 @@
 # Progress
 
 ## Current phase
-Phase 8 – the learning loop (plan: docs/plans/2026-10-03-phase-8-learning-loop.md, ADR-0009). Built and green; waiting for real stats. Next: Phase 9, speed (plan written, waiting for approval). Posting must be resumed for numbers to arrive. Phase 7 is done (commit 044ab72). Still to check in daily use: the first autonomous night and the startup entry (Task Manager → Startup apps).
+Phase 9 – speed (plan: docs/plans/2026-10-03-phase-9-speed.md). Done (2026-10-04); the first real job on the new pipeline (Sinder, 4.95 h) took 1 h 14 min with every cut in sync. The eval shows no drop without the face tags (85% vs 79% rated, top 3 93% vs 89%). Phase 8 is done (commit f0fd21b); posting is on, 3 times a day per channel. Next: Phase 10, hardening.
+
+**Phase 9 built (2026-10-04), test-first.**
+- **A link's job (sections mode):** fetch-audio → audio → transcribe → diarize → transcript → audio-events → signals → metadata → discover ×3 → merge → rank → design → **fetch-video** → shots → faces → speakers → render → review → judge.
+  - Local files and `pnpm eval` keep *full* mode: the whole source.mp4 is listed as one section. Their cache keys are unchanged, so the eval's saved jobs stay valid.
+- **fetch-audio:** yt-dlp `ba[ext=m4a][format_id!*=drc]/ba/wa` (Twitch's Audio_Only, YouTube's m4a) → `source-audio.m4a` and `media.json {durationS}`.
+  - The audio step reads that file.
+  - The Queue gets its time left from `media.json`.
+- **Moments come from text and audio only.** The face (`[SMILE]`, `[SURPRISE-FACE]`) and cut (`[FAST-CUTS]`, cut counts) tags are gone from signals (v2), the tagger (v2) and the prompts.
+  - Discover takes the duration from the transcript.
+  - The cues are listed in the plan's future section.
+- **fetch-video:**
+  - **Ranges:** each designed Short's window (its sentences ±30; review fixes stay inside it) plus 10 s, merged when closer than 30 s.
+  - **Download:** HLS only, 3 at a time. Twitch uses its one stream with sound; YouTube uses its HLS H.264 video plus HLS audio.
+  - **Sync:** each section's start is found by cross-correlating its first 20 s of sound (8 kHz, with the file's own zero) with `audio.wav` within ±10 s of the asked time. This uses a hand-written FFT in TS of about 0.7 s per section; the worker's tests can't load numpy or torch. A match under 0.5 fails the step instead of making an out-of-sync Short.
+  - **VFR sections** are re-encoded to constant fps.
+  - **Output:** `video/index.json` and `probe.json`.
+- **Readers of video use `locate`:** render (each EDL input seeks into its section), camfind (a Short's spans lie in one section) and the avatar check (samples spread over the downloaded video).
+  - Shots and faces run per section and are merged at source time, with shots renumbered and tracks pointing at them.
+- **Disk cleanup** also frees `source-audio.m4a` and `video/`.
+- **yt-dlp `--file-access-retries 20`.** A download piece briefly locked by antivirus failed TheBurntPeanut's full download overnight (WinError 32 after 3 retries).
+- **Measured live (2026-10-04):**
+  - **YouTube (Gigi Murin, 5 h):** the audio, 156 MB in 20 s; two 3-min 1080p60 sections in 27 s, placed 1 ms from the asked time (match 0.996).
+  - **Twitch (Sinder, 5.4 h):** the audio, 363 MB in 4.8 min (the old full download of a similar stream took 1 h 37 min); two sections in 53 s, placed exactly.
+  - **YouTube's single-file formats (AV1 + Opus)** never finished a section, so they're no longer allowed.
+- **The simplifier's review: fixed test-first.**
+  - The Queue's time left now reloads after fetch-audio, not only after fetch.
+  - The audio download's last resort is `wa*`; plain `wa` is audio-only and could never be the fallback.
+  - fetchSections starts no new section after a failure and waits for the running ones (no locked files on a retry).
+  - A section whose first 20 s are silent is placed by its middle instead.
+  - The search window is ±15 s, since Twitch cuts at segments up to 10 s apart.
+  - Also simplified:
+    - one `withBotRetry` and `lastLine` for all three yt-dlp callers;
+    - a flat pipeline list;
+    - the FFT's inner loop;
+    - freeing disk in one loop, with only ENOENT ignored;
+    - `locate` returns the section's start.
+- **Known, not fixed (noted for Phase 10):**
+  - An eval link and an app link share a job folder. Mixing the two modes would make the eval re-run shots and render against the sections.
+  - The step-time estimates follow a link's pipeline, so a local file's time left is about 10 min too high.
+  - A/V sync inside a downloaded section is trusted from the stream's own timestamps. It's checked by eye on the first jobs.
+- **First real job on the new pipeline (Sinder, Twitch, 4.95 h, 2026-10-04): done in 1 h 14 min, with no failures.**
+  - **Before:** 4 h 05 min for a 5.4 h stream, so about 3× faster per hour of stream.
+  - **Steps:**
+    - fetch-audio 1 min, audio 2, transcribe 10, diarize 20, audio-events 10;
+    - Claude 8, fetch-video 2 (5 sections, 1.3 GB);
+    - shots 5, faces 5 (on the sections only), render 6, review 2, judge 2.
+  - **Shorts:** 6, of which 4 to post and 2 held.
+  - **Disk:** 5.5 GB, against 15–20 GB before. Most of it is now `audio_48k.wav` (3.2 GB, 48 kHz stereo PCM for 5 h). A Phase 10 idea: render reads its audio from the m4a around each span.
+  - **Sync, measured at every cut** (25 cuts): the section file's own sound at the render's seek against the stream audio the Short plays is 0 ms off at every cut (match 0.95–1.00).
+- **Eval without the face and cut tags** (2026-10-04, `eval/reports/2026-10-04T0712.md`, CaseOh, Baelz, Calli). Compared with 2026-10-01:
+  - finished Shorts rated: 85% (10 rated), was 79% (17);
+  - top 3: 93%, was 89%;
+  - ranking agreement: 100% (7 pairs), was 87%;
+  - no Bad Short passed the gate.
+  - 6 of the 16 Shorts are new moments without a rating (`pnpm eval judge`).
+  - **Verdict:** no drop on what's rated.
+  - **xQc wasn't run.** The app's job of the same VOD shares its folder, and disk cleanup had freed its video, so the eval re-downloaded it and was stopped for low memory while transcribing.
+  - **New option:** `pnpm eval <id> …` runs only the named videos.
+- **The user watched the Sinder Shorts in the app and found them fine (2026-10-04).**
+- **Found overnight (for Phase 10):**
+  - Several Hololive YouTube RSS feeds answered 500/404 at the 03:09 check. Fallback: the uploads playlist through the API, 1 unit.
+  - The failed TheBurntPeanut job is an automatic one, so a Retry waits for the night window.
 
 **Phase 8 built (2026-10-03), test-first.** Each behaviour's test was written and run red before the code.
 - **The stats pull** runs every 6 hours in the daemon.
@@ -284,9 +346,10 @@ Other agencies and streamers have their own rules; check them per creator.
 - [x] Phase 6 – App UI: home, queue, clips, sources, settings, startup checks; queue progress and log; facecam per piece
 - [x] Phase 7 – YouTube + daemon autonomy: OAuth, uploads, quota, RSS, nightly window, tray, notifications, start at login
 - [x] Phase 8 – Learning loop: analytics, weekly style updates, rollback, stats (built; first learning once 20 Shorts per channel have final stats)
-- [ ] Phase 9 – Speed: audio first, video only around the designed Shorts (plan: docs/plans/2026-10-03-phase-9-speed.md)
+- [x] Phase 9 – Speed: audio first, video only around the designed Shorts (plan: docs/plans/2026-10-03-phase-9-speed.md)
 - [ ] Phase 10 – Hardening: failure-table tests, the app starting the daemon outside its terminal (disk policy and start at login were done early)
-- [ ] Phase 11 – Standalone Windows app: installer, bundled tools, first-run worker setup (selling is a separate, later decision)
+- [ ] Phase 11 – Redesign: every screen rebuilt from the user's HTML mockups (tokens, shared components, same functions)
+- [ ] Phase 12 – Standalone Windows app: installer, bundled tools, first-run worker setup (selling is a separate, later decision)
 
 ## Log
 - 2026-09-26: scaffolded the repo, tooling, guardrails, and Claude Code configuration.
@@ -350,6 +413,11 @@ Other agencies and streamers have their own rules; check them per creator.
   - The discovery transcript is cached across passes: about −55% Claude cost on discovery.
   - `pnpm snip benchmark`.
 - 2026-10-02: Phase 5 committed (1c55fca). Phase 6 built test-first: the daemon job runner, sources, decisions, settings, SSE, and six app screens.
+- 2026-10-04: Phase 9 done (built test-first).
+  - The first real job (Sinder, 4.95 h) took 1 h 14 min (about 3× faster) on 5.5 GB of disk (was 15–20 GB). Every cut is in sync.
+  - The eval shows no drop without the face tags.
+  - The pre-push and other hooks now run through `mise exec`.
+  - New phase order: 10 Hardening, 11 Redesign, 12 Standalone app.
 - 2026-10-03: Phase 8 built (ADR-0009, learned style versions).
   - The stats pull, labels, the learner, rollback and the Stats screen.
   - 24 more sources (Hololive EN, indie VTubers, IRL streamers).

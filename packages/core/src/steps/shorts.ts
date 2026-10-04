@@ -23,6 +23,8 @@ import { type CompileInput, compileIntent } from '../edl/compile.ts';
 import { EdlError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
+import { locate } from '../media/sections.ts';
+import { readVideoIndex, type VideoMode, videoInputs } from '../media/video-index.ts';
 import { runChecked } from '../proc.ts';
 import { loudnessArgs, parseLoudness } from '../render/audio.ts';
 import { avatarChecker } from '../render/avatar-check.ts';
@@ -92,11 +94,17 @@ async function loadFrame(jobDir: string, cam: CamBox | null) {
   // Each Short's facecam scan is added once its source spans are known (shortRenderer).
   const frame = { width: W, height: H, faces, speakers, streamCam, streamAvatar, camSamples: [] };
   const input: Omit<CompileInput, 'intent'> = { frame, words: transcript.words, shots };
-  return { input, durationS: probe.durationS };
+  return input;
 }
 
 export async function renderShort(ctx: WorkerContext, jobDir: string, nn: string, edl: RenderEdl) {
-  const files: RenderFiles = { ass: `shorts/${nn}.ass`, fontsDir: 'fonts', output: shortFile(nn) };
+  const { sections } = await readVideoIndex(jobDir);
+  const files: RenderFiles = {
+    ass: `shorts/${nn}.ass`,
+    fontsDir: 'fonts',
+    output: shortFile(nn),
+    videos: edl.inputs.map((input) => locate(sections, input.srcStart, input.srcEnd)),
+  };
   const options = { cwd: jobDir, timeoutMs: 20 * MINUTE };
   await writeJson(join(jobDir, edlFile(nn)), edl);
   await writeFile(join(jobDir, files.ass), buildAss(edl));
@@ -140,13 +148,13 @@ async function compileWithCams(
 // that compiles to an unusable edit, or whose VTuber avatar is away from its box, is skipped.
 export async function shortRenderer(ctx: WorkerContext, jobDir: string, cam: CamBox | null) {
   await installFont(jobDir);
-  const { input, durationS } = await loadFrame(jobDir, cam);
+  const input = await loadFrame(jobDir, cam);
   let avatarAway: Awaited<ReturnType<typeof avatarChecker>> | undefined;
   return async (nn: string, intent: EdlIntent): Promise<Rendered> => {
     try {
       const edl = await compileWithCams(ctx, jobDir, nn, { ...input, intent });
       if (cam?.avatar) {
-        avatarAway ??= await avatarChecker(ctx, jobDir, cam, durationS);
+        avatarAway ??= await avatarChecker(ctx, jobDir, cam);
         if (await avatarAway(edl.pieces)) {
           return { error: 'skipped: the avatar is away from its usual place' };
         }
@@ -162,7 +170,7 @@ export async function shortRenderer(ctx: WorkerContext, jobDir: string, cam: Cam
   };
 }
 
-export function renderStep(ctx: WorkerContext, cam: CamBox | null): Step {
+export function renderStep(ctx: WorkerContext, cam: CamBox | null, mode: VideoMode = 'full'): Step {
   return {
     name: 'render',
     // 17: the facecam is found per piece (camfind); the saved box is only a hint.
@@ -170,7 +178,7 @@ export function renderStep(ctx: WorkerContext, cam: CamBox | null): Step {
     params: { font: CAPTION_FONT, cam },
     inputs: [
       'shorts/index.json',
-      'source.mp4',
+      ...videoInputs(mode),
       'audio_48k.wav',
       'transcript.json',
       'shots.json',

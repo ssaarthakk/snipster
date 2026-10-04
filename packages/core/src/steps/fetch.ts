@@ -19,11 +19,22 @@ export const isUrl = (source: string) => /^https?:\/\//i.test(source);
 const PROGRESS = 'snipster-progress';
 const PROGRESS_TEMPLATE = `download:${PROGRESS} %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s %(progress.eta)s`;
 
+// Antivirus can hold a just-written download piece for a moment, and yt-dlp's default 3 retries
+// failed a night's job on it (2026-10-04).
+export const FILE_RETRIES = ['--file-access-retries', '20'];
+
+// What to download and where: the whole video (full mode), or only the audio (fetch-audio).
+type DownloadRequest = { readonly format: string; readonly output: string };
+const WHOLE_VIDEO: DownloadRequest = {
+  format: 'bv*[height<=1080]+ba/b',
+  output: 'download.%(ext)s',
+};
+
 // Twitch VODs arrive as thousands of HLS segments; one at a time is ~3 MB/s (80+ min for a 4 h
 // stream), so 8 are fetched in parallel. A stopped download resumes from its .part file.
-const ytDlpArgs = (url: string) => [
-  ...['-f', 'bv*[height<=1080]+ba/b', '--merge-output-format', 'mp4', '-N', '8'],
-  ...['--no-playlist', '-o', 'download.%(ext)s'],
+const ytDlpArgs = (url: string, { format, output }: DownloadRequest) => [
+  ...['-f', format, '--merge-output-format', 'mp4', '-N', '8', ...FILE_RETRIES],
+  ...['--no-playlist', '-o', output],
   ...['--progress', '--newline', '--progress-template', PROGRESS_TEMPLATE],
   // A stream that is still live would be downloaded half-finished (and grows for hours).
   ...['--match-filter', '!is_live'],
@@ -33,8 +44,23 @@ const ytDlpArgs = (url: string) => [
 // YouTube's bot check ("confirm you're not a bot") blocks its default clients for a flagged
 // connection; the mobile web client still gets through, at lower resolution. Cookies are the real
 // fix (Phase 7).
-export const BOT_CHECK = /confirm you.re not a bot/i;
-export const MOBILE_WEB = ['--extractor-args', 'youtube:player_client=mweb'];
+const BOT_CHECK = /confirm you.re not a bot/i;
+const MOBILE_WEB = ['--extractor-args', 'youtube:player_client=mweb'];
+
+// Runs a yt-dlp attempt; YouTube's bot check gets one retry with its mobile web client.
+export async function withBotRetry<T>(attempt: (extra: readonly string[]) => Promise<T>) {
+  try {
+    return await attempt([]);
+  } catch (error) {
+    if (!BOT_CHECK.test(String(error))) {
+      throw error;
+    }
+    return attempt(MOBILE_WEB);
+  }
+}
+
+// yt-dlp's last line of output: the saved file (--print after_move:filepath), or '' for none.
+export const lastLine = (stdout: string) => stdout.trim().split('\n').at(-1)?.trim() ?? '';
 
 const field = (value = 'NA') => (value === 'NA' ? null : Number(value));
 const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
@@ -55,7 +81,12 @@ export function parseDownloadProgress(line: string): { fraction: number; detail:
   };
 }
 
-async function download(ctx: WorkerContext, url: string, jobDir: string): Promise<string> {
+export async function download(
+  ctx: WorkerContext,
+  url: string,
+  jobDir: string,
+  request: DownloadRequest = WHOLE_VIDEO,
+): Promise<string> {
   const onLine = (line: string) => {
     const progress = parseDownloadProgress(line);
     if (progress) {
@@ -63,23 +94,19 @@ async function download(ctx: WorkerContext, url: string, jobDir: string): Promis
     }
   };
   const attempt = (extra: readonly string[] = []) =>
-    runChecked(ctx.run, ctx.ytDlp, [...extra, ...ytDlpArgs(url)], {
+    runChecked(ctx.run, ctx.ytDlp, [...extra, ...ytDlpArgs(url, request)], {
       cwd: jobDir,
       // A long 1080p60 stream is 20+ GB; an hour cut slower connections off mid-download.
       timeoutMs: 240 * MINUTE,
       onLine,
     });
-  const result = await attempt().catch(async (error: unknown) => {
-    if (BOT_CHECK.test(String(error))) {
-      ctx.log("YouTube's bot check blocked the download; retrying with its mobile web client");
-      return attempt(MOBILE_WEB);
-    }
+  const result = await withBotRetry(attempt).catch(async (error: unknown) => {
     // YouTube changes often break yt-dlp until it updates itself.
     ctx.log(`yt-dlp failed, updating it and retrying once: ${String(error)}`);
     await ctx.run(ctx.ytDlp, ['-U'], { timeoutMs: 5 * MINUTE });
     return attempt();
   });
-  const path = result.stdout.trim().split('\n').at(-1)?.trim();
+  const path = lastLine(result.stdout);
   if (!path) {
     // yt-dlp skips a live stream quietly (--match-filter), so no file is the usual reason.
     throw new ProcessError(
@@ -131,7 +158,7 @@ export function parseProbe(json: string): Probe {
   };
 }
 
-const probe = async (ctx: WorkerContext, path: string) => {
+export const probe = async (ctx: WorkerContext, path: string) => {
   const args = [
     ...['-v', 'error', '-of', 'json', '-show_entries'],
     'stream=codec_type,width,height,r_frame_rate,avg_frame_rate:stream_side_data=rotation:format=duration',
@@ -141,13 +168,17 @@ const probe = async (ctx: WorkerContext, path: string) => {
 };
 
 // Re-encoding also applies any rotation, so the output frames are upright.
-export const encodeArgs = (input: string, encoder: 'h264_nvenc' | 'libx264') => [
+export const encodeArgs = (
+  input: string,
+  encoder: 'h264_nvenc' | 'libx264',
+  output = 'source.mp4',
+) => [
   ...['-y', '-i', input, '-map', '0:v:0', '-map', '0:a:0'],
   ...['-fps_mode', 'cfr', '-r', `${OUTPUT_FPS}`],
   ...(encoder === 'h264_nvenc'
     ? ['-c:v', 'h264_nvenc', '-preset', 'p5', '-cq', '19']
     : ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18']),
-  ...['-c:a', 'aac', '-b:a', '192k', 'source.mp4'],
+  ...['-c:a', 'aac', '-b:a', '192k', output],
 ];
 
 // No +faststart here or above: it rewrites the whole file (11 GB for a 3 h stream) to move the index

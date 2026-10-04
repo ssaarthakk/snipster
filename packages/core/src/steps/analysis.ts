@@ -5,6 +5,8 @@ import {
   AudioScoresSchema,
   DiarizationOutputSchema,
   FacesSchema,
+  type FaceTrack,
+  ShotsSchema,
   TranscriptSchema,
 } from '@snipster/shared';
 import { toAudioEvents } from '../analysis/audio-events.ts';
@@ -12,6 +14,9 @@ import { mapSpeakers } from '../analysis/speakers.ts';
 import { buildTranscript } from '../analysis/transcript.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
+import { shiftFaces } from '../media/merge.ts';
+import { ms } from '../media/sections.ts';
+import { readVideoIndex, VIDEO_INDEX, type VideoMode } from '../media/video-index.ts';
 import { runWorker, type WorkerContext } from '../worker.ts';
 
 const HOUR = 60 * 60_000;
@@ -39,8 +44,44 @@ export const transcribeStep = (ctx: WorkerContext) =>
 export const diarizeStep = (ctx: WorkerContext) =>
   workerStep(ctx, 'diarize', ['audio.wav'], 'diarization.json');
 
-export const facesStep = (ctx: WorkerContext) =>
-  workerStep(ctx, 'faces', ['source.mp4', 'shots.json'], 'faces.json');
+export const facesStep = (ctx: WorkerContext, mode: VideoMode = 'full') =>
+  mode === 'full'
+    ? workerStep(ctx, 'faces', ['source.mp4', 'shots.json'], 'faces.json')
+    : sectionFacesStep(ctx);
+
+// Phase 9: the face pass on each downloaded section (with that section's shots), merged at source
+// time.
+function sectionFacesStep(ctx: WorkerContext): Step {
+  return {
+    name: 'faces',
+    version: 1,
+    inputs: [VIDEO_INDEX, 'shots.json'],
+    outputs: ['faces.json'],
+    run: async (jobDir) => {
+      const { sections } = await readVideoIndex(jobDir);
+      const { shots } = await readJson(join(jobDir, 'shots.json'), ShotsSchema);
+      const tracks: FaceTrack[] = [];
+      let fps = 0;
+      for (const [index, section] of sections.entries()) {
+        const mine = shots.filter((s) => s.start >= section.start && s.start < section.end);
+        const firstShot = mine[0]?.index ?? 0;
+        const local = mine.map((s) => ({
+          index: s.index - firstShot,
+          start: ms(s.start - section.start),
+          end: ms(s.end - section.start),
+        }));
+        const base = join(jobDir, section.file.replace(/\.mp4$/, ''));
+        await writeJson(`${base}.shots.json`, { shots: local });
+        const paths = [join(jobDir, section.file), `${base}.shots.json`, `${base}.faces.json`];
+        await runWorker(ctx, 'faces', paths, 3 * HOUR);
+        const faces = await readJson(`${base}.faces.json`, FacesSchema);
+        fps = faces.fps;
+        tracks.push(...shiftFaces(faces, { start: section.start, firstShot, section: index }));
+      }
+      await writeJson(join(jobDir, 'faces.json'), { fps, tracks });
+    },
+  };
+}
 
 export const transcriptStep: Step = {
   name: 'transcript',

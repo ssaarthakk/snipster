@@ -1,8 +1,10 @@
 // Camera-cut detection with ffmpeg's scdet filter (ADR-0006: replaces PySceneDetect).
 import { join } from 'node:path';
-import { type Shots, SourceInfoSchema } from '@snipster/shared';
+import type { Shots } from '@snipster/shared';
 import type { Step } from '../jobs/manifest.ts';
-import { readJson, writeJson } from '../json-file.ts';
+import { writeJson } from '../json-file.ts';
+import { shiftShots } from '../media/merge.ts';
+import { readVideoIndex, type VideoMode, videoInputs } from '../media/video-index.ts';
 import { runChecked } from '../proc.ts';
 import type { WorkerContext } from '../worker.ts';
 
@@ -12,8 +14,8 @@ const THRESHOLD = 10;
 const MIN_SHOT_S = 0.4;
 
 // A small decode is enough to see cuts and is several times faster than full resolution.
-const sceneArgs = [
-  ...['-hide_banner', '-nostats', '-hwaccel', 'auto', '-i', 'source.mp4', '-an'],
+const sceneArgs = (input: string) => [
+  ...['-hide_banner', '-nostats', '-hwaccel', 'auto', '-i', input, '-an'],
   ...['-vf', `scale=320:-2,scdet=threshold=${THRESHOLD}`, '-f', 'null', '-'],
 ];
 
@@ -36,20 +38,26 @@ export function toShots(cuts: readonly number[], durationS: number): Shots {
   };
 }
 
-export function shotsStep(ctx: WorkerContext): Step {
+// Each video file the job has (the whole source, or its downloaded sections), at source time.
+export function shotsStep(ctx: WorkerContext, mode: VideoMode = 'full'): Step {
   return {
     name: 'shots',
     version: 1,
     params: { threshold: THRESHOLD, minShotS: MIN_SHOT_S },
-    inputs: ['source.mp4', 'probe.json'],
+    inputs: [...videoInputs(mode), 'probe.json'],
     outputs: ['shots.json'],
     run: async (jobDir) => {
-      const { durationS } = await readJson(join(jobDir, 'probe.json'), SourceInfoSchema);
-      const result = await runChecked(ctx.run, 'ffmpeg', sceneArgs, {
-        cwd: jobDir,
-        timeoutMs: 60 * 60_000,
-      });
-      await writeJson(join(jobDir, 'shots.json'), toShots(parseCuts(result.stderr), durationS));
+      const { sections } = await readVideoIndex(jobDir);
+      const shots: Shots['shots'] = [];
+      for (const section of sections) {
+        const result = await runChecked(ctx.run, 'ffmpeg', sceneArgs(section.file), {
+          cwd: jobDir,
+          timeoutMs: 60 * 60_000,
+        });
+        const local = toShots(parseCuts(result.stderr), section.end - section.start);
+        shots.push(...shiftShots(local, section.start, shots.length));
+      }
+      await writeJson(join(jobDir, 'shots.json'), { shots });
     },
   };
 }

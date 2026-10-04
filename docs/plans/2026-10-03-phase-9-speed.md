@@ -87,3 +87,9 @@ For a stream link, download only the audio first. Find and design the Shorts fro
 
 ## New dependencies
 None. yt-dlp, ffmpeg and torch are already used.
+
+## As built (2026-10-04)
+- **Alignment is in TypeScript** (`core/src/media/align.ts`, a small FFT), not a worker command: the worker's tests run without numpy or torch, and it left the worker untouched while a nightly job used it. The match uses 20 s of sound at 8 kHz, searched within ±10 s.
+- **Section formats are HLS only.** Twitch uses its one stream with sound; YouTube uses its HLS H.264 video plus HLS audio. YouTube's single-file AV1/VP9 + Opus formats seek over a throttled download and never finished a section.
+- **Discover takes the stream's length from the end of the transcript**, so its prompt needs no video.
+- **yt-dlp `--file-access-retries 20`** on every download, after antivirus locked a download piece overnight.
