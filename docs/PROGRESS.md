@@ -1,7 +1,7 @@
 # Progress
 
 ## Current phase
-Phase 11 – redesign (plan: docs/plans/2026-10-04-phase-11-redesign.md). Done (2026-10-04), checked by the user in the running app. Phase 10 is done (commit 8567f77). Next: Phase 12, the standalone Windows app.
+Phase 11 – redesign (plan: docs/plans/2026-10-04-phase-11-redesign.md). Done (2026-10-04), checked by the user in the running app. Phase 10 is done (commit 8567f77). Next: Phase 12, the standalone Windows app (plan: docs/plans/2026-10-04-phase-12-windows-app.md, waiting for the user's approval).
 
 **Every screen rebuilt from the mockup (2026-10-04).** The user saw no difference after the shell alone, so all screens were rebuilt in one go instead of parts 11b–11e.
 1. **Look and kit:** the mockup's tokens (dark and light) in `styles.css`, Windows' own fonts, and `components/` (buttons, badges, switch, segmented, stepper, bars, overlays, confirm, toasts with Undo, empty/error/loading states, icons). The window has no menu bar, a dark background while loading, and a 1000×640 minimum.
@@ -519,3 +519,4 @@ Other agencies and streamers have their own rules; check them per creator.
 - 2026-10-02: Phase 6 done.
   - The first real job (xQc, 3 h) ran end to end in the app.
   - It led to the Queue's progress, time left and live log; Retry; renaming the download instead of copying it; below-normal priority; the saved Hugging Face login; and the facecam found per piece.
+- 2026-10-04: repo dressed as an open-source project, still private: AGPL-3.0 license (the user's choice), README, CHANGELOG, CONTRIBUTING, SECURITY, Code of Conduct, issue templates, description and topics, and a GitHub release per phase (v0.1.0–v0.11.0). The secret scan of the full history found nothing. Phase 12 planned.

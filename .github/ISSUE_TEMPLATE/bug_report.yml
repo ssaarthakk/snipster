@@ -1,0 +1,37 @@
+name: Bug report
+description: Something doesn't work as it should.
+title: "fix: "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Paste a link of …
+        2. Open Review …
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The job's log (Queue › Show log), `%LOCALAPPDATA%\Snipster\daemon.log` or `app.log`. Remove anything private first.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v0.11.0 or a commit hash
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11, RTX 4070, Claude Code 2.x

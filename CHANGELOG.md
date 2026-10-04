@@ -1,0 +1,51 @@
+# Changelog
+
+One release per development phase. Details for each phase are in [docs/PROGRESS.md](docs/PROGRESS.md); plans are in [docs/plans](docs/plans).
+
+## v0.11.1: Schedule and upload everything now
+- A new setting under Settings › Posting. Every approved or cleared Short gets its slot up to two weeks out and uploads at once, private until its slot, so nothing waits on the PC.
+- The Queue no longer shows an earlier attempt's failed step while a job runs again.
+
+## v0.11.0: Redesign
+- Every screen rebuilt: near-black with a lime accent, plus a light theme. A sidebar with Home, Review, Queue, Posts and Stats, then Sources and Settings.
+- **Review:** a large player with a filmstrip, grid view, keyboard shortcuts (A, R, U, O, arrows, Space), Undo, "Approve all cleared", and previews of approved and rejected Shorts.
+- **Home:** "Needs you", Queue / Next post / Stats tiles, and the autonomous mode card. Ctrl+V anywhere clips a pasted link.
+- **Queue:** jobs shown in five phases with live progress. **Posts:** a week strip, posts by day, Retry now. **Stats:** a watched-per-Short chart by style version.
+- **Settings:** one page with sections, a save bar, Accounts, System checks, Storage (free the space of posted Shorts and of folders no job uses) and the theme.
+- An alerts drawer, toasts with Undo, and an error boundary with an `app.log`.
+
+## v0.10.0: Hardening
+- yt-dlp updates itself (stable, then nightly) and answers YouTube's bot check.
+- A YouTube feed fallback; an expired Claude login waits like a usage limit.
+- The eval's jobs are kept apart from the app's; links read their audio straight from the download.
+
+## v0.9.0: Speed
+- Audio first: moments are found from the transcript, and only the video around the designed Shorts is downloaded and aligned to the audio. About an hour for a long stream instead of four.
+
+## v0.8.0: Learning loop
+- First-week YouTube Analytics for each Short; winners and losers.
+- Weekly style relearning for each channel, with rollback; the Stats screen.
+
+## v0.7.0: YouTube posting and autonomy
+- OAuth, scheduled private uploads with a publish time, and a quota ledger.
+- Source discovery (RSS and Twitch), the nightly window, the tray, notifications, start at login, and the posting kill switch.
+
+## v0.6.0: Desktop app
+- The Electron app: Home, Queue (live progress and log), Clips, Sources (cam box drawn on a frame), Settings, and startup checks.
+
+## v0.5.0: Review and the safety gate
+- Contact-sheet visual review with a patch loop, and a strict post/hold judge as the gate; the hold queue.
+
+## v0.4.0: Niche style profiles
+- Per-niche style profiles measured from top clip channels; edit design and the discovery lens use them.
+
+## v0.3.0: Finished Shorts
+- The edit-list intent, compiler and validator; reframing, ASS captions, the ffmpeg render and the audio chain. The first postable clips.
+
+## v0.2.0: Moment engine and eval
+- Three discovery passes, merging, and a bias-controlled ranking tournament.
+- The eval harness, matching against creators' official clips, with a rating page.
+
+## v0.1.0: Media analysis
+- Fetch, audio, transcription and diarization (WhisperX, pyannote), shots, faces, speaker map, audio events and signals, all cached per step.
+- Also includes Phase 0: the scaffold (schemas, SQLite, the Claude wrapper, startup checks, the step runner, and the daemon API).

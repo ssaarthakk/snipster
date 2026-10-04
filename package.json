@@ -1,5 +1,17 @@
 {
   "name": "snipster",
+  "version": "0.11.1",
+  "description": "An autonomous AI clipping studio: long streams in, finished vertical Shorts out, posted to YouTube and improved by their own results.",
+  "license": "AGPL-3.0-only",
+  "author": "Sarthak Kumar (https://github.com/ssaarthakk)",
+  "homepage": "https://github.com/ssaarthakk/snipster#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ssaarthakk/snipster.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ssaarthakk/snipster/issues"
+  },
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.6.0",

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128" role="img" aria-label="Snipster">
+  <rect width="64" height="64" rx="14" fill="#1b1b1e"/>
+  <path d="M24 8H40Q44 8 44 12V25L20 35V12Q20 8 24 8Z" fill="#d4ff3f"/>
+  <path d="M20 41 44 31V52Q44 56 40 56H24Q20 56 20 52Z" transform="translate(3 2)" fill="#f5f5f7" opacity=".55"/>
+</svg>
