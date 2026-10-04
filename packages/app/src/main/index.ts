@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { appendFileSync, createReadStream, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
@@ -50,10 +50,35 @@ function serveMedia(request: Request): Response {
 let quitting = false;
 let mainWindow: BrowserWindow | null = null;
 
+// The window's errors go to app.log, so a screen that broke can be looked into afterwards. Logging
+// never takes the app down, and stops at 1 MB (an error loop can't fill the disk).
+const MAX_LOG_BYTES = 1_000_000;
+
+function logErrors(window: BrowserWindow): void {
+  window.webContents.on('console-message', (details) => {
+    if (details.level !== 'error') {
+      return;
+    }
+    const path = join(dataDir(), 'app.log');
+    const where = `${details.sourceId}:${details.lineNumber}`;
+    try {
+      if (!existsSync(path) || statSync(path).size < MAX_LOG_BYTES) {
+        appendFileSync(path, `${new Date().toISOString()} ${details.message} (${where})\n`);
+      }
+    } catch (error) {
+      process.stderr.write(`app.log: ${String(error)}\n`);
+    }
+  });
+}
+
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
-    width: 1200,
-    height: 800,
+    width: 1280,
+    height: 820,
+    minWidth: 1000,
+    minHeight: 640,
+    // The app's own background, so the window doesn't flash white while it loads.
+    backgroundColor: '#0a0a0b',
     webPreferences: {
       preload: fileURLToPath(new URL('../preload/index.cjs', import.meta.url)),
       contextIsolation: true,
@@ -61,6 +86,9 @@ function createWindow(): BrowserWindow {
       sandbox: true,
     },
   });
+  // No File / Edit / View menu bar: everything is in the sidebar.
+  window.removeMenu();
+  logErrors(window);
   const devServerUrl = process.env.ELECTRON_RENDERER_URL;
   if (devServerUrl) {
     void window.loadURL(devServerUrl);

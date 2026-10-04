@@ -52,6 +52,13 @@ export const ClipSchema = z.object({
   title: z.string(),
   durationS: z.number(),
   sourceName: z.string().nullable(),
+  // Its source's niche: the channel it posts to.
+  niche: z.string().nullable(),
+  // Where the moment starts in the stream (seconds), and the stream's title, once known.
+  momentAtS: z.number().nullable(),
+  streamTitle: z.string().nullable(),
+  // Its video was deleted to free space (it was already public on YouTube); the thumbnail stays.
+  videoDeleted: z.boolean(),
   verdict: z.enum(['post', 'hold']).nullable(),
   failures: JudgeAnswerSchema.shape.failures,
   decision: DecisionSchema.nullable(),
@@ -88,10 +95,10 @@ export const DaemonEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('job'), job: JobSchema }),
   z.object({ type: z.literal('log'), jobId: z.string(), line: z.string() }),
   StepProgressSchema.extend({ type: z.literal('progress'), jobId: z.string() }),
-  // Channels, posts, alerts or stats changed: screens showing them load them again.
+  // Channels, posts, alerts, stats or settings changed: screens showing them load them again.
   z.object({
     type: z.literal('changed'),
-    what: z.enum(['channels', 'posts', 'alerts', 'stats']),
+    what: z.enum(['channels', 'posts', 'alerts', 'stats', 'settings']),
   }),
   // A new alert, for a desktop notification.
   z.object({ type: z.literal('alert'), alert: AlertSchema }),
@@ -102,6 +109,8 @@ export type DaemonEvent = z.infer<typeof DaemonEventSchema>;
 export const JobLogSchema = z.object({
   lines: z.array(z.string()),
   durationS: z.number().nullable(),
+  // The stream's title, once its metadata is fetched.
+  title: z.string().nullable(),
 });
 export type JobLog = z.infer<typeof JobLogSchema>;
 
@@ -112,6 +121,14 @@ export const JobsResponseSchema = z.object({ jobs: z.array(JobSchema) });
 export const ClipsResponseSchema = z.object({ clips: z.array(ClipSchema) });
 export const FrameResponseSchema = z.object({ image: z.string() });
 export const FreeResponseSchema = z.object({ freedBytes: z.number() });
+// What Settings › Storage can free: the videos of Shorts already public on YouTube, and job folders
+// no job uses any more (from old or deleted runs).
+const SpaceSchema = z.object({ count: z.number().int(), bytes: z.number() });
+export const StorageSchema = z.object({ published: SpaceSchema, leftovers: SpaceSchema });
+// Which of the two to free.
+export const FreeableSchema = z.enum(['published', 'leftovers']);
+export type Freeable = z.infer<typeof FreeableSchema>;
+export type Storage = z.infer<typeof StorageSchema>;
 export const ChannelsResponseSchema = z.object({ channels: z.array(ChannelSchema) });
 export const PostsResponseSchema = z.object({ posts: z.array(PostSchema) });
 export const AlertsResponseSchema = z.object({ alerts: z.array(AlertSchema) });

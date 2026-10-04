@@ -7,6 +7,7 @@ import {
   ConnectResponseSchema,
   CredentialsStatusSchema,
   FrameResponseSchema,
+  FreeableSchema,
   FreeResponseSchema,
   JobLogSchema,
   JobSchema,
@@ -19,9 +20,61 @@ import {
   SourcesResponseSchema,
   StatsResponseSchema,
   StatusResponseSchema,
+  StorageSchema,
 } from '@snipster/shared';
 import type { DaemonCalls } from '../preload/api.ts';
 import { callDaemon } from './daemon-client.ts';
+
+type Call = (method: string, path: string, body?: unknown) => Promise<unknown>;
+
+type YoutubeCalls = Pick<
+  DaemonCalls,
+  | 'channels'
+  | 'connectChannel'
+  | 'disconnectChannel'
+  | 'credentials'
+  | 'saveTwitchClient'
+  | 'posts'
+  | 'cancelPost'
+  | 'retryPost'
+  | 'alerts'
+  | 'dismissAlert'
+  | 'stats'
+  | 'setActiveStyle'
+  | 'learnNow'
+>;
+
+// Phases 7 and 8: channels and credentials, the posting schedule, alerts, stats and styles.
+function youtubeCalls(call: Call): YoutubeCalls {
+  return {
+    channels: async () => ChannelsResponseSchema.parse(await call('GET', '/channels')).channels,
+    connectChannel: async (niche) =>
+      ConnectResponseSchema.parse(await call('POST', '/channels/connect', { niche })).authUrl,
+    disconnectChannel: async (niche) => {
+      await call('DELETE', `/channels/${encodeURIComponent(niche)}`);
+    },
+    credentials: async () => CredentialsStatusSchema.parse(await call('GET', '/credentials')),
+    saveTwitchClient: async (client) => {
+      await call('PUT', '/credentials/twitch', client);
+    },
+    posts: async () => PostsResponseSchema.parse(await call('GET', '/posts')).posts,
+    cancelPost: async (id) =>
+      PostSchema.parse(await call('POST', `/posts/${encodeURIComponent(id)}/cancel`)),
+    retryPost: async (id) =>
+      PostSchema.parse(await call('POST', `/posts/${encodeURIComponent(id)}/retry`)),
+    alerts: async () => AlertsResponseSchema.parse(await call('GET', '/alerts')).alerts,
+    dismissAlert: async (id) => {
+      await call('POST', `/alerts/${id}/dismiss`);
+    },
+    stats: async () => StatsResponseSchema.parse(await call('GET', '/stats')),
+    setActiveStyle: async (niche, versionId) => {
+      await call('PUT', `/styles/${encodeURIComponent(niche)}/active`, { versionId });
+    },
+    learnNow: async (niche) => {
+      await call('POST', `/styles/${encodeURIComponent(niche)}/learn`);
+    },
+  };
+}
 
 export function daemonCalls(daemonEntry: string): DaemonCalls {
   const call = (method: string, path: string, body?: unknown) =>
@@ -46,6 +99,10 @@ export function daemonCalls(daemonEntry: string): DaemonCalls {
     retryJob: async (jobId) => JobSchema.parse(await call('POST', `/jobs/${jobId}/retry`)),
     freeJob: async (jobId) =>
       FreeResponseSchema.parse(await call('POST', `/jobs/${jobId}/free`)).freedBytes,
+    storage: async () => StorageSchema.parse(await call('GET', '/storage')),
+    freeStorage: async (what) =>
+      FreeResponseSchema.parse(await call('POST', `/storage/${FreeableSchema.parse(what)}/free`))
+        .freedBytes,
     clips: async () => ClipsResponseSchema.parse(await call('GET', '/clips')).clips,
     decide: async (jobId, nn, decision) => {
       await call('POST', `/clips/${jobId}/${nn}`, { decision });
@@ -53,28 +110,6 @@ export function daemonCalls(daemonEntry: string): DaemonCalls {
     settings: async () => SettingsSchema.parse(await call('GET', '/settings')),
     saveSettings: async (settings) =>
       SettingsSchema.parse(await call('PUT', '/settings', settings)),
-    channels: async () => ChannelsResponseSchema.parse(await call('GET', '/channels')).channels,
-    connectChannel: async (niche) =>
-      ConnectResponseSchema.parse(await call('POST', '/channels/connect', { niche })).authUrl,
-    disconnectChannel: async (niche) => {
-      await call('DELETE', `/channels/${encodeURIComponent(niche)}`);
-    },
-    credentials: async () => CredentialsStatusSchema.parse(await call('GET', '/credentials')),
-    saveTwitchClient: async (client) => {
-      await call('PUT', '/credentials/twitch', client);
-    },
-    posts: async () => PostsResponseSchema.parse(await call('GET', '/posts')).posts,
-    cancelPost: async (id) => PostSchema.parse(await call('POST', `/posts/${id}/cancel`)),
-    alerts: async () => AlertsResponseSchema.parse(await call('GET', '/alerts')).alerts,
-    dismissAlert: async (id) => {
-      await call('POST', `/alerts/${id}/dismiss`);
-    },
-    stats: async () => StatsResponseSchema.parse(await call('GET', '/stats')),
-    setActiveStyle: async (niche, versionId) => {
-      await call('PUT', `/styles/${encodeURIComponent(niche)}/active`, { versionId });
-    },
-    learnNow: async (niche) => {
-      await call('POST', `/styles/${encodeURIComponent(niche)}/learn`);
-    },
+    ...youtubeCalls(call),
   };
 }

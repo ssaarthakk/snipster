@@ -5,6 +5,7 @@ import type {
   CredentialsStatus,
   DaemonEvent,
   Decision,
+  Freeable,
   Job,
   JobLog,
   Post,
@@ -13,6 +14,7 @@ import type {
   SourceInput,
   StatsResponse,
   StatusResponse,
+  Storage,
   TwitchClient,
 } from '@snipster/shared';
 
@@ -32,6 +34,9 @@ export type DaemonCalls = {
   readonly retryJob: (jobId: string) => Promise<Job>;
   // Deletes a finished job's source video and audio now; returns the bytes freed.
   readonly freeJob: (jobId: string) => Promise<number>;
+  // Settings › Storage: what can be freed, and freeing it; returns the bytes freed.
+  readonly storage: () => Promise<Storage>;
+  readonly freeStorage: (what: Freeable) => Promise<number>;
   readonly clips: () => Promise<Clip[]>;
   readonly decide: (jobId: string, nn: string, decision: Decision | null) => Promise<void>;
   readonly settings: () => Promise<Settings>;
@@ -45,6 +50,8 @@ export type DaemonCalls = {
   readonly saveTwitchClient: (client: TwitchClient) => Promise<void>;
   readonly posts: () => Promise<Post[]>;
   readonly cancelPost: (id: string) => Promise<Post>;
+  // Schedules a failed post again (the poster gives it the next free slot).
+  readonly retryPost: (id: string) => Promise<Post>;
   readonly alerts: () => Promise<Alert[]>;
   readonly dismissAlert: (id: number) => Promise<void>;
   // Phase 8: posted Shorts' stats and the style versions learned from them.

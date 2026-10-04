@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  deletePost,
   getJob,
   getSource,
   insertJob,
@@ -14,16 +15,20 @@ import {
   listPosts,
   retryNow,
   setDecision,
+  shortFile,
 } from '@snipster/core';
 import {
   type Clip,
   CreateJobRequestSchema,
   DecisionRequestSchema,
+  type Job,
   type JobLog,
   MediaSchema,
+  MetadataSchema,
+  MomentStartsSchema,
   SourceInfoSchema,
 } from '@snipster/shared';
-import { error, type Handler, ok, withBody } from './api-http.ts';
+import { type ApiDeps, error, type Handler, ok, withBody } from './api-http.ts';
 import { freeIfReady, freeJob, jobDirIn } from './cleanup.ts';
 
 // Nothing is processed from a source that is not allowed (CLAUDE.md).
@@ -40,35 +45,87 @@ export const createJob = withBody(CreateJobRequestSchema, (deps, request) => {
   return ok(job, 201);
 });
 
+const readIfExists = async (path: string) => (existsSync(path) ? readFile(path, 'utf8') : null);
+
+// A job file the screens show extras from (moment times, title, length). A file that is missing,
+// or half written by a running step, is treated as not known yet (and logged), so one job can't
+// break the list of every job.
+async function readJsonIfExists<T>(path: string, schema: { parse: (data: unknown) => T }) {
+  const text = await readIfExists(path);
+  try {
+    return text === null ? null : schema.parse(JSON.parse(text));
+  } catch (error) {
+    process.stderr.write(`daemon: skipped unreadable ${path}: ${String(error)}\n`);
+    return null;
+  }
+}
+
+// Where each moment starts in the stream, and the stream's title (null while not known).
+async function streamInfo(dir: string) {
+  const merged = await readJsonIfExists(join(dir, 'merged.json'), MomentStartsSchema);
+  const metadata = await readJsonIfExists(join(dir, 'metadata.json'), MetadataSchema);
+  const starts = new Map(merged?.candidates.map((c) => [c.id, c.spans[0]?.start ?? null]));
+  return {
+    startOf: (candidateId: string | undefined) => starts.get(candidateId ?? '') ?? null,
+    streamTitle: metadata?.title ?? null,
+  };
+}
+
+type Known = {
+  // Your decisions and each Short's post (a cancelled one too: it won't be posted again), by
+  // "jobId/nn".
+  readonly decisions: ReadonlyMap<string, Clip['decision']>;
+  readonly posts: ReadonlyMap<string, Clip['post']>;
+};
+
+// One job's finished Shorts.
+async function jobClips(deps: ApiDeps, job: Job, known: Known): Promise<Clip[]> {
+  const folder = deps.jobFolder(job.url);
+  const dir = join(deps.jobsDir(), folder);
+  const shorts = ((await latestShorts(dir)) ?? []).filter((s) => s.error === null);
+  if (!shorts.length) {
+    return [];
+  }
+  const source = job.sourceId ? getSource(deps.db, job.sourceId) : null;
+  const { startOf, streamTitle } = await streamInfo(dir);
+  return shorts.map((short) => ({
+    jobId: job.id,
+    folder,
+    nn: short.nn,
+    title: short.title ?? short.nn,
+    durationS: short.durationS ?? 0,
+    sourceName: source?.name ?? null,
+    niche: source?.niche ?? null,
+    momentAtS: startOf(short.candidateId),
+    streamTitle,
+    videoDeleted: !existsSync(join(dir, shortFile(short.nn))),
+    verdict: short.judge?.verdict ?? null,
+    failures: short.judge?.failures ?? [],
+    decision: known.decisions.get(`${job.id}/${short.nn}`) ?? null,
+    post: known.posts.get(`${job.id}/${short.nn}`) ?? null,
+  }));
+}
+
 // Every job's finished Shorts (newest job first), with the gate's verdict and your decision.
 export const listClips: Handler = async (deps) => {
-  const decisions = listDecisions(deps.db);
-  // Each Short's post (a cancelled one too: it won't be posted again), by "jobId/nn".
-  const posts = new Map(
-    listPosts(deps.db).map((p) => [`${p.jobId}/${p.nn}`, { slotAt: p.slotAt, state: p.state }]),
-  );
-  const clips: Clip[] = [];
-  for (const job of listJobs(deps.db)) {
-    const folder = deps.jobFolder(job.url);
-    const shorts = (await latestShorts(join(deps.jobsDir(), folder))) ?? [];
-    const sourceName = job.sourceId ? (getSource(deps.db, job.sourceId)?.name ?? null) : null;
-    for (const short of shorts.filter((s) => s.error === null)) {
-      clips.push({
-        jobId: job.id,
-        folder,
-        nn: short.nn,
-        title: short.title ?? short.nn,
-        durationS: short.durationS ?? 0,
-        sourceName,
-        verdict: short.judge?.verdict ?? null,
-        failures: short.judge?.failures ?? [],
-        decision: decisions.get(`${job.id}/${short.nn}`) ?? null,
-        post: posts.get(`${job.id}/${short.nn}`) ?? null,
-      });
-    }
-  }
-  return ok({ clips });
+  const known: Known = {
+    decisions: listDecisions(deps.db),
+    posts: new Map(
+      listPosts(deps.db).map((p) => [`${p.jobId}/${p.nn}`, { slotAt: p.slotAt, state: p.state }]),
+    ),
+  };
+  const perJob = await Promise.all(listJobs(deps.db).map((job) => jobClips(deps, job, known)));
+  return ok({ clips: perJob.flat() });
 };
+
+// Cleared or rejected: a post that isn't uploaded yet (or was cancelled) goes, so the Short is back
+// in review and never uploads. One already on YouTube stays (delete it in Studio).
+function takeBack(deps: ApiDeps, jobId: string, nn: string) {
+  const post = listPosts(deps.db).find((p) => p.jobId === jobId && p.nn === nn);
+  if (post && (post.state === 'scheduled' || post.state === 'cancelled')) {
+    deletePost(deps.db, post.id);
+  }
+}
 
 // A decision may complete a job's Shorts, which frees its source files (cleanup.ts).
 export const decide = withBody(
@@ -78,6 +135,9 @@ export const decide = withBody(
       return error(404, 'unknown job');
     }
     setDecision(deps.db, { jobId, nn, decision: request.decision });
+    if (request.decision !== 'approved') {
+      takeBack(deps, jobId, nn);
+    }
     await freeIfReady(deps, jobId);
     return ok(null, 204);
   },
@@ -85,9 +145,8 @@ export const decide = withBody(
 
 const LOG_LINES = 200;
 
-const readIfExists = async (path: string) => (existsSync(path) ? readFile(path, 'utf8') : null);
-
-// The last lines of a job's log, and its source's length once fetched (the Queue's time left).
+// The last lines of a job's log, and its source's length and title once fetched (the Queue's card
+// and time left).
 export const jobLog: Handler = async (deps, _body, [jobId = '']) => {
   if (!jobExists(deps.db, jobId)) {
     return error(404, 'unknown job');
@@ -95,14 +154,14 @@ export const jobLog: Handler = async (deps, _body, [jobId = '']) => {
   const dir = jobDirIn(deps, getJob(deps.db, jobId));
   const log = await readIfExists(join(dir, 'logs', 'job.log'));
   // A link's job knows its length from the audio (Phase 9), a local file's from the video.
-  const media = await readIfExists(join(dir, 'media.json'));
-  const probe = await readIfExists(join(dir, 'probe.json'));
-  const durationS = media
-    ? MediaSchema.parse(JSON.parse(media)).durationS
-    : probe
-      ? SourceInfoSchema.parse(JSON.parse(probe)).durationS
-      : null;
-  const body: JobLog = { lines: log ? log.trimEnd().split('\n').slice(-LOG_LINES) : [], durationS };
+  const media = await readJsonIfExists(join(dir, 'media.json'), MediaSchema);
+  const probe = await readJsonIfExists(join(dir, 'probe.json'), SourceInfoSchema);
+  const metadata = await readJsonIfExists(join(dir, 'metadata.json'), MetadataSchema);
+  const body: JobLog = {
+    lines: log ? log.trimEnd().split('\n').slice(-LOG_LINES) : [],
+    durationS: media?.durationS ?? probe?.durationS ?? null,
+    title: metadata?.title ?? null,
+  };
   return ok(body);
 };
 

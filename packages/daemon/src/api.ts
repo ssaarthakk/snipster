@@ -20,9 +20,10 @@ import {
   withBody,
 } from './api-http.ts';
 import { createJob, decide, freeNow, jobLog, listClips, retryJob } from './api-jobs.ts';
-import { cancelPost, dismiss, getAlerts, getPosts } from './api-posts.ts';
+import { cancelPost, dismiss, getAlerts, getPosts, retryPost } from './api-posts.ts';
 import { createSource, frame, removeSource, updateSource } from './api-sources.ts';
 import { getStats, learnNow, putActiveStyle } from './api-stats.ts';
+import { freeLeftovers, freePublished, getStorage } from './api-storage.ts';
 
 export type { ApiDeps, ApiRequest } from './api-http.ts';
 
@@ -51,6 +52,10 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['PUT', /^\/credentials\/twitch$/, putTwitchClient],
   ['GET', /^\/posts$/, getPosts],
   ['POST', /^\/posts\/([^/]+)\/cancel$/, cancelPost],
+  ['POST', /^\/posts\/([^/]+)\/retry$/, retryPost],
+  ['GET', /^\/storage$/, getStorage],
+  ['POST', /^\/storage\/published\/free$/, freePublished],
+  ['POST', /^\/storage\/leftovers\/free$/, freeLeftovers],
   ['GET', /^\/alerts$/, getAlerts],
   ['POST', /^\/alerts\/(\d+)\/dismiss$/, dismiss],
   ['GET', /^\/stats$/, getStats],

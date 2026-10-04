@@ -1,62 +1,90 @@
-import { useState } from 'react';
-import { Alerts } from './screens/Alerts.tsx';
-import { Channels } from './screens/Channels.tsx';
-import { Checks } from './screens/Checks.tsx';
-import { Clips } from './screens/Clips.tsx';
-import { Home } from './screens/Home.tsx';
-import { Posts } from './screens/Posts.tsx';
-import { Queue } from './screens/Queue.tsx';
-import { Settings } from './screens/Settings.tsx';
-import { Sources } from './screens/Sources.tsx';
-import { Stats } from './screens/Stats.tsx';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertsDrawer } from './components/alerts-drawer.tsx';
+import { ClipSheet } from './components/clip-sheet.tsx';
+import { ScreenBoundary } from './components/error-boundary.tsx';
+import { ShortcutsSheet, useScreenKeys } from './components/shortcuts.tsx';
+import { Sidebar } from './components/sidebar.tsx';
+import type { Go, Screen, SectionId } from './lib/screens.ts';
+import { dialogOpen, inField } from './lib/shortcuts.ts';
+import { Home } from './screens/home/Home.tsx';
+import { Posts } from './screens/posts/Posts.tsx';
+import { Queue } from './screens/queue/Queue.tsx';
+import { Review } from './screens/review/Review.tsx';
+import { Settings } from './screens/settings/Settings.tsx';
+import { Sources } from './screens/sources/Sources.tsx';
+import { Stats } from './screens/stats/Stats.tsx';
 
-const SCREENS = [
-  ['home', 'Home'],
-  ['queue', 'Queue'],
-  ['clips', 'Clips'],
-  ['posts', 'Posts'],
-  ['stats', 'Stats'],
-  ['sources', 'Sources'],
-  ['channels', 'Channels'],
-  ['alerts', 'Alerts'],
-  ['settings', 'Settings'],
-  ['checks', 'Startup checks'],
-] as const;
+type ContentProps = {
+  readonly screen: Screen;
+  readonly section: SectionId | null;
+  readonly go: Go;
+  readonly onClip: () => void;
+};
 
-type Screen = (typeof SCREENS)[number][0];
+function Content({ screen, section, go, onClip }: ContentProps) {
+  switch (screen) {
+    case 'home':
+      return <Home go={go} onClip={onClip} />;
+    case 'review':
+      return <Review go={go} />;
+    case 'queue':
+      return <Queue onClip={onClip} />;
+    case 'posts':
+      return <Posts go={go} />;
+    case 'stats':
+      return <Stats go={go} />;
+    case 'sources':
+      return <Sources />;
+    case 'settings':
+      return <Settings section={section} />;
+  }
+}
+
+// Ctrl+V outside a text field opens "Clip a stream" with the pasted link.
+function usePastedLink(open: (link: string) => void) {
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const text = event.clipboardData?.getData('text').trim() ?? '';
+      if (text && !inField(event.target) && !dialogOpen()) {
+        event.preventDefault();
+        open(text);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [open]);
+}
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
+  const [section, setSection] = useState<SectionId | null>(null);
+  const go = useCallback<Go>((to, at) => {
+    setScreen(to);
+    setSection(at ?? null);
+  }, []);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const showShortcuts = useCallback(() => setShortcutsOpen(true), []);
+  useScreenKeys(go, showShortcuts);
+  // The clip sheet's link (empty: opened from Home), or null while it's closed.
+  const [clipLink, setClipLink] = useState<string | null>(null);
+  usePastedLink(setClipLink);
   return (
-    <div className="flex min-h-screen bg-neutral-950 text-neutral-100">
-      <nav className="w-48 shrink-0 space-y-1 border-neutral-800 border-r p-4">
-        <h1 className="mb-6 font-semibold text-xl">Snipster</h1>
-        {SCREENS.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setScreen(key)}
-            className={`block w-full rounded-md px-3 py-2 text-left text-sm ${screen === key ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:bg-neutral-900'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      <main className="min-w-0 flex-1 p-8">
-        <h2 className="mb-6 font-semibold text-2xl">
-          {SCREENS.find(([key]) => key === screen)?.[1]}
-        </h2>
-        {screen === 'home' && <Home onQueued={() => setScreen('queue')} />}
-        {screen === 'queue' && <Queue />}
-        {screen === 'clips' && <Clips />}
-        {screen === 'posts' && <Posts />}
-        {screen === 'stats' && <Stats />}
-        {screen === 'sources' && <Sources />}
-        {screen === 'channels' && <Channels />}
-        {screen === 'alerts' && <Alerts />}
-        {screen === 'settings' && <Settings />}
-        {screen === 'checks' && <Checks />}
+    <div className="flex h-full">
+      <Sidebar
+        screen={screen}
+        go={go}
+        onAlerts={() => setAlertsOpen(true)}
+        onShortcuts={showShortcuts}
+      />
+      <main key={screen} className="relative min-w-0 flex-1 overflow-y-auto">
+        <ScreenBoundary>
+          <Content screen={screen} section={section} go={go} onClip={() => setClipLink('')} />
+        </ScreenBoundary>
       </main>
+      {alertsOpen && <AlertsDrawer onClose={() => setAlertsOpen(false)} go={go} />}
+      {shortcutsOpen && <ShortcutsSheet onClose={() => setShortcutsOpen(false)} />}
+      {clipLink !== null && <ClipSheet link={clipLink} onClose={() => setClipLink(null)} />}
     </div>
   );
 }

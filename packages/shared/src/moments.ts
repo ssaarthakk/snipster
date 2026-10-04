@@ -69,6 +69,11 @@ export const MergedSchema = z.object({
     }),
   ),
 });
+
+// Only where each moment starts: what the Review screen shows, readable from any merged.json.
+export const MomentStartsSchema = z.object({
+  candidates: z.array(MergedSchema.shape.candidates.element.pick({ id: true, spans: true })),
+});
 export type Merged = z.infer<typeof MergedSchema>;
 export type MergedCandidate = Merged['candidates'][number];
 

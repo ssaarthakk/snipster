@@ -6,6 +6,10 @@ export type Load<T> =
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'ready'; readonly data: T };
 
+// The data once loaded, else undefined.
+export const loaded = <T>(load: Load<T>): T | undefined =>
+  load.kind === 'ready' ? load.data : undefined;
+
 export const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 

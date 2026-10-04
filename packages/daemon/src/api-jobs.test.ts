@@ -1,0 +1,236 @@
+import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { getJob, insertPost, listPosts, setJobStatus, updatePost } from '@snipster/core';
+import { describe, expect, it } from 'vitest';
+import { addSource, call, deps, finishedJob, jobsRoot } from './api-test-kit.ts';
+
+describe('clips', () => {
+  it("lists every job's finished Shorts with the gate's verdict and your decision", async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
+      .body as { id: string };
+    await finishedJob(d, 'https://youtu.be/v1');
+    expect((await call(d, 'POST', `/clips/${job.id}/01`, { decision: 'approved' })).status).toBe(
+      204,
+    );
+    const { clips } = (await call(d, 'GET', '/clips')).body as { clips: unknown[] };
+    expect(clips).toEqual([
+      expect.objectContaining({
+        jobId: job.id,
+        folder: 'folder-v1',
+        nn: '01',
+        title: 'Short 01',
+        sourceName: 'CaseOh',
+        verdict: 'post',
+        failures: [],
+        decision: 'approved',
+      }),
+      expect.objectContaining({
+        nn: '02',
+        verdict: 'hold',
+        failures: [{ kind: 'ending', detail: 'cut off' }],
+        decision: null,
+      }),
+    ]);
+  });
+
+  it('gives each Short its channel, where the moment starts and the stream’s title', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id });
+    await finishedJob(d, 'https://youtu.be/v1');
+    const folder = join(jobsRoot(), 'folder-v1');
+    const metadata = {
+      title: 'GTA RP then reacts',
+      description: '',
+      channel: null,
+      uploadDate: null,
+    };
+    await writeFile(join(folder, 'metadata.json'), JSON.stringify(metadata));
+    const candidate = (cid: string, start: number) => ({
+      id: cid,
+      spans: [{ start, end: start + 20 }],
+      durationS: 20,
+      score: 0.5,
+    });
+    await writeFile(
+      join(folder, 'merged.json'),
+      JSON.stringify({ candidates: [candidate('c01', 13330), candidate('c02', 60)] }),
+    );
+    const { clips } = (await call(d, 'GET', '/clips')).body as { clips: unknown[] };
+    expect(clips).toEqual([
+      expect.objectContaining({
+        nn: '01',
+        niche: 'streamers',
+        momentAtS: 13330,
+        streamTitle: 'GTA RP then reacts',
+      }),
+      expect.objectContaining({ nn: '02', momentAtS: 60 }),
+    ]);
+  });
+
+  it('leaves them out while the files are missing', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id });
+    await finishedJob(d, 'https://youtu.be/v1');
+    const { clips } = (await call(d, 'GET', '/clips')).body as { clips: unknown[] };
+    expect(clips[0]).toMatchObject({ niche: 'streamers', momentAtS: null, streamTitle: null });
+  });
+
+  it('still lists a job’s Shorts when its moment or metadata file is half written', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id });
+    await finishedJob(d, 'https://youtu.be/v1');
+    await writeFile(join(jobsRoot(), 'folder-v1', 'merged.json'), '{"candidates": [');
+    await writeFile(join(jobsRoot(), 'folder-v1', 'metadata.json'), '{"title": 3}');
+    const result = await call(d, 'GET', '/clips');
+    expect(result.status).toBe(200);
+    expect((result.body as { clips: unknown[] }).clips[0]).toMatchObject({
+      momentAtS: null,
+      streamTitle: null,
+    });
+  });
+
+  it('takes back a post not uploaded yet when its decision is cleared or rejected', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
+      .body as { id: string };
+    await finishedJob(d, 'https://youtu.be/v1');
+    const post = (nn: string) =>
+      insertPost(d.db, {
+        jobId: job.id,
+        nn,
+        niche: 'streamers',
+        slotAt: '2026-10-05T12:00:00Z',
+        title: nn,
+      });
+    post('01');
+    updatePost(d.db, post('02').id, { state: 'uploaded', videoId: 'yt2' });
+    await call(d, 'POST', `/clips/${job.id}/01`, { decision: null });
+    await call(d, 'POST', `/clips/${job.id}/02`, { decision: 'rejected' });
+    // 01 goes back to review; 02 is already on YouTube (private) and stays: delete it in Studio.
+    expect(listPosts(d.db).map((p) => p.nn)).toEqual(['02']);
+    const { clips } = (await call(d, 'GET', '/clips')).body as {
+      clips: { nn: string; post: unknown }[];
+    };
+    expect(clips.find((c) => c.nn === '01')?.post).toBeNull();
+  });
+
+  it('answers 404 for a decision on a job that does not exist', async () => {
+    const d = deps();
+    const result = await call(d, 'POST', '/clips/nope/01', { decision: 'approved' });
+    expect(result).toEqual({ status: 404, body: { error: 'unknown job' } });
+  });
+
+  it('rejects a decision that is not approve, reject or clear', async () => {
+    const d = deps();
+    const bad = await call(d, 'POST', '/clips/j1/01', { decision: 'maybe' });
+    expect(bad.status).toBe(400);
+  });
+});
+
+describe('freeing source files', () => {
+  // A finished job (see finishedJob: Shorts 01 and 02) with its source video still on disk.
+  async function doneJob(d: ReturnType<typeof deps>) {
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
+      .body as { id: string };
+    await finishedJob(d, 'https://youtu.be/v1');
+    const source = join(jobsRoot(), 'folder-v1', 'source.mp4');
+    await writeFile(source, 'video');
+    return { jobId: job.id, source };
+  }
+
+  it("frees a job's source once you decided all its Shorts", async () => {
+    const d = deps();
+    const { jobId, source } = await doneJob(d);
+    setJobStatus(d.db, jobId, 'done');
+    await call(d, 'POST', `/clips/${jobId}/01`, { decision: 'approved' });
+    expect(existsSync(source)).toBe(true);
+    await call(d, 'POST', `/clips/${jobId}/02`, { decision: 'rejected' });
+    expect(existsSync(source)).toBe(false);
+    expect(getJob(d.db, jobId).freedAt).toEqual(expect.any(String));
+  });
+
+  it('frees a finished job when you ask', async () => {
+    const d = deps();
+    const { jobId, source } = await doneJob(d);
+    setJobStatus(d.db, jobId, 'done');
+    expect(await call(d, 'POST', `/jobs/${jobId}/free`)).toEqual({
+      status: 200,
+      body: { freedBytes: 5 },
+    });
+    expect(existsSync(source)).toBe(false);
+  });
+
+  it('refuses to free a job that is still running, or one that does not exist', async () => {
+    const d = deps();
+    const { jobId, source } = await doneJob(d);
+    setJobStatus(d.db, jobId, 'running');
+    expect((await call(d, 'POST', `/jobs/${jobId}/free`)).status).toBe(409);
+    expect(existsSync(source)).toBe(true);
+    expect((await call(d, 'POST', '/jobs/nope/free')).status).toBe(404);
+  });
+});
+
+describe('a job’s log', () => {
+  it('returns the last lines of its log and the source duration', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
+      .body as { id: string };
+    const folder = join(jobsRoot(), 'folder-v1');
+    await mkdir(join(folder, 'logs'), { recursive: true });
+    const lines = Array.from({ length: 250 }, (_, i) => `line ${i}`);
+    await writeFile(join(folder, 'logs', 'job.log'), `${lines.join('\n')}\n`);
+    await writeFile(
+      join(folder, 'probe.json'),
+      JSON.stringify({ durationS: 10763.5, width: 1920, height: 1080, fps: 60, reencoded: false }),
+    );
+    const result = await call(d, 'GET', `/jobs/${job.id}/log`);
+    expect(result.body).toEqual({ lines: lines.slice(-200), durationS: 10763.5, title: null });
+  });
+
+  it('returns the stream’s title once its metadata is fetched (the Queue’s card)', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v4', sourceId: id }))
+      .body as { id: string };
+    const folder = join(jobsRoot(), 'folder-v4');
+    await mkdir(folder, { recursive: true });
+    const metadata = { title: 'Mafiathon day 4', description: '', channel: null, uploadDate: null };
+    await writeFile(join(folder, 'metadata.json'), JSON.stringify(metadata));
+    const result = await call(d, 'GET', `/jobs/${job.id}/log`);
+    expect(result.body).toMatchObject({ title: 'Mafiathon day 4' });
+  });
+
+  it('knows the length from the audio, before any video is downloaded (Phase 9)', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v3', sourceId: id }))
+      .body as { id: string };
+    const folder = join(jobsRoot(), 'folder-v3');
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, 'media.json'), JSON.stringify({ durationS: 19583.3 }));
+    const result = await call(d, 'GET', `/jobs/${job.id}/log`);
+    expect(result.body).toMatchObject({ durationS: 19583.3 });
+  });
+
+  it('is empty before the job wrote anything, and 404 for an unknown job', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v2', sourceId: id }))
+      .body as { id: string };
+    expect((await call(d, 'GET', `/jobs/${job.id}/log`)).body).toEqual({
+      lines: [],
+      durationS: null,
+      title: null,
+    });
+    expect((await call(d, 'GET', '/jobs/nope/log')).status).toBe(404);
+  });
+});

@@ -1,0 +1,71 @@
+import type { Clip, PostState } from '@snipster/shared';
+import { describe, expect, it } from 'vitest';
+import { clock, inTab, nextSlot, postsText } from './review.ts';
+
+const local = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute);
+const SLOTS = ['02:30', '06:30', '21:30'];
+
+const taken = (at: Date, niche = 'streamers', state: PostState = 'scheduled') => ({
+  niche,
+  slotAt: at.toISOString(),
+  state,
+});
+
+describe('nextSlot', () => {
+  it('is the first posting time today or tomorrow far enough ahead', () => {
+    expect(nextSlot('streamers', [], SLOTS, local(4, 15))).toBe(local(4, 21, 30).toISOString());
+    // 15 minutes are needed to upload it first.
+    expect(nextSlot('streamers', [], SLOTS, local(4, 21, 20))).toBe(local(5, 2, 30).toISOString());
+  });
+
+  it('skips the channel’s taken slots, but not the other channel’s or cancelled ones', () => {
+    const posts = [
+      taken(local(4, 21, 30)),
+      taken(local(5, 2, 30), 'vtubers'),
+      taken(local(5, 2, 30), 'streamers', 'cancelled'),
+    ];
+    expect(nextSlot('streamers', posts, SLOTS, local(4, 15))).toBe(local(5, 2, 30).toISOString());
+  });
+
+  it('is null when today and tomorrow are full', () => {
+    const posts = [21.5, 26.5, 30.5, 45.5].map((h) =>
+      taken(new Date(local(4, 0).getTime() + h * 3_600_000)),
+    );
+    expect(nextSlot('streamers', posts, SLOTS, local(4, 15))).toBeNull();
+  });
+});
+
+describe('postsText', () => {
+  it('says when and where an approved Short would go public', () => {
+    const now = local(4, 15);
+    expect(postsText(local(5, 2, 30).toISOString(), 'Streamer Peaks', now)).toBe(
+      'If approved, posts tomorrow at 02:30 on Streamer Peaks',
+    );
+    expect(postsText(local(4, 21, 30).toISOString(), 'VTuber Peaks', now)).toBe(
+      'If approved, posts today at 21:30 on VTuber Peaks',
+    );
+    expect(postsText(null, 'VTuber Peaks', now)).toBe(
+      'If approved, posts on VTuber Peaks once a slot frees up (the next two days are full)',
+    );
+  });
+});
+
+describe('clock', () => {
+  it('shows hours only when there are any', () => {
+    expect(clock(48)).toBe('0:48');
+    expect(clock(13330)).toBe('3:42:10');
+  });
+});
+
+describe('inTab', () => {
+  const clip = (decision: Clip['decision'], post: Clip['post']) => ({ decision, post });
+  const scheduled = { slotAt: '2026-10-05T16:00:00Z', state: 'scheduled' as const };
+
+  it('counts a Short the safety check let through as approved', () => {
+    expect(inTab(clip(null, scheduled), 'approved')).toBe(true);
+    expect(inTab(clip(null, scheduled), 'review')).toBe(false);
+    expect(inTab(clip(null, null), 'review')).toBe(true);
+    expect(inTab(clip('rejected', null), 'rejected')).toBe(true);
+    expect(inTab(clip('approved', null), 'approved')).toBe(true);
+  });
+});

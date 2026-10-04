@@ -7,7 +7,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { grabFrame, jobIdFor, openDb, readSettings, runChecks, runProcess } from '@snipster/core';
-import { DAEMON_INFO_FILE, type DaemonInfo, DaemonInfoSchema } from '@snipster/shared';
+import {
+  DAEMON_INFO_FILE,
+  type DaemonInfo,
+  DaemonInfoSchema,
+  type Settings,
+} from '@snipster/shared';
 import { type Notify, raise } from './alerts.ts';
 import { type ApiDeps, handleRequest } from './api.ts';
 import { youtubeCheck } from './api-channels.ts';
@@ -79,6 +84,12 @@ function keepLoginItem(notify: Notify, enabled: boolean): void {
   });
 }
 
+function settingsSaved(notify: Notify, settings: Settings): void {
+  keepLoginItem(notify, settings.startAtLogin);
+  // The sidebar shows whether posting is on, which the tray can change too.
+  notify.publish({ type: 'changed', what: 'settings' });
+}
+
 async function main(): Promise<void> {
   const infoPath = join(dataDir(), DAEMON_INFO_FILE);
   if (existsSync(infoPath)) {
@@ -117,7 +128,7 @@ async function main(): Promise<void> {
     grabFrame: (url, atS) => grabFrame(tools, url, atS),
     wake: startJobs(base),
     connect: async (niche) => (await startConnect(base, niche)).authUrl,
-    settingsSaved: (settings) => keepLoginItem(base, settings.startAtLogin),
+    settingsSaved: (settings) => settingsSaved(base, settings),
     learn: (niche) => {
       learn({ niche, force: true }).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);

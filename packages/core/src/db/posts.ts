@@ -23,10 +23,12 @@ const toPost = (row: Row): Post =>
 
 type NewPost = Pick<Post, 'jobId' | 'nn' | 'niche' | 'slotAt' | 'title'>;
 
+// In the description: finds the upload again if YouTube's answer to it was lost.
+export const newRef = () => `sn-${randomBytes(4).toString('hex')}`;
+
 export function insertPost(db: DatabaseSync, post: NewPost): Post {
   const id = randomUUID();
-  // In the description: finds the upload again if YouTube's answer to it was lost.
-  const ref = `sn-${randomBytes(4).toString('hex')}`;
+  const ref = newRef();
   db.prepare(
     `INSERT INTO posts (id, job_id, nn, niche, slot_at, state, title, ref, updated_at)
      VALUES (?, ?, ?, ?, ?, 'scheduled', ?, ?, ?)`,
@@ -57,7 +59,7 @@ export function listPosts(db: DatabaseSync): Post[] {
 }
 
 type PostChange = Partial<
-  Pick<Post, 'state' | 'videoId' | 'error' | 'attempts' | 'isShort' | 'slotAt'>
+  Pick<Post, 'state' | 'videoId' | 'error' | 'attempts' | 'isShort' | 'slotAt' | 'ref'>
 >;
 
 const COLUMNS: Record<keyof PostChange, string> = {
@@ -67,6 +69,7 @@ const COLUMNS: Record<keyof PostChange, string> = {
   attempts: 'attempts',
   isShort: 'is_short',
   slotAt: 'slot_at',
+  ref: 'ref',
 };
 
 export function updatePost(db: DatabaseSync, id: string, change: PostChange): Post {
@@ -79,4 +82,9 @@ export function updatePost(db: DatabaseSync, id: string, change: PostChange): Po
     id,
   );
   return getPost(db, id);
+}
+
+// A post taken back before it was uploaded (you cleared or rejected its Short).
+export function deletePost(db: DatabaseSync, id: string): void {
+  db.prepare('DELETE FROM posts WHERE id = ?').run(id);
 }

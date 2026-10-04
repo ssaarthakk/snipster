@@ -42,6 +42,8 @@ export {
   DecisionSchema,
   FrameRequestSchema,
   FrameResponseSchema,
+  type Freeable,
+  FreeableSchema,
   FreeResponseSchema,
   type JobLog,
   JobLogSchema,
@@ -53,6 +55,8 @@ export {
   type StatusResponse,
   StatusResponseSchema,
   type StepProgress,
+  type Storage,
+  StorageSchema,
 } from './api.ts';
 export {
   type Box,
@@ -105,6 +109,7 @@ export {
   MergedSchema,
   type Metadata,
   MetadataSchema,
+  MomentStartsSchema,
   pairVerdictsSchema,
   RATINGS,
   type Ranking,

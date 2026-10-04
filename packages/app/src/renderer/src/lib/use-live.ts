@@ -2,24 +2,55 @@ import type { DaemonEvent } from '@snipster/shared';
 import { useEffect } from 'react';
 import { useLoad } from './use-load.ts';
 
-type Topic = Extract<DaemonEvent, { type: 'changed' }>['what'];
+// What a screen can follow: what the daemon announces, plus Shorts and jobs. Shorts change when a
+// job finishes or you decide on one, jobs whenever one moves on.
+export type Topic = Extract<DaemonEvent, { type: 'changed' }>['what'] | 'clips' | 'jobs';
 
-// Loads data from the daemon, and again whenever the daemon says it changed.
+const LOCAL = 'snipster:changed';
+
+// The daemon reads the screens load. Defined once so each is a stable function for useLoad.
+export const fetches = {
+  alerts: () => window.api.alerts(),
+  channels: () => window.api.channels(),
+  checks: async () => (await window.api.status()).checks,
+  clips: () => window.api.clips(),
+  jobs: () => window.api.jobs(),
+  posts: () => window.api.posts(),
+  settings: () => window.api.settings(),
+  sources: () => window.api.sources(),
+  stats: () => window.api.stats(),
+};
+
+// Tells every screen showing `topic` that this window changed it (the daemon announces only the
+// changes it makes itself).
+export const announce = (topic: Topic) =>
+  window.dispatchEvent(new CustomEvent<Topic>(LOCAL, { detail: topic }));
+
+const concerns = (event: DaemonEvent, topic: Topic) =>
+  event.type === 'job'
+    ? topic === 'jobs' || (topic === 'clips' && event.job.status === 'done')
+    : event.type === 'changed' && event.what === topic;
+
+// Loads data from the daemon, and again whenever it changes.
 export function useLiveLoad<T>(fetch: () => Promise<T>, topic: Topic) {
   const result = useLoad(fetch);
   const { reload } = result;
-  useEffect(
-    () =>
-      window.api.onEvent((event) => {
-        if (event.type === 'changed' && event.what === topic) {
-          void reload();
-        }
-      }),
-    [reload, topic],
-  );
+  useEffect(() => {
+    const stop = window.api.onEvent((event) => {
+      if (concerns(event, topic)) {
+        void reload();
+      }
+    });
+    const onLocal = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail === topic) {
+        void reload();
+      }
+    };
+    window.addEventListener(LOCAL, onLocal);
+    return () => {
+      stop();
+      window.removeEventListener(LOCAL, onLocal);
+    };
+  }, [reload, topic]);
   return result;
 }
-
-// A slot time as your local weekday and time, e.g. "Sat 19:00".
-export const slotTime = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });

@@ -1,4 +1,5 @@
-import { addAlert, insertJob, insertPost, openDb, saveChannel } from '@snipster/core';
+import { addAlert, insertJob, insertPost, openDb, saveChannel, updatePost } from '@snipster/core';
+import type { Post } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 import type { ApiDeps, ApiRequest } from './api.ts';
 import { handleRequest } from './api.ts';
@@ -95,6 +96,44 @@ describe('posts and alerts', () => {
     expect(cancelled.body).toMatchObject({ state: 'cancelled' });
     expect((await call(d, 'POST', `/posts/${post.id}/cancel`)).status).toBe(409);
     expect((await call(d, 'POST', '/posts/nope/cancel')).status).toBe(404);
+  });
+
+  const failedPost = (d: ApiDeps) => {
+    insertJob(d.db, { id: 'j1', url: 'u', sourceId: null });
+    return insertPost(d.db, {
+      jobId: 'j1',
+      nn: '01',
+      niche: 'streamers',
+      slotAt: '2026-10-04T12:00:00.000Z',
+      title: 'A',
+    });
+  };
+
+  it('retries only a failed post', async () => {
+    const d = deps();
+    const post = failedPost(d);
+    expect((await call(d, 'POST', `/posts/${post.id}/retry`)).status).toBe(409);
+    expect((await call(d, 'POST', '/posts/nope/retry')).status).toBe(404);
+  });
+
+  it('uploads a Short YouTube rejected anew, under a new reference', async () => {
+    const d = deps();
+    const post = failedPost(d);
+    updatePost(d.db, post.id, { state: 'failed', error: 'rejected', attempts: 1, videoId: 'v1' });
+    const retried = (await call(d, 'POST', `/posts/${post.id}/retry`)).body as Post;
+    expect(retried).toMatchObject({ state: 'scheduled', error: null, attempts: 0, videoId: null });
+    // The old video can't be taken for the new upload's lost answer.
+    expect(retried.ref).not.toBe(post.ref);
+  });
+
+  it('first looks for a lost upload of a Short whose uploads failed', async () => {
+    const d = deps();
+    const post = failedPost(d);
+    updatePost(d.db, post.id, { state: 'failed', error: 'network', attempts: 3 });
+    const retried = (await call(d, 'POST', `/posts/${post.id}/retry`)).body as Post;
+    // One of those uploads may have reached YouTube: the poster searches by reference when
+    // attempts > 0, before uploading again.
+    expect(retried).toMatchObject({ state: 'scheduled', error: null, attempts: 1, ref: post.ref });
   });
 
   it('lists alerts and dismisses one', async () => {

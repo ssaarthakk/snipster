@@ -20,3 +20,7 @@ export const jobDirOf = (source: string) => join(dataDir(), 'jobs', jobIdFor(sou
 // The eval's own folder for a video (Phase 10): it downloads the whole video, while an app job of
 // the same video downloads only sections, and the two must not read each other's files.
 export const evalJobDirOf = (source: string) => join(dataDir(), 'jobs', 'eval', jobIdFor(source));
+
+// The style references' cached mini jobs (Phase 11): apart from the app's jobs, so Settings ›
+// Storage never takes them for leftovers (re-downloading them trips YouTube's bot check).
+export const refJobDirOf = (source: string) => join(dataDir(), 'jobs', 'refs', jobIdFor(source));

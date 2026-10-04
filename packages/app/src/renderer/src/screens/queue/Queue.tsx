@@ -1,0 +1,202 @@
+// The Queue: running, waiting and queued jobs with their progress, then the finished ones, where a
+// job's source video can be deleted to free space.
+import type { Job, StepProgress } from '@snipster/shared';
+import { useEffect, useState } from 'react';
+import { Confirm } from '../../components/overlay.tsx';
+import { Page } from '../../components/page.tsx';
+import { Avatar, EmptyState } from '../../components/states.tsx';
+import { useRun } from '../../components/toast.tsx';
+import { Badge, Button, Loaded, SectionTitle } from '../../components/ui.tsx';
+import { dayLabel, timeOf } from '../../lib/dates.ts';
+import { finishedAt } from '../../lib/home.ts';
+import { formatBytes } from '../../lib/text.ts';
+import { useJobLog } from '../../lib/use-job-log.ts';
+import { fetches, useLiveLoad } from '../../lib/use-live.ts';
+import { loaded, useLoad } from '../../lib/use-load.ts';
+import { JobCard } from './JobCard.tsx';
+
+// Each running job's latest step progress, from the daemon's live events.
+function useLiveProgress() {
+  const [live, setLive] = useState<Readonly<Record<string, StepProgress>>>({});
+  useEffect(
+    () =>
+      window.api.onEvent((event) => {
+        if (event.type === 'progress') {
+          setLive((current) => ({ ...current, [event.jobId]: event }));
+        }
+      }),
+    [],
+  );
+  return live;
+}
+
+// "Free space": deletes a finished job's source video after you confirm.
+function FreeSpace({ job }: { readonly job: Job }) {
+  const [confirming, setConfirming] = useState(false);
+  const run = useRun();
+  const free = () =>
+    run(
+      () => window.api.freeJob(job.id),
+      (bytes) => `Freed ${formatBytes(bytes)}`,
+      'jobs',
+    );
+  if (job.freedAt) {
+    return <span className="w-[104px] text-right text-[12.5px] text-fg3">Space freed</span>;
+  }
+  return (
+    <>
+      <Button small icon="drive" onClick={() => setConfirming(true)}>
+        Free space
+      </Button>
+      {confirming && (
+        <Confirm
+          title="Delete the source video?"
+          ok="Delete and free space"
+          danger
+          onConfirm={() => void free()}
+          onClose={() => setConfirming(false)}
+        >
+          Your finished Shorts stay. Running this job again would need a fresh download.
+        </Confirm>
+      )}
+    </>
+  );
+}
+
+function FinishedRow({
+  job,
+  name,
+  shorts,
+}: {
+  readonly job: Job;
+  readonly name: string;
+  readonly shorts: number;
+}) {
+  const log = loaded(useJobLog(job));
+  const done = new Date(finishedAt(job)).toISOString();
+  return (
+    <div className="flex items-center gap-4 border-line border-b px-5 py-3 last:border-0">
+      <Avatar name={name} />
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-medium">
+          {name}: {log?.title ?? 'Stream'}
+        </div>
+        <div className="text-[12.5px] text-fg3">
+          Finished {dayLabel(done, new Date())} {timeOf(done)}, made {shorts} Shorts
+        </div>
+      </div>
+      <Badge tone="ok" icon="okc">
+        Done
+      </Badge>
+      <FreeSpace job={job} />
+    </div>
+  );
+}
+
+function Finished({
+  jobs,
+  name,
+}: {
+  readonly jobs: readonly Job[];
+  readonly name: (job: Job) => string;
+}) {
+  const clips = loaded(useLiveLoad(fetches.clips, 'clips').load) ?? [];
+  const [shown, setShown] = useState(true);
+  return (
+    <>
+      <SectionTitle
+        right={
+          <Button variant="ghost" small onClick={() => setShown(!shown)}>
+            {shown ? 'Hide' : 'Show'}
+          </Button>
+        }
+      >
+        Finished <span className="tnum ml-1 font-normal text-fg3">{jobs.length}</span>
+      </SectionTitle>
+      {shown && jobs.length > 0 && (
+        <div className="card overflow-hidden">
+          {jobs.map((job) => (
+            <FinishedRow
+              key={job.id}
+              job={job}
+              name={name(job)}
+              shorts={clips.filter((c) => c.jobId === job.id).length}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function useRetry() {
+  const run = useRun();
+  return (job: Job) => run(() => window.api.retryJob(job.id), 'Job queued again', 'jobs');
+}
+
+const NoJobs = ({ onClip }: { readonly onClip: () => void }) => (
+  <EmptyState
+    icon="queue"
+    title="The queue is clear"
+    actions={
+      <Button variant="primary" icon="scissors" onClick={onClip}>
+        Clip a stream
+      </Button>
+    }
+  >
+    Autonomous mode checks your sources for new streams. To clip something now, paste a stream link.
+  </EmptyState>
+);
+
+function Jobs({ jobs, onClip }: { readonly jobs: readonly Job[]; readonly onClip: () => void }) {
+  const sources = loaded(useLoad(fetches.sources).load) ?? [];
+  const live = useLiveProgress();
+  const retry = useRetry();
+  const name = (job: Job) => sources.find((s) => s.id === job.sourceId)?.name ?? 'Pasted link';
+  if (!jobs.length) {
+    return <NoJobs onClip={onClip} />;
+  }
+  return (
+    <>
+      <div className="flex flex-col gap-4">
+        {jobs
+          .filter((j) => j.status !== 'done')
+          .map((job) => (
+            <JobCard
+              key={job.id}
+              job={job}
+              name={name(job)}
+              live={live[job.id] ?? null}
+              onRetry={() => void retry(job)}
+            />
+          ))}
+      </div>
+      <Finished jobs={jobs.filter((j) => j.status === 'done')} name={name} />
+    </>
+  );
+}
+
+const subtitle = (jobs: readonly Job[]) => {
+  const count = (status: Job['status']) => jobs.filter((j) => j.status === status).length;
+  return `${count('running')} running, ${count('waiting_for_quota')} waiting, ${count('pending')} queued`;
+};
+
+export function Queue({ onClip }: { readonly onClip: () => void }) {
+  const { load, reload } = useLiveLoad(fetches.jobs, 'jobs');
+  const jobs = loaded(load);
+  return (
+    <Page
+      title="Queue"
+      subtitle={jobs ? subtitle(jobs) : undefined}
+      actions={
+        <Button icon="scissors" onClick={onClip}>
+          Clip a stream
+        </Button>
+      }
+    >
+      <Loaded load={load} onRetry={() => void reload()}>
+        {(all) => <Jobs jobs={all} onClip={onClip} />}
+      </Loaded>
+    </Page>
+  );
+}

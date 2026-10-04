@@ -26,7 +26,7 @@ export {
   setStepState,
 } from './db/jobs.ts';
 export { openDb } from './db/open.ts';
-export { getPost, insertPost, listPosts, updatePost } from './db/posts.ts';
+export { deletePost, getPost, insertPost, listPosts, newRef, updatePost } from './db/posts.ts';
 export { quotaUsed, recordQuota } from './db/quota.ts';
 export { readSecret, readSettings, writeSecret, writeSettings } from './db/settings.ts';
 export {

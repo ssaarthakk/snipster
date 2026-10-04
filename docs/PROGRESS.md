@@ -1,7 +1,35 @@
 # Progress
 
 ## Current phase
-Phase 10 – hardening (plan: docs/plans/2026-10-04-phase-10-hardening.md). Done (2026-10-04). The daemon runs it from that evening; watch the first night. Phase 9 is done (commit ed3725a). Next: Phase 11, the redesign (from the user's HTML mockups).
+Phase 11 – redesign (plan: docs/plans/2026-10-04-phase-11-redesign.md). Done (2026-10-04), checked by the user in the running app. Phase 10 is done (commit 8567f77). Next: Phase 12, the standalone Windows app.
+
+**Every screen rebuilt from the mockup (2026-10-04).** The user saw no difference after the shell alone, so all screens were rebuilt in one go instead of parts 11b–11e.
+1. **Look and kit:** the mockup's tokens (dark and light) in `styles.css`, Windows' own fonts, and `components/` (buttons, badges, switch, segmented, stepper, bars, overlays, confirm, toasts with Undo, empty/error/loading states, icons). The window has no menu bar, a dark background while loading, and a 1000×640 minimum.
+2. **Shell:** sidebar (Library, Setup; review count, running jobs; posting status, system checks, shortcuts, alerts bell), alerts drawer linking each alert to the screen (and Settings section) that fixes it, Ctrl+V opens "Clip a stream", keys 1–5 and ?.
+3. **Home:** Needs you (Shorts to review, reconnect, publish in Studio, failed job), Queue / Next post / Stats tiles, autonomous mode card.
+4. **Review:** player with seek bar, verdict and reasons, moment time and stream title, "If approved, posts …" (the poster's free-slot rule, computed in the app), Approve/Reject/Undo/Open folder, Approve all cleared, filmstrip, grid, Approved/Rejected lists with Restore, "Review done", keys A R U O ←/→ J/K Space Enter. To review = no decision and not scheduled; a Short the safety check let through counts as approved.
+5. **Queue:** cards with the five phases (Fetch, Understand, Find moments, Edit, Check) over the real steps, the running step, log, all steps, Retry; Finished list with Free space.
+6. **Posts:** week strip, posts by day, paused banner (links to Settings), Open in Studio, Cancel, Retry now.
+7. **Stats:** next learning round, Watched-per-Short chart by style version, versions with notes and Use this version, sortable table.
+8. **Sources:** searchable table with niche filter, Allowed switches, one-off links, edit drawer with the cam box drawn on a real frame.
+9. **Settings:** one page with a section menu (Posting, Automation, Claude models, Output, Accounts, System checks, App), save bar and Ctrl+S; the posting switch, autonomous mode, accounts and theme apply at once. Twitch secrets are never shown: "Saved" with Replace.
+10. **Daemon:** `/clips` adds niche, moment start and stream title; the job log adds the stream title; `POST /posts/:id/retry` schedules a failed post again; `changed: settings` events. API tests split into `api-test-kit.ts` and `api-jobs.test.ts`.
+11. **Tests:** phases, needs-you, home subtitle, dates, review (tabs, next slot, text), shortcuts, week strip, chart, alerts, plus API tests (615 in all).
+12. **After the user tried it:**
+    - **A crash fixed:** effects that returned `scrollIntoView()` / `scrollTo()` (a Promise in this Chromium) made React call it as a cleanup ("destroy is not a function") and blanked the window. Effects now have block bodies.
+    - **Errors are visible:** a screen that throws shows its error in place (`ScreenBoundary`) instead of blanking the app, and the window's console errors go to `%LOCALAPPDATA%\Snipsterpp.log`.
+    - **Approved / Rejected preview:** click a Short to play it in a dialog (Space plays), with its state, slot, safety check and Undo / Restore.
+    - **Posts:** a day card shows only that day's posts; clicking it again shows the week.
+    - **Dropdowns** open dark in the dark theme (solid option colors).
+    - **Settings › Storage:** delete the videos of Shorts already public on YouTube (thumbnail, edit and stats stay: Review and learning keep working; a deleted video shows a note in the preview), and job folders no job uses (old or deleted runs; never a current job's or `eval`). `GET /storage`, `POST /storage/{published,leftovers}/free`, `Clip.videoDeleted`.
+    - **Ops note:** a daemon restart once left an old daemon running next to the new one (both posters ran; no duplicate posts). The restart note now checks that only one is left.
+13. **Simplifier and code review (before commit):**
+    - **Simpler:** one `useRun` (run, announce, toast) instead of 12 copies, one `fetches` set, one `capital`, one autonomy switch (Home and Settings), the verdict badge as a lookup, `jobLog` via `readJsonIfExists`, the paste check reusing `lib/shortcuts.ts`.
+    - **Storage kept the style references:** reference Shorts now live in `jobs/refs/` (`refJobDirOf`), like the eval's folder, and "Delete folders" never touches either. Before this fix the user had already freed the leftovers, which took the cached references with them: rebuilding a style or running the benchmark downloads them again (slowly, for the bot check). The profiles in `styles/` and the learned versions were not affected.
+    - **Retry now:** a video YouTube rejected is uploaded anew under a new `ref` (the old one can't be adopted); a post whose uploads failed keeps one attempt counted, so the poster first searches for a lost upload.
+    - **Undo really takes back:** clearing or rejecting a Short drops its post if it isn't uploaded yet (`deletePost`), so it never goes up and is back in To review; Undo/Restore are offered only until upload. Each toast's Undo takes back its own action, and the history changes only once the daemon did.
+    - **Smaller:** a dialog focuses its default button once (not on every re-render); Esc closes only the top dialog; held keys and Enter on a focused button don't decide Shorts; posting times keep their order while edited (sorted on save, a cleared field ignored); a half-written `merged.json` or `metadata.json` no longer breaks `/clips`; play errors are caught; disconnecting refreshes the card; app.log can't crash the main process and stops at 1 MB; an error boundary around the whole app; the Storage choice is validated in main and post ids are encoded; `metadata` counts in the Understand phase (it runs after the transcript).
+    - **Left as is:** each finished job in the Queue fetches its log for the title (a few requests; fine at this size).
 
 **Phase 10 built (2026-10-04), test-first.**
 1. **Eval and app jobs no longer share a folder.**
@@ -403,7 +431,7 @@ Other agencies and streamers have their own rules; check them per creator.
 - [x] Phase 8 – Learning loop: analytics, weekly style updates, rollback, stats (built; first learning once 20 Shorts per channel have final stats)
 - [x] Phase 9 – Speed: audio first, video only around the designed Shorts (plan: docs/plans/2026-10-03-phase-9-speed.md)
 - [x] Phase 10 – Hardening (plan: docs/plans/2026-10-04-phase-10-hardening.md)
-- [ ] Phase 11 – Redesign: every screen rebuilt from the user's HTML mockups (tokens, shared components, same functions)
+- [x] Phase 11 – Redesign: every screen rebuilt from the user's HTML mockups (plan: docs/plans/2026-10-04-phase-11-redesign.md)
 - [ ] Phase 12 – Standalone Windows app: installer, bundled tools, first-run worker setup (selling is a separate, later decision)
 
 ## Log

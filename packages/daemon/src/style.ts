@@ -31,7 +31,7 @@ import {
   StyleSourcesSchema,
 } from '@snipster/shared';
 import { print, runJob, stepContext } from './job-console.ts';
-import { dataDir, jobDirOf } from './paths.ts';
+import { dataDir, refJobDirOf } from './paths.ts';
 
 const stylesDir = fileURLToPath(new URL('../../../styles', import.meta.url));
 
@@ -74,11 +74,12 @@ export async function channelListings(niche: string): Promise<Reference[][]> {
 
 // A reference Short as a cached mini job, downloaded slowly the first time.
 export async function runReference(reference: Reference, extra: readonly Step[] = []) {
-  if (!existsSync(join(jobDirOf(reference.url), 'probe.json'))) {
+  const dir = refJobDirOf(reference.url);
+  if (!existsSync(join(dir, 'probe.json'))) {
     await sleep(PAUSE_MS);
   }
   const steps = [...(await referenceSteps(reference.url, stepContext)), ...extra];
-  return runJob(reference.url, steps);
+  return runJob(reference.url, steps, undefined, dir);
 }
 
 async function analyze(reference: Reference): Promise<AnalyzedReference | null> {
