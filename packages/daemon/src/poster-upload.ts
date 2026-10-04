@@ -247,7 +247,9 @@ export async function uploadDue(
 ): Promise<void> {
   const token = tokens(deps, client);
   const skipped = new Set<string>();
-  const horizon = deps.now().getTime() + UPLOAD_AHEAD_MS;
+  // Uploading everything at once (Settings › Posting) leaves nothing for later.
+  const early = readSettings(deps.db).posting.uploadEarly;
+  const horizon = early ? Number.POSITIVE_INFINITY : deps.now().getTime() + UPLOAD_AHEAD_MS;
   const due = listPosts(deps.db).filter(
     (p) => (p.state === 'scheduled' || p.state === 'uploading') && Date.parse(p.slotAt) <= horizon,
   );

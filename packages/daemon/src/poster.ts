@@ -32,6 +32,8 @@ export type PosterDeps = {
   readonly publish: (event: DaemonEvent) => void;
 };
 
+const EARLY_DAYS = 14;
+
 const existing = (shorts: ReadonlyMap<string, ShortInfo>, db: DatabaseSync): Existing[] =>
   listPosts(db).map((post) => {
     const short = shorts.get(shortKey(post.jobId, post.nn));
@@ -75,6 +77,8 @@ function planNew(deps: PosterDeps, shorts: ReadonlyMap<string, ShortInfo>, slots
     channels: openChannels(deps),
     now: deps.now(),
     tz: deps.tz,
+    // Uploading everything at once (Settings › Posting): fill two weeks of slots, not two days.
+    ...(readSettings(deps.db).posting.uploadEarly ? { days: EARLY_DAYS } : {}),
   });
   for (const post of planned) {
     insertPost(deps.db, post);

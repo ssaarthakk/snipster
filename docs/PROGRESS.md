@@ -30,6 +30,10 @@ Phase 11 – redesign (plan: docs/plans/2026-10-04-phase-11-redesign.md). Done (
     - **Undo really takes back:** clearing or rejecting a Short drops its post if it isn't uploaded yet (`deletePost`), so it never goes up and is back in To review; Undo/Restore are offered only until upload. Each toast's Undo takes back its own action, and the history changes only once the daemon did.
     - **Smaller:** a dialog focuses its default button once (not on every re-render); Esc closes only the top dialog; held keys and Enter on a focused button don't decide Shorts; posting times keep their order while edited (sorted on save, a cleared field ignored); a half-written `merged.json` or `metadata.json` no longer breaks `/clips`; play errors are caught; disconnecting refreshes the card; app.log can't crash the main process and stops at 1 MB; an error boundary around the whole app; the Storage choice is validated in main and post ids are encoded; `metadata` counts in the Understand phase (it runs after the transcript).
     - **Left as is:** each finished job in the Queue fetches its log for the title (a few requests; fine at this size).
+14. **After the commit (2026-10-04):**
+    - **Schedule and upload everything now** (Settings › Posting, `posting.uploadEarly`, on for the user): every approved or cleared Short gets its slot up to 14 days out (`planPosts` `days`) and uploads at once, private until its slot, so nothing waits on this PC. YouTube's per-channel daily limit still applies: the poster pauses that channel a day and carries on. Once uploaded, a Short is cancelled in Studio only.
+    - **Queue:** a failed step from an earlier attempt (a job retried after Phase 9 keeps its old full-video `fetch` failure) no longer shows as failed while the job runs again.
+    - **Ops note:** stop the daemon together with its child processes (ffmpeg, yt-dlp). An orphaned yt-dlp holding a download's files is the likely cause of a fetch failing with "file is being used by another process".
 
 **Phase 10 built (2026-10-04), test-first.**
 1. **Eval and app jobs no longer share a folder.**

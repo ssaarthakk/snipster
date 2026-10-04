@@ -38,6 +38,12 @@ describe('phaseStates', () => {
     expect(phaseStates(job, 'failed')[1]).toBe('failed');
   });
 
+  it('ignores a failure from an earlier attempt once the job runs again', () => {
+    // A job retried after Phase 9 runs fetch-audio; its old full-video fetch stays recorded.
+    const job = states({ fetch: 'failed', 'fetch-audio': 'running' });
+    expect(phaseStates(job, 'running')[0]).toBe('running');
+  });
+
   it('counts a step waiting for the Claude usage limit as running', () => {
     const job = states({ 'fetch-audio': 'done', 'discover-shorts': 'waiting_for_quota' });
     expect(phaseStates(job, 'waiting_for_quota')[2]).toBe('running');

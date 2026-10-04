@@ -90,7 +90,9 @@ export function StepChips({ job }: { readonly job: Job }) {
       {phaseSteps(job.stepStates).map((steps, i) => (
         <div key={PHASES[i]?.label} className="flex flex-col gap-1.5">
           {steps.map((step) => {
-            const status = job.stepStates[step]?.status ?? 'pending';
+            const raw = job.stepStates[step]?.status ?? 'pending';
+            // An earlier attempt's failure doesn't count while the job runs again.
+            const status = raw === 'failed' && job.status !== 'failed' ? 'pending' : raw;
             return (
               <span
                 key={step}

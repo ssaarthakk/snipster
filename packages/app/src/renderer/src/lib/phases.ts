@@ -43,7 +43,10 @@ export function phaseStates(
 ): PhaseState[] {
   const byPhase = PHASES.map(() => [] as StepState['status'][]);
   for (const [step, state] of Object.entries(stepStates)) {
-    byPhase[phaseOf(step)]?.push(state.status);
+    // While the job runs again, a failed step is an earlier attempt's (a retried job keeps it).
+    if (state.status !== 'failed' || status === 'failed') {
+      byPhase[phaseOf(step)]?.push(state.status);
+    }
   }
   return byPhase.map((own, i) =>
     stateOf(

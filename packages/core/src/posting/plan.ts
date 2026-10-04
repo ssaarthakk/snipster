@@ -42,6 +42,8 @@ type PlanInput = {
   readonly channels: ReadonlySet<string>;
   readonly now: Date;
   readonly tz: string;
+  // How many days of slots to fill (2 unless posting uploads everything early).
+  readonly days?: number;
 };
 
 const DAYS = 2;
@@ -70,12 +72,12 @@ const postable = (c: Candidate, input: PlanInput) =>
   c.decision !== 'rejected' &&
   (c.decision === 'approved' || c.verdict === 'post');
 
-type SlotInput = Pick<PlanInput, 'slots' | 'now' | 'tz'>;
+type SlotInput = Pick<PlanInput, 'slots' | 'now' | 'tz' | 'days'>;
 
 // The next days' slots that are still far enough ahead, in time order (ISO, UTC).
-function upcomingSlots({ slots, now, tz }: SlotInput): string[] {
+function upcomingSlots({ slots, now, tz, days = DAYS }: SlotInput): string[] {
   const today = localDate(now, tz);
-  return Array.from({ length: DAYS }, (_, i) => addDays(today, i))
+  return Array.from({ length: days }, (_, i) => addDays(today, i))
     .flatMap((day) => slots.map((time) => localToUtc(day, time, tz)))
     .filter((at) => at.getTime() >= now.getTime() + LEAD_MS)
     .sort((a, b) => a.getTime() - b.getTime())

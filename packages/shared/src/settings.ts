@@ -14,6 +14,10 @@ const PostingSchema = z.object({
   slots: z.array(TimeOfDaySchema).max(6),
   // The kill switch: Shorts are still made, nothing is uploaded.
   paused: z.boolean(),
+  // Normally Shorts are planned two days ahead and uploaded a day before their slot. On: every
+  // approved or cleared Short gets its slot (up to two weeks out) and is uploaded at once, private
+  // until its slot, so nothing waits on this PC. Once uploaded, it's cancelled in Studio only.
+  uploadEarly: z.boolean().default(false),
 });
 // New videos from allowed sources become jobs; those run only in the nightly window (a job you
 // start yourself runs at once).
@@ -28,7 +32,7 @@ const AutonomySchema = z.object({
   // Shorts (about 2 h each on this PC); the newest of each creator go first.
   jobsPerNight: z.number().int().min(1).max(10).default(3),
 });
-const DEFAULT_POSTING = { slots: ['12:00', '19:00'], paused: false };
+const DEFAULT_POSTING = { slots: ['12:00', '19:00'], paused: false, uploadEarly: false };
 const DEFAULT_AUTONOMY = {
   enabled: false,
   windowStart: '00:00',

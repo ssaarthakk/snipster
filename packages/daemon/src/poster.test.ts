@@ -83,7 +83,10 @@ async function world(http = youtube({}).http, now = NOW) {
     refreshToken: 'r',
   });
   writeSecret(db, 'google', { clientId: 'c', clientSecret: 's' });
-  writeSettings(db, { ...DEFAULT_SETTINGS, posting: { slots: ['12:00', '19:00'], paused: false } });
+  writeSettings(db, {
+    ...DEFAULT_SETTINGS,
+    posting: { slots: ['12:00', '19:00'], paused: false, uploadEarly: false },
+  });
   const dir = join(root, 'j1');
   await mkdir(join(dir, 'shorts'), { recursive: true });
   const entry = (nn: string, verdict: string) => ({
@@ -149,9 +152,25 @@ describe('postingTick', () => {
     expect(quotaUsed(db, '2026-10-03').uploads).toBe(2);
   });
 
+  it('schedules and uploads everything at once when asked to, each public at its own slot', async () => {
+    const { http } = youtube({});
+    const { deps, db } = await world(http);
+    const posting = { slots: ['12:00'], paused: false, uploadEarly: true };
+    writeSettings(db, { ...DEFAULT_SETTINGS, posting });
+    await postingTick(deps);
+    expect(states(db)).toEqual([
+      ['01', '2026-10-03T12:00:00.000Z', 'uploaded'],
+      // Normally planned and uploaded only a day ahead.
+      ['02', '2026-10-04T12:00:00.000Z', 'uploaded'],
+    ]);
+  });
+
   it('uploads nothing while posting is paused', async () => {
     const { deps, db } = await world();
-    writeSettings(db, { ...DEFAULT_SETTINGS, posting: { slots: ['12:00'], paused: true } });
+    writeSettings(db, {
+      ...DEFAULT_SETTINGS,
+      posting: { slots: ['12:00'], paused: true, uploadEarly: false },
+    });
     await postingTick(deps);
     expect(listPosts(db)).toEqual([]);
   });
@@ -287,7 +306,10 @@ describe('postingTick, when things change mid-run', () => {
     const offline = youtube({ token: () => reply('offline', 503) }).http;
     const { deps, db } = await world(offline);
     await postingTick(deps);
-    writeSettings(db, { ...DEFAULT_SETTINGS, posting: { slots: [], paused: false } });
+    writeSettings(db, {
+      ...DEFAULT_SETTINGS,
+      posting: { slots: [], paused: false, uploadEarly: false },
+    });
     const { http, requests } = youtube({});
     const now = new Date('2026-10-03T12:30:00Z');
     await postingTick({ ...deps, http, now: () => now });

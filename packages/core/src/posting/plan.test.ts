@@ -37,6 +37,17 @@ describe('planPosts', () => {
     ]);
   });
 
+  it('plans further ahead when asked to (everything at once)', () => {
+    const shorts = [short(), short(), short(), short(), short()];
+    expect(plan(shorts, [], { days: 3 }).map((p) => p.slotAt)).toEqual([
+      '2026-10-03T12:00:00.000Z',
+      '2026-10-03T19:00:00.000Z',
+      '2026-10-04T12:00:00.000Z',
+      '2026-10-04T19:00:00.000Z',
+      '2026-10-05T12:00:00.000Z',
+    ]);
+  });
+
   it('skips a slot that has passed or is too close to upload in time', () => {
     const later = { now: new Date('2026-10-03T11:55:00Z') };
     expect(plan([short()], [], later)[0]?.slotAt).toBe('2026-10-03T19:00:00.000Z');

@@ -1,13 +1,13 @@
 // Posting: the one switch that turns posting to YouTube on or off (saved at once), and the posting
 // times (saved with the form).
 import { useState } from 'react';
-import { Segmented } from '../../components/controls.tsx';
+import { Segmented, Toggle } from '../../components/controls.tsx';
 import { Icon } from '../../components/icons.tsx';
 import { Confirm } from '../../components/overlay.tsx';
 import { useRun } from '../../components/toast.tsx';
 import { Button } from '../../components/ui.tsx';
 import { updateSettings } from '../../lib/use-load.ts';
-import { type Edit, Section } from './parts.tsx';
+import { type Edit, Row, Section } from './parts.tsx';
 
 // For an American audience from India (IST): 21:30, 02:30 and 06:30 are noon, 5 PM and 9 PM in
 // New York while US daylight saving time is on.
@@ -163,6 +163,26 @@ function PostingTimes({ draft, change }: Edit) {
   );
 }
 
+// Schedule every approved Short now and upload them all at once (each public at its own slot).
+function UploadEarly({ draft, change }: Edit) {
+  return (
+    <div className="card mt-4">
+      <Row
+        label="Schedule and upload everything now"
+        hint="Every approved Short gets its slot (up to two weeks out) and uploads right away, private until then, so nothing waits on this PC. Once uploaded, cancel it in YouTube Studio."
+      >
+        <Toggle
+          on={draft.posting.uploadEarly}
+          label="Schedule and upload everything now"
+          onChange={(uploadEarly) =>
+            change((d) => ({ ...d, posting: { ...d.posting, uploadEarly } }))
+          }
+        />
+      </Row>
+    </div>
+  );
+}
+
 export function PostingSection({
   paused,
   edit,
@@ -174,6 +194,7 @@ export function PostingSection({
     <Section id="posting">
       <PostingSwitch paused={paused} />
       <PostingTimes {...edit} />
+      <UploadEarly {...edit} />
     </Section>
   );
 }
