@@ -17,11 +17,19 @@ const RECONNECT_MS = 3_000;
 
 export type DaemonCall = { method: string; path: string; body?: unknown };
 
+// How to start the daemon: mise's Node on the sources while developing; the installed app's own
+// executable on the bundled daemon, with its environment (daemon-env.ts), when installed.
+export type Launch = {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly env?: Readonly<Record<string, string | undefined>>;
+};
+
 export const dataDir = () =>
   process.env.SNIPSTER_HOME ?? join(process.env.LOCALAPPDATA ?? homedir(), 'Snipster');
 
-async function readInfo(): Promise<DaemonInfo | undefined> {
-  const path = join(dataDir(), DAEMON_INFO_FILE);
+export async function readInfo(dir = dataDir()): Promise<DaemonInfo | undefined> {
+  const path = join(dir, DAEMON_INFO_FILE);
   if (!existsSync(path)) {
     return undefined;
   }
@@ -43,22 +51,24 @@ async function isHealthy(info: DaemonInfo): Promise<boolean> {
 
 // Detached with its own log file, so the daemon keeps running when the window closes. It cannot go
 // through core's process wrapper: the app never imports core, and this process must outlive the call.
-function startDaemon(daemonEntry: string): void {
+export function startDaemon(launch: Launch): void {
   mkdirSync(dataDir(), { recursive: true });
   const log = openSync(join(dataDir(), 'daemon.log'), 'a');
-  spawn('node', [daemonEntry], {
+  // Without its own env, the daemon inherits this process's (Node's default).
+  spawn(launch.command, launch.args, {
     detached: true,
     stdio: ['ignore', log, log],
     windowsHide: true,
+    env: launch.env,
   }).unref();
 }
 
-async function ensureDaemon(daemonEntry: string): Promise<DaemonInfo> {
+async function ensureDaemon(launch: Launch): Promise<DaemonInfo> {
   const current = await readInfo();
   if (current && (await isHealthy(current))) {
     return current;
   }
-  startDaemon(daemonEntry);
+  startDaemon(launch);
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -72,8 +82,8 @@ async function ensureDaemon(daemonEntry: string): Promise<DaemonInfo> {
 
 // Concurrent callers (React runs effects twice in dev) must share one start, or each spawns a daemon.
 let pending: Promise<DaemonInfo> | undefined;
-async function sharedEnsureDaemon(daemonEntry: string): Promise<DaemonInfo> {
-  pending ??= ensureDaemon(daemonEntry);
+async function sharedEnsureDaemon(launch: Launch): Promise<DaemonInfo> {
+  pending ??= ensureDaemon(launch);
   try {
     return await pending;
   } finally {
@@ -83,10 +93,10 @@ async function sharedEnsureDaemon(daemonEntry: string): Promise<DaemonInfo> {
 
 // One API call to the daemon (starting it if needed). The answer is checked by the caller's schema.
 export async function callDaemon(
-  daemonEntry: string,
+  launch: Launch,
   { method, path, body }: DaemonCall,
 ): Promise<unknown> {
-  const info = await sharedEnsureDaemon(daemonEntry);
+  const info = await sharedEnsureDaemon(launch);
   const response = await fetch(`http://127.0.0.1:${info.port}${path}`, {
     method,
     headers: { authorization: `Bearer ${info.token}`, 'content-type': 'application/json' },
@@ -121,10 +131,10 @@ async function readEvents(response: Response, onEvent: (event: DaemonEvent) => v
 }
 
 // The daemon's live events, reconnecting when the stream drops.
-export async function followEvents(daemonEntry: string, onEvent: (event: DaemonEvent) => void) {
+export async function followEvents(launch: Launch, onEvent: (event: DaemonEvent) => void) {
   for (;;) {
     try {
-      const info = await sharedEnsureDaemon(daemonEntry);
+      const info = await sharedEnsureDaemon(launch);
       const response = await fetch(`http://127.0.0.1:${info.port}/events?token=${info.token}`);
       if (!response.ok) {
         throw new Error(`/events answered ${response.status}`);

@@ -24,8 +24,27 @@ Snipster watches the creators you allow, finds the best moments in their new str
 Once you trust it, it runs with no human in the loop. When it isn't sure, it holds a Short for you to review instead of posting it.
 
 > [!NOTE]
-> Snipster is a personal tool under active development, and it currently runs on Windows only.
+> Snipster is a personal tool under active development. It runs on Windows 11 with an NVIDIA GPU.
 > Only clip creators you have permission to clip, and credit them (Snipster adds the credit to every upload).
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/home.png" alt="Home: what needs you, the running job, the next post, stats and autonomous mode" width="900">
+</p>
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/queue.png" alt="Queue: a job's five phases, the running step and its live log"></td>
+    <td width="33%"><img src="docs/images/posts.png" alt="Posts: the week ahead and each day's uploads on both channels"></td>
+    <td width="33%"><img src="docs/images/sources.png" alt="Sources: the creators Snipster watches, with their cam boxes and Allowed switches"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Queue</b>: five phases, live progress and log</sub></td>
+    <td align="center"><sub><b>Posts</b>: the week ahead, on both channels</sub></td>
+    <td align="center"><sub><b>Sources</b>: allowed creators and cam boxes</sub></td>
+  </tr>
+</table>
 
 ## Highlights
 
@@ -63,6 +82,16 @@ Once you trust it, it runs with no human in the loop. When it isn't sure, it hol
 
 Claude does the judgment: finding, ranking, designing, reviewing and judging. Code does everything exact: timestamps, crop geometry, rendering. More in [docs/architecture.md](docs/architecture.md) and the [decision records](docs/decisions).
 
+## Install
+
+Download **Snipster Setup** from the latest [release](https://github.com/ssaarthakk/snipster/releases) and run it. On first start, it sets up the AI models (several GB, once).
+
+**You need:**
+- Windows 11 and an NVIDIA GPU;
+- [Claude Code](https://docs.claude.com/en/docs/claude-code), logged in.
+
+The details are in [docs/guides/install.md](docs/guides/install.md).
+
 ## Getting started (development)
 
 **You need:**
@@ -81,7 +110,7 @@ mise exec -- pnpm dev           # start the app (it starts the daemon)
 
 To post to YouTube, follow [docs/guides/youtube-setup.md](docs/guides/youtube-setup.md) (Google Cloud project, OAuth client, and an optional Twitch app for finding new streams).
 
-A one-click Windows installer is planned: see [Phase 12](docs/plans/2026-10-04-phase-12-windows-app.md).
+To build the installer yourself: `pnpm build:win` (see [docs/guides/install.md](docs/guides/install.md)).
 
 ## Roadmap
 
@@ -99,7 +128,7 @@ A one-click Windows installer is planned: see [Phase 12](docs/plans/2026-10-04-p
 | 9 | Speed: audio first, video only where needed | ✅ |
 | 10 | Hardening | ✅ |
 | 11 | Redesign | ✅ |
-| 12 | Standalone Windows app (installer) | Planned |
+| 12 | Standalone Windows app (installer) | ✅ |
 
 Progress notes for every phase are in [docs/PROGRESS.md](docs/PROGRESS.md), and the full product plan is in [docs/product-plan.md](docs/product-plan.md).
 

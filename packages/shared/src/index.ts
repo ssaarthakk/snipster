@@ -148,6 +148,7 @@ export {
   type StepModel,
   TimeOfDaySchema,
 } from './settings.ts';
+export { SETUP_READY, type SetupState, SetupStateSchema } from './setup.ts';
 export { type Source, type SourceInput, SourceInputSchema, SourceSchema } from './source.ts';
 export {
   ActiveStyleRequestSchema,

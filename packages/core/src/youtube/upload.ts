@@ -25,6 +25,10 @@ export type Credit = {
 };
 type VideoText = { readonly meta: Meta; readonly credit: Credit; readonly ref: string };
 
+// YouTube rejects a title or description with < or > (invalidTitle, invalidDescription), and stream
+// titles often have them ("REACTS -> CLIPS"): the look-alike quotes keep the text readable.
+const youtubeSafe = (text: string) => text.replaceAll('<', '‹').replaceAll('>', '›');
+
 export function description({ meta, credit, ref }: VideoText): string {
   const source = credit.channel ? `${credit.channel} — ${credit.title}` : credit.title;
   return [
@@ -36,13 +40,15 @@ export function description({ meta, credit, ref }: VideoText): string {
     meta.hashtags.join(' '),
     '',
     `ref: ${ref}`,
-  ].join('\n');
+  ]
+    .map(youtubeSafe)
+    .join('\n');
 }
 
 export function videoResource(text: VideoText & { readonly publishAt: string }) {
   return {
     snippet: {
-      title: text.meta.title,
+      title: youtubeSafe(text.meta.title),
       description: description(text),
       tags: text.meta.hashtags.map((tag) => tag.replace(/^#/, '')),
       categoryId: CATEGORY_ENTERTAINMENT,

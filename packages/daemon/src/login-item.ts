@@ -12,6 +12,18 @@ const LAUNCHER = fileURLToPath(new URL('./start.ts', import.meta.url));
 export const loginCommand = (node: string, launcher: string) =>
   `conhost.exe --headless "${node}" "${launcher}"`;
 
+// Installed (Phase 12), the daemon runs on the app's own executable, which starts it in the
+// background when given --daemon (no window opens).
+export const loginCommandFor = ({
+  execPath,
+  installed,
+  launcher,
+}: {
+  readonly execPath: string;
+  readonly installed: boolean;
+  readonly launcher: string;
+}) => (installed ? `"${execPath}" --daemon` : loginCommand(execPath, launcher));
+
 // `reg` arguments that add the entry (a command) or remove it (null).
 export const runKeyArgs = (command: string | null) =>
   command
@@ -22,7 +34,10 @@ export async function syncLoginItem(run: Runner, enabled: boolean): Promise<void
   if (process.platform !== 'win32') {
     return;
   }
-  const command = enabled ? loginCommand(process.execPath, LAUNCHER) : null;
+  const installed = Boolean(process.env.SNIPSTER_RESOURCES);
+  const command = enabled
+    ? loginCommandFor({ execPath: process.execPath, installed, launcher: LAUNCHER })
+    : null;
   const result = await run('reg', runKeyArgs(command), { timeoutMs: 30_000 });
   // Removing an entry that isn't there fails, and there is nothing to remove.
   if (result.code !== 0 && enabled) {

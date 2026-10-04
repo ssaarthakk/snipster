@@ -1,5 +1,5 @@
 import { addAlert, insertJob, insertPost, openDb, saveChannel, updatePost } from '@snipster/core';
-import type { Post } from '@snipster/shared';
+import { type Post, SETUP_READY } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 import type { ApiDeps, ApiRequest } from './api.ts';
 import { handleRequest } from './api.ts';
@@ -17,6 +17,7 @@ const deps = (): ApiDeps => ({
   connect: async (niche) => `https://accounts.google.com/x?niche=${niche}`,
   settingsSaved: () => {},
   learn: () => {},
+  setup: { state: () => SETUP_READY, retry: () => {} },
 });
 
 const call = (d: ApiDeps, method: string, path: string, body?: unknown) => {

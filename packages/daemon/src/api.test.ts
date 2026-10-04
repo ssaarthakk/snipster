@@ -79,6 +79,16 @@ describe('jobs', () => {
   });
 });
 
+describe('first-run setup', () => {
+  it('says how setup is going, and retries it when asked', async () => {
+    const d = deps();
+    d.setupControl.state = { status: 'failed', step: 'worker', detail: 'no space left' };
+    expect((await call(d, 'GET', '/setup')).body).toEqual(d.setupControl.state);
+    expect((await call(d, 'POST', '/setup/retry')).status).toBe(204);
+    expect(d.setupControl.retries).toBe(1);
+  });
+});
+
 describe('settings', () => {
   it('returns the defaults, then the saved settings', async () => {
     const d = deps();

@@ -1,27 +1,32 @@
 {
   "name": "@snipster/app",
-  "version": "0.0.0",
+  "productName": "Snipster",
+  "version": "1.0.0",
+  "description": "An autonomous AI clipping studio: long streams in, finished vertical Shorts out.",
+  "author": "Sarthak Kumar",
+  "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "install-electron && electron-vite dev",
     "build": "electron-vite build",
-    "typecheck": "tsc -p . && tsc -p tsconfig.web.json"
-  },
-  "dependencies": {
-    "@snipster/shared": "workspace:*",
-    "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "typecheck": "tsc -p . && tsc -p tsconfig.web.json",
+    "build:daemon": "vite build -c vite.daemon.config.ts",
+    "build:win": "electron-vite build && pnpm build:daemon && electron-builder --win --x64"
   },
   "devDependencies": {
+    "@snipster/shared": "workspace:*",
     "@tailwindcss/vite": "4.3.3",
     "@types/node": "24.19.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",
     "electron": "44.4.5",
+    "electron-builder": "26.15.3",
     "electron-vite": "5.0.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "tailwindcss": "4.3.3",
     "typescript": "7.0.2",
     "vite": "7.3.6"

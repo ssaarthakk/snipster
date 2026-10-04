@@ -4,13 +4,28 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, protocol } from 'electron';
 import { CHANNELS } from '../preload/api.ts';
-import { dataDir, followEvents } from './daemon-client.ts';
+import { registerAppInfo } from './app-info.ts';
+import { dataDir, followEvents, type Launch, startDaemon } from './daemon-client.ts';
+import { daemonEnv } from './daemon-env.ts';
 import { registerIpc } from './ipc.ts';
 import { mediaFile, parseRange } from './media.ts';
-import { createTray, notify } from './tray.ts';
+import { stopTree, switchOver } from './switch-over.ts';
+import { appIcon, createTray, notify } from './tray.ts';
 
-// Snipster runs from the repo, so the daemon entry sits next to this package.
-const daemonEntry = () => join(app.getAppPath(), '..', 'daemon', 'src', 'main.ts');
+// Installed (Phase 12): the bundled daemon on this app's own executable, with the installed
+// resources; in development, the daemon's sources (next to this package) on mise's Node.
+const launch = (): Launch =>
+  app.isPackaged
+    ? {
+        command: process.execPath,
+        args: [join(process.resourcesPath, 'daemon', 'main.js')],
+        env: daemonEnv({ resources: process.resourcesPath, dataDir: dataDir(), base: process.env }),
+      }
+    : { command: 'node', args: [join(app.getAppPath(), '..', 'daemon', 'src', 'main.ts')] };
+
+// Windows starts the installed app with --daemon at sign-in (the login item): it starts the daemon
+// in the background and quits, without a window or tray icon.
+const daemonOnly = process.argv.includes('--daemon');
 const jobsDir = () => join(dataDir(), 'jobs');
 
 // Before `ready`: the scheme must stream (video seeking) and work with fetch.
@@ -73,6 +88,8 @@ function logErrors(window: BrowserWindow): void {
 
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
+    // Installed, the exe has it too; in development the window would show Electron's.
+    icon: appIcon(),
     width: 1280,
     height: 820,
     minWidth: 1000,
@@ -110,13 +127,27 @@ function showWindow(): void {
   mainWindow.focus();
 }
 
-const calls = registerIpc(daemonEntry(), jobsDir);
+const calls = registerIpc(launch(), jobsDir);
+registerAppInfo();
 
 // Not top-level `await app.whenReady()`: Electron emits `ready` only after the ESM entry finishes
 // loading, so awaiting it here deadlocks.
-app.on('ready', () => {
-  // Windows shows desktop notifications under this name (not "Electron").
-  app.setAppUserModelId('Snipster');
+app.on('ready', () => void ready());
+
+async function ready(): Promise<void> {
+  // Installed, the first start takes over from a dev setup (switch-over.ts) before any daemon runs.
+  if (app.isPackaged) {
+    await switchOver({ dataDir: dataDir(), now: new Date(), stop: stopTree });
+  }
+  if (daemonOnly) {
+    startDaemon(launch());
+    app.quit();
+    return;
+  }
+  // The installer's app ID (appId in electron-builder.yml): Windows matches the window to the Start
+  // menu shortcut by it, for the taskbar icon and the notifications' name. Another ID shows whatever
+  // else Windows has under it (development's electron.exe registered "Snipster").
+  app.setAppUserModelId('dev.snipster.app');
   protocol.handle('snipster-media', serveMedia);
   mainWindow = createWindow();
   createTray({
@@ -125,7 +156,7 @@ app.on('ready', () => {
     // before-quit lets the window close for real.
     quit: () => app.quit(),
   });
-  void followEvents(daemonEntry(), (event) => {
+  void followEvents(launch(), (event) => {
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send(CHANNELS.event, event);
     }
@@ -133,7 +164,7 @@ app.on('ready', () => {
       notify(event.alert.message, showWindow);
     }
   });
-});
+}
 app.on('before-quit', () => {
   quitting = true;
 });

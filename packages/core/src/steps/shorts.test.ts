@@ -1,11 +1,10 @@
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { Piece, RenderEdl } from '@snipster/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runProcess } from '../proc.ts';
-import { renderShort } from './shorts.ts';
+import { installFont, renderShort } from './shorts.ts';
 
 // Real ffmpeg render of every layout on a generated test clip (no fixture video). Skipped where
 // ffmpeg with libass is not installed.
@@ -94,11 +93,7 @@ beforeAll(async () => {
   const probe = { durationS: 10, width: 1920, height: 1080, fps: 30, reencoded: false };
   await writeFile(join(jobDir, 'probe.json'), JSON.stringify(probe));
   await mkdir(join(jobDir, 'shorts'));
-  await mkdir(join(jobDir, 'fonts'));
-  const font = fileURLToPath(
-    new URL('../../../../assets/fonts/Montserrat-ExtraBold.ttf', import.meta.url),
-  );
-  await copyFile(font, join(jobDir, 'fonts', 'Montserrat-ExtraBold.ttf'));
+  await installFont(jobDir);
 }, 120_000);
 
 afterAll(async () => {

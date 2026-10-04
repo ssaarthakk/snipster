@@ -53,6 +53,15 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['GET', /^\/posts$/, getPosts],
   ['POST', /^\/posts\/([^/]+)\/cancel$/, cancelPost],
   ['POST', /^\/posts\/([^/]+)\/retry$/, retryPost],
+  ['GET', /^\/setup$/, (deps) => ok(deps.setup.state())],
+  [
+    'POST',
+    /^\/setup\/retry$/,
+    (deps) => {
+      deps.setup.retry();
+      return ok(null, 204);
+    },
+  ],
   ['GET', /^\/storage$/, getStorage],
   ['POST', /^\/storage\/published\/free$/, freePublished],
   ['POST', /^\/storage\/leftovers\/free$/, freeLeftovers],

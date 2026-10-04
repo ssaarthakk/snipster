@@ -8,7 +8,7 @@ import {
   setJobStyleVersion,
   updatePost,
 } from '@snipster/core';
-import type { StatsResponse } from '@snipster/shared';
+import { SETUP_READY, type StatsResponse } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 import type { ApiDeps, ApiRequest } from './api.ts';
 import { handleRequest } from './api.ts';
@@ -28,6 +28,7 @@ const deps = () => {
     connect: async () => 'https://accounts.google.com/x',
     settingsSaved: () => {},
     learn: (niche) => learning.push(niche),
+    setup: { state: () => SETUP_READY, retry: () => {} },
   };
   return { d, learning };
 };

@@ -1,10 +1,10 @@
 // Product prompts live in prompts/*.md with {placeholders} (.claude/rules/llm.md).
 import { readFileSync } from 'node:fs';
-
-const folder = new URL('./prompts/', import.meta.url);
+import { join } from 'node:path';
+import { resourcePath } from '../resources.ts';
 
 export const promptText = (name: string): string =>
-  readFileSync(new URL(`${name}.md`, folder), 'utf8').trim();
+  readFileSync(join(resourcePath('prompts'), `${name}.md`), 'utf8').trim();
 
 // Values are inserted in one pass, so braces inside a transcript are never read as placeholders.
 export function renderPrompt(name: string, values: Readonly<Record<string, string | number>>) {

@@ -2,6 +2,13 @@
 
 One release per development phase. Details for each phase are in [docs/PROGRESS.md](docs/PROGRESS.md); plans are in [docs/plans](docs/plans).
 
+## v1.0.0: Windows app
+- **An installer:** `Snipster Setup 1.0.0.exe`, a normal installer with a Start menu entry, a tray icon (the Snipster logo) and start at login. No repo, Node or terminal needed.
+- **The background service** runs on the app's own built-in Node, bundled into one file. ffmpeg, ffprobe, uv and yt-dlp ship inside; yt-dlp keeps updating itself from the data folder.
+- **First-run setup** builds the Python worker in the data folder with uv (and reuses its download cache), then checks the GPU. Jobs wait until it's done, and it runs again only when the worker changes.
+- **Coming from the repo setup:** the installed app stops the dev daemon, backs up the database, and takes over start-at-login.
+- **Settings › App** shows the version, the data folder and the third-party licenses.
+
 ## v0.11.1: Schedule and upload everything now
 - A new setting under Settings › Posting. Every approved or cleared Short gets its slot up to two weeks out and uploads at once, private until its slot, so nothing waits on the PC.
 - The Queue no longer shows an earlier attempt's failed step while a job runs again.

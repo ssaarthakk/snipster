@@ -19,6 +19,8 @@ const api: Api = {
   jobLog: call('jobLog'),
   retryJob: call('retryJob'),
   freeJob: call('freeJob'),
+  setup: call('setup'),
+  retrySetup: call('retrySetup'),
   storage: call('storage'),
   freeStorage: call('freeStorage'),
   clips: call('clips'),
@@ -41,6 +43,8 @@ const api: Api = {
   openFolder: (folder) => ipcRenderer.invoke(CHANNELS.openFolder, folder),
   openExternal: (url) => ipcRenderer.invoke(CHANNELS.openExternal, url),
   pickGoogleClient: () => ipcRenderer.invoke(CHANNELS.pickGoogleClient),
+  appInfo: () => ipcRenderer.invoke(CHANNELS.appInfo),
+  openAppFile: (what) => ipcRenderer.invoke(CHANNELS.openAppFile, what),
   onEvent: (listener) => {
     const handler = (_event: IpcRendererEvent, event: DaemonEvent) => listener(event);
     ipcRenderer.on(CHANNELS.event, handler);

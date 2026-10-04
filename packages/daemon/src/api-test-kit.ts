@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '@snipster/core';
-import type { CheckResult } from '@snipster/shared';
+import { type CheckResult, SETUP_READY, type SetupState } from '@snipster/shared';
 import { afterEach, beforeEach } from 'vitest';
 import { type ApiDeps, type ApiRequest, handleRequest } from './api.ts';
 
@@ -24,6 +24,10 @@ afterEach(async () => {
 export const deps = () => {
   const woken: string[] = [];
   const saved: boolean[] = [];
+  const setupControl: { state: SetupState; retries: number } = {
+    state: SETUP_READY,
+    retries: 0,
+  };
   const d: ApiDeps = {
     db: openDb(':memory:'),
     token: 'secret-token-123456',
@@ -36,8 +40,14 @@ export const deps = () => {
     connect: async (niche) => `https://accounts.google.com/x?niche=${niche}`,
     settingsSaved: (settings) => saved.push(settings.startAtLogin),
     learn: () => {},
+    setup: {
+      state: () => setupControl.state,
+      retry: () => {
+        setupControl.retries += 1;
+      },
+    },
   };
-  return Object.assign(d, { woken, saved });
+  return Object.assign(d, { woken, saved, setupControl });
 };
 
 export const request = (overrides: Partial<ApiRequest> = {}): ApiRequest => ({

@@ -2,6 +2,8 @@ packages:
   - "packages/*"
 
 allowBuilds:
+  # electron-builder's Squirrel helper: Snipster builds NSIS installers, so it never needs to run.
+  electron-winstaller: false
   esbuild: true
 
 minimumReleaseAgeExclude:

@@ -89,7 +89,8 @@ export {
   planPosts,
 } from './posting/plan.ts';
 export { inWindow, localDate, localZone, pacificDay } from './posting/time.ts';
-export { type Runner, runProcess, startProcess } from './proc.ts';
+export { type Runner, runChecked, runProcess, startProcess } from './proc.ts';
+export { resourcePath } from './resources.ts';
 export { BENCHMARK_FILE, benchmarkJudgeStep } from './steps/benchmark.ts';
 export { intentFile } from './steps/design.ts';
 export { previewFile, previewsStep } from './steps/previews.ts';

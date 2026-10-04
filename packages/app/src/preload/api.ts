@@ -10,6 +10,7 @@ import type {
   JobLog,
   Post,
   Settings,
+  SetupState,
   Source,
   SourceInput,
   StatsResponse,
@@ -21,6 +22,9 @@ import type {
 // What the renderer may ask the daemon, through the main process (which checks every answer).
 export type DaemonCalls = {
   readonly status: () => Promise<StatusResponse>;
+  // First-run setup of the installed app (Phase 12), and trying it again after a failure.
+  readonly setup: () => Promise<SetupState>;
+  readonly retrySetup: () => Promise<void>;
   readonly niches: () => Promise<string[]>;
   readonly sources: () => Promise<Source[]>;
   readonly saveSource: (source: SourceInput & { id?: string }) => Promise<Source>;
@@ -62,6 +66,14 @@ export type DaemonCalls = {
   readonly learnNow: (niche: string) => Promise<void>;
 };
 
+export type AppInfo = {
+  readonly version: string;
+  readonly dataDir: string;
+  readonly installed: boolean;
+};
+
+export type AppFile = 'data' | 'licenses';
+
 // The only surface the renderer gets. Keep it typed and small.
 export type Api = DaemonCalls & {
   // Opens a job's Shorts folder in the file manager.
@@ -70,6 +82,10 @@ export type Api = DaemonCalls & {
   readonly openExternal: (url: string) => Promise<void>;
   // Lets you pick the Google OAuth client file and hands it to the daemon; false if cancelled.
   readonly pickGoogleClient: () => Promise<boolean>;
+  // The app's version and data folder, and whether it's the installed app (Settings › App).
+  readonly appInfo: () => Promise<AppInfo>;
+  // Opens the data folder or the third-party license notice.
+  readonly openAppFile: (what: AppFile) => Promise<void>;
   // Live job updates, log lines and step progress; returns a function that stops listening.
   readonly onEvent: (listener: (event: DaemonEvent) => void) => () => void;
 };
@@ -80,4 +96,6 @@ export const CHANNELS = {
   openFolder: 'app:open-folder',
   openExternal: 'app:open-external',
   pickGoogleClient: 'app:pick-google-client',
+  appInfo: 'app:info',
+  openAppFile: 'app:open-file',
 } as const;

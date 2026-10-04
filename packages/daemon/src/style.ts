@@ -6,7 +6,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import {
   type AnalyzedReference,
   activeStyleVersion,
@@ -16,6 +15,7 @@ import {
   pickReferences,
   readJson,
   referenceSteps,
+  resourcePath,
   runProcess,
   type Step,
 } from '@snipster/core';
@@ -33,7 +33,7 @@ import {
 import { print, runJob, stepContext } from './job-console.ts';
 import { dataDir, refJobDirOf } from './paths.ts';
 
-const stylesDir = fileURLToPath(new URL('../../../styles', import.meta.url));
+const stylesDir = resourcePath('styles');
 
 // YouTube's bot check trips on quick bursts of downloads, so new references are fetched slowly.
 const PAUSE_MS = 5_000;

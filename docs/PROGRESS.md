@@ -1,7 +1,7 @@
 # Progress
 
 ## Current phase
-Phase 11 – redesign (plan: docs/plans/2026-10-04-phase-11-redesign.md). Done (2026-10-04), checked by the user in the running app. Phase 10 is done (commit 8567f77). Next: Phase 12, the standalone Windows app (plan: docs/plans/2026-10-04-phase-12-windows-app.md, waiting for the user's approval).
+Phase 12 – standalone Windows app (plan: docs/plans/2026-10-04-phase-12-windows-app.md). Done (2026-10-04): installed on the user's PC and running. Every planned phase is done; what's next is the plan's future list (product-plan) and selling, when the user decides.
 
 **Every screen rebuilt from the mockup (2026-10-04).** The user saw no difference after the shell alone, so all screens were rebuilt in one go instead of parts 11b–11e.
 1. **Look and kit:** the mockup's tokens (dark and light) in `styles.css`, Windows' own fonts, and `components/` (buttons, badges, switch, segmented, stepper, bars, overlays, confirm, toasts with Undo, empty/error/loading states, icons). The window has no menu bar, a dark background while loading, and a 1000×640 minimum.
@@ -436,7 +436,7 @@ Other agencies and streamers have their own rules; check them per creator.
 - [x] Phase 9 – Speed: audio first, video only around the designed Shorts (plan: docs/plans/2026-10-03-phase-9-speed.md)
 - [x] Phase 10 – Hardening (plan: docs/plans/2026-10-04-phase-10-hardening.md)
 - [x] Phase 11 – Redesign: every screen rebuilt from the user's HTML mockups (plan: docs/plans/2026-10-04-phase-11-redesign.md)
-- [ ] Phase 12 – Standalone Windows app: installer, bundled tools, first-run worker setup (selling is a separate, later decision)
+- [x] Phase 12 – Standalone Windows app: installer, bundled tools, first-run worker setup (plan: docs/plans/2026-10-04-phase-12-windows-app.md, see "As built")
 
 ## Log
 - 2026-09-26: scaffolded the repo, tooling, guardrails, and Claude Code configuration.
@@ -520,3 +520,4 @@ Other agencies and streamers have their own rules; check them per creator.
   - The first real job (xQc, 3 h) ran end to end in the app.
   - It led to the Queue's progress, time left and live log; Retry; renaming the download instead of copying it; below-normal priority; the saved Hugging Face login; and the facecam found per piece.
 - 2026-10-04: repo dressed as an open-source project, still private: AGPL-3.0 license (the user's choice), README, CHANGELOG, CONTRIBUTING, SECURITY, Code of Conduct, issue templates, description and topics, and a GitHub release per phase (v0.1.0–v0.11.0). The secret scan of the full history found nothing. Phase 12 planned.
+- 2026-10-04: Phase 12 done: `Snipster Setup 1.0.0.exe` (electron-builder, approved), the bundled daemon on the app's Node, first-run worker setup, the switch-over from the dev setup, Settings › App (version, data folder, licenses), docs/guides/install.md. Installed on the user's PC: one daemon, all startup checks pass.

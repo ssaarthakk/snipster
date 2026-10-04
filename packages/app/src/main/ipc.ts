@@ -4,13 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { dialog, ipcMain, shell } from 'electron';
 import { CHANNELS, type DaemonCalls } from '../preload/api.ts';
 import { daemonCalls } from './daemon-calls.ts';
-import { callDaemon } from './daemon-client.ts';
+import { callDaemon, type Launch } from './daemon-client.ts';
 import { isAllowedExternal } from './external.ts';
 import { shortsFolder } from './media.ts';
 
 // Returns the daemon calls, for the tray.
-export function registerIpc(daemonEntry: string, jobsDir: () => string): DaemonCalls {
-  const calls = daemonCalls(daemonEntry);
+export function registerIpc(launch: Launch, jobsDir: () => string): DaemonCalls {
+  const calls = daemonCalls(launch);
   ipcMain.handle(CHANNELS.daemon, (_event, name: unknown, ...args: unknown[]) => {
     if (typeof name !== 'string' || !Object.hasOwn(calls, name)) {
       throw new Error(`Unknown daemon call: ${String(name)}`);
@@ -44,7 +44,7 @@ export function registerIpc(daemonEntry: string, jobsDir: () => string): DaemonC
       return false;
     }
     const body: unknown = JSON.parse(await readFile(file, 'utf8'));
-    await callDaemon(daemonEntry, { method: 'PUT', path: '/credentials/google', body });
+    await callDaemon(launch, { method: 'PUT', path: '/credentials/google', body });
     return true;
   });
   return calls;

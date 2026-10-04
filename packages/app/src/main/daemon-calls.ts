@@ -16,6 +16,7 @@ import {
   PostSchema,
   PostsResponseSchema,
   SettingsSchema,
+  SetupStateSchema,
   SourceSchema,
   SourcesResponseSchema,
   StatsResponseSchema,
@@ -23,7 +24,7 @@ import {
   StorageSchema,
 } from '@snipster/shared';
 import type { DaemonCalls } from '../preload/api.ts';
-import { callDaemon } from './daemon-client.ts';
+import { callDaemon, type Launch } from './daemon-client.ts';
 
 type Call = (method: string, path: string, body?: unknown) => Promise<unknown>;
 
@@ -76,11 +77,15 @@ function youtubeCalls(call: Call): YoutubeCalls {
   };
 }
 
-export function daemonCalls(daemonEntry: string): DaemonCalls {
+export function daemonCalls(launch: Launch): DaemonCalls {
   const call = (method: string, path: string, body?: unknown) =>
-    callDaemon(daemonEntry, { method, path, body });
+    callDaemon(launch, { method, path, body });
   return {
     status: async () => StatusResponseSchema.parse(await call('GET', '/status')),
+    setup: async () => SetupStateSchema.parse(await call('GET', '/setup')),
+    retrySetup: async () => {
+      await call('POST', '/setup/retry');
+    },
     niches: async () => NichesResponseSchema.parse(await call('GET', '/niches')).niches,
     sources: async () => SourcesResponseSchema.parse(await call('GET', '/sources')).sources,
     saveSource: async ({ id, ...source }) =>

@@ -23,6 +23,7 @@ import { createLearner } from './learner.ts';
 import { syncLoginItem } from './login-item.ts';
 import { startLoops } from './loops.ts';
 import { dataDir, jobDirOf, workerDir, ytDlp } from './paths.ts';
+import { createSetup } from './setup.ts';
 import { listNiches } from './style.ts';
 
 async function isRunning(info: DaemonInfo): Promise<boolean> {
@@ -90,43 +91,40 @@ function settingsSaved(notify: Notify, settings: Settings): void {
   notify.publish({ type: 'changed', what: 'settings' });
 }
 
-async function main(): Promise<void> {
-  const infoPath = join(dataDir(), DAEMON_INFO_FILE);
-  if (existsSync(infoPath)) {
-    const previous = DaemonInfoSchema.safeParse(JSON.parse(readFileSync(infoPath, 'utf8')));
-    if (previous.success && (await isRunning(previous.data))) {
-      process.stdout.write(`daemon already running (pid ${previous.data.pid})\n`);
-      return;
-    }
+// A daemon already answering at daemon.json's port: this one isn't needed.
+async function alreadyRunning(infoPath: string): Promise<boolean> {
+  if (!existsSync(infoPath)) {
+    return false;
   }
-  // Clipping runs for hours: below-normal priority (inherited by ffmpeg, yt-dlp and the worker)
-  // keeps the PC responsive while it does.
-  setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
-  // The data folder, and its logs folder for the learner's Claude runs.
-  mkdirSync(join(dataDir(), 'logs'), { recursive: true });
-  const db = openDb(join(dataDir(), 'snipster.db'));
-  const hub = createEventHub();
-  // What the background work shares: alerts, events, and web APIs over fetch.
-  const base = { db, now: () => new Date(), publish: hub.publish, http: fetch };
+  const previous = DaemonInfoSchema.safeParse(JSON.parse(readFileSync(infoPath, 'utf8')));
+  if (previous.success && (await isRunning(previous.data))) {
+    process.stdout.write(`daemon already running (pid ${previous.data.pid})\n`);
+    return true;
+  }
+  return false;
+}
+
+type Base = Notify & { readonly http: typeof fetch };
+
+function apiDeps(
+  base: Base,
+  wake: () => void,
+  setup: ReturnType<typeof createSetup>,
+  learn: ReturnType<typeof createLearner>,
+): ApiDeps {
   const tools = { run: runProcess, workerDir, ytDlp, log: () => {} };
-  const learn = createLearner({
-    ...base,
-    run: runProcess,
-    jobDir: (job) => jobDirOf(job.url),
-    logDir: join(dataDir(), 'logs'),
-  });
-  const deps: ApiDeps = {
-    db,
+  return {
+    db: base.db,
     token: randomBytes(24).toString('hex'),
     checks: async () => [
       ...(await runChecks(runProcess, { workerDir, ytDlp }, process.env)),
-      youtubeCheck(db),
+      youtubeCheck(base.db),
     ],
     niches: listNiches,
     jobFolder: jobIdFor,
     jobsDir: () => join(dataDir(), 'jobs'),
     grabFrame: (url, atS) => grabFrame(tools, url, atS),
-    wake: startJobs(base),
+    wake,
     connect: async (niche) => (await startConnect(base, niche)).authUrl,
     settingsSaved: (settings) => settingsSaved(base, settings),
     learn: (niche) => {
@@ -135,9 +133,11 @@ async function main(): Promise<void> {
         raise(base, `style-${niche}`, `Couldn't learn a new ${niche} style: ${message}`);
       });
     },
+    setup: { state: setup.state, retry: () => void setup.start() },
   };
-  keepLoginItem(base, readSettings(db).startAtLogin);
-  startLoops(base, deps.wake, learn);
+}
+
+function listen(deps: ApiDeps, hub: EventHub, infoPath: string): void {
   const server = createServer((request, response) => {
     void respond(request, response, deps, hub);
   });
@@ -148,6 +148,42 @@ async function main(): Promise<void> {
     writeFileSync(infoPath, JSON.stringify(info));
     process.stdout.write(`daemon listening on 127.0.0.1:${port}\n`);
   });
+}
+
+async function main(): Promise<void> {
+  const infoPath = join(dataDir(), DAEMON_INFO_FILE);
+  if (await alreadyRunning(infoPath)) {
+    return;
+  }
+  // Clipping runs for hours: below-normal priority (inherited by ffmpeg, yt-dlp and the worker)
+  // keeps the PC responsive while it does.
+  setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
+  // The data folder, and its logs folder for the learner's Claude runs.
+  mkdirSync(join(dataDir(), 'logs'), { recursive: true });
+  const db = openDb(join(dataDir(), 'snipster.db'));
+  const hub = createEventHub();
+  // What the background work shares: alerts, events, and web APIs over fetch.
+  const base = { db, now: () => new Date(), publish: hub.publish, http: fetch };
+  const learn = createLearner({
+    ...base,
+    run: runProcess,
+    jobDir: (job) => jobDirOf(job.url),
+    logDir: join(dataDir(), 'logs'),
+  });
+  // Installed, jobs wait for first-run setup (the worker it builds); developing, it's ready at once.
+  const setup = createSetup({
+    run: runProcess,
+    resources: process.env.SNIPSTER_RESOURCES || null,
+    dataDir: dataDir(),
+    publish: hub.publish,
+    onReady: () => wake(),
+  });
+  const wake = startJobs(base, () => setup.state().status === 'ready');
+  const deps = apiDeps(base, wake, setup, learn);
+  keepLoginItem(base, readSettings(db).startAtLogin);
+  startLoops(base, wake, learn);
+  listen(deps, hub, infoPath);
+  void setup.start();
 }
 
 await main();

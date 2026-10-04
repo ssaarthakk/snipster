@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertsDrawer } from './components/alerts-drawer.tsx';
 import { ClipSheet } from './components/clip-sheet.tsx';
 import { ScreenBoundary } from './components/error-boundary.tsx';
+import { SetupScreen, showsSetup, useSetup } from './components/setup-screen.tsx';
 import { ShortcutsSheet, useScreenKeys } from './components/shortcuts.tsx';
 import { Sidebar } from './components/sidebar.tsx';
 import type { Go, Screen, SectionId } from './lib/screens.ts';
@@ -69,6 +70,10 @@ export function App() {
   // The clip sheet's link (empty: opened from Home), or null while it's closed.
   const [clipLink, setClipLink] = useState<string | null>(null);
   usePastedLink(setClipLink);
+  const setup = useSetup();
+  if (showsSetup(setup)) {
+    return <SetupScreen state={setup} />;
+  }
   return (
     <div className="flex h-full">
       <Sidebar

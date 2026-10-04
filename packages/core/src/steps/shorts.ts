@@ -3,7 +3,6 @@
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   AudioInfoSchema,
   type CamBox,
@@ -38,20 +37,18 @@ import {
 import { avatarChecker } from '../render/avatar-check.ts';
 import { buildAss, CAPTION_FONT } from '../render/captions.ts';
 import { type RenderFiles, renderArgs, thumbnailArgs } from '../render/graph.ts';
+import { resourcePath } from '../resources.ts';
 import type { WorkerContext } from '../worker.ts';
 import { scanCams } from './camfind.ts';
 import { intentFile } from './design.ts';
 
 const MINUTE = 60_000;
-// Snipster runs from the repo, so the bundled font is found relative to this file.
-const FONT_FILE = fileURLToPath(
-  new URL('../../../../assets/fonts/Montserrat-ExtraBold.ttf', import.meta.url),
-);
+const FONT = 'Montserrat-ExtraBold.ttf';
 
 // ffmpeg runs in the job folder and finds the bundled font at fonts/ (captions, contact sheets).
 export async function installFont(jobDir: string): Promise<void> {
   await mkdir(join(jobDir, 'fonts'), { recursive: true });
-  await copyFile(FONT_FILE, join(jobDir, 'fonts', 'Montserrat-ExtraBold.ttf'));
+  await copyFile(join(resourcePath('fonts'), FONT), join(jobDir, 'fonts', FONT));
 }
 
 export const shortFile = (nn: string) => `shorts/${nn}.mp4`;

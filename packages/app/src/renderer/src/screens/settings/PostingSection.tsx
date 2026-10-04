@@ -43,7 +43,7 @@ function PostingSwitch({ paused }: { readonly paused: boolean }) {
         <p className="mt-0.5 text-[13.5px] text-fg2">
           {paused
             ? 'Nothing uploads. Shorts are still made overnight; scheduled ones keep their slots and go out once you turn posting back on.'
-            : 'Shorts the safety check passes, and ones you approve, upload a day ahead and go public at your posting times. Pause it to stop everything quickly.'}
+            : 'Shorts the safety check passes, and ones you approve, upload ahead of time and go public at your posting times. Pause it to stop everything quickly.'}
         </p>
       </div>
       <Button

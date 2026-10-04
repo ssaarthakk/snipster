@@ -29,6 +29,21 @@ describe('description', () => {
   });
 });
 
+describe('the text YouTube accepts', () => {
+  it('replaces angle brackets, which YouTube rejects, when the stream title has them', () => {
+    const resource = videoResource({
+      meta: { ...meta, title: 'Chat <3 xQc', description: 'He said -> no' },
+      credit: { ...credit, title: '[638/730] 🔴 REACTS -> CLIPS -> GAMING 🔴' },
+      ref: 'sn-1',
+      publishAt: '2026-10-04T13:30:00.000Z',
+    });
+    const { title, description: text } = resource.snippet;
+    expect(`${title}${text}`).not.toMatch(/[<>]/);
+    expect(text).toContain('REACTS -› CLIPS -› GAMING');
+    expect(title).toBe('Chat ‹3 xQc');
+  });
+});
+
 describe('videoResource', () => {
   it('is always private with a publish time, not for kids, not synthetic', () => {
     const resource = videoResource({

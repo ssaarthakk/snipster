@@ -16,3 +16,7 @@ __pycache__/
 
 # Local yt-dlp binary (self-updating; see packages/daemon/src/paths.ts)
 /yt-dlp.exe
+
+# Windows installer build (Phase 12): collected tools and the installer output
+packages/app/build/bin/
+packages/app/dist-installer/

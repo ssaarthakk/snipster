@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { JobSchema } from './job.ts';
 import { JudgeAnswerSchema } from './judge.ts';
 import { AlertSchema, ChannelSchema, POST_STATES, PostSchema } from './posting.ts';
+import { SetupStateSchema } from './setup.ts';
 import { SourceSchema } from './source.ts';
 
 // Contract between the daemon's local HTTP API and its clients (the app, the CLI).
@@ -102,6 +103,8 @@ export const DaemonEventSchema = z.discriminatedUnion('type', [
   }),
   // A new alert, for a desktop notification.
   z.object({ type: z.literal('alert'), alert: AlertSchema }),
+  // First-run setup moved on (Phase 12).
+  z.object({ type: z.literal('setup'), state: SetupStateSchema }),
 ]);
 export type DaemonEvent = z.infer<typeof DaemonEventSchema>;
 

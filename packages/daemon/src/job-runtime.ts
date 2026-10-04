@@ -61,7 +61,8 @@ async function reportingSteps(job: Job, source: Source, settings: Settings, noti
   });
 }
 
-export function startJobs(notify: Notify): () => void {
+// `ready`: the installed app's first-run setup is done (jobs need the worker it builds).
+export function startJobs(notify: Notify, ready: () => boolean): () => void {
   const { db, publish } = notify;
   const runner = createRunner({
     db,
@@ -92,6 +93,9 @@ export function startJobs(notify: Notify): () => void {
   // Runs queued jobs one after another until the queue is empty. While a job runs, runNext()
   // answers null, so a second wake ends at once and the first one carries on.
   const wake = () => {
+    if (!ready()) {
+      return;
+    }
     void (async () => {
       try {
         let ran = await runner.runNext();

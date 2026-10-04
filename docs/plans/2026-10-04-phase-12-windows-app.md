@@ -86,6 +86,31 @@ Install Snipster like any Windows app (a `Snipster Setup.exe`), without the repo
 - Auto-update (electron-updater), a payment page and licence keys, macOS and Linux builds.
 - Bundling Claude Code, and bundling the multi-GB PyTorch in the installer.
 
+## As built (2026-10-04)
+- **As planned:**
+  - **12a:** `core/src/resources.ts` finds every read-only file.
+  - **12b:** the daemon is bundled by its own Vite build (`vite.daemon.config.ts` → `out/daemon/main.js`), so it isn't a second electron-vite entry that could share chunks. It's started by the app's executable with `ELECTRON_RUN_AS_NODE` (`daemon-env.ts`). `--daemon` is the login item.
+  - **12c:** first-run setup (`daemon/src/setup.ts`) with its screen.
+  - **12d:** electron-builder (approved), and the switch-over (`switch-over.ts`).
+- **Different from the plan:**
+  - **The bundled tools** are collected from this PC's tested installs (`scripts/collect-bin.ts`: the gyan.dev ffmpeg on the PATH, mise's uv, the repo's yt-dlp) instead of pinned downloads. That's simpler for the user's own PC; pinned downloads come with selling.
+  - **uv's download cache** stays its own (shared) instead of going in the data folder, so a PC that already has PyTorch builds the worker in minutes.
+  - **The app's runtime dependencies** moved to dev dependencies, since everything is bundled; the installer ships no `node_modules`.
+- **Size:** the installer is 260 MB, mostly the "full" ffmpeg build. A smaller "essentials" build can come later.
+- **Checked on the user's PC:**
+  1. Installed, and setup was ready.
+  2. The dev daemon was stopped and the database backed up.
+  3. Start-at-login runs `Snipster.exe --daemon`, and exactly one daemon runs.
+  4. All 11 startup checks pass (the GPU worker from the data folder).
+  5. A queued stream resumed on the installed daemon.
+- **Found and fixed:**
+  - The tray icon wasn't packed (now in `files`), and was replaced by the Snipster logo.
+  - Setup runs one install at a time (a second "Try again" waits for the first).
+  - Any setup error shows as "failed" instead of crashing the daemon.
+  - The setup screen shows only once a real step starts, so it doesn't flash on every start.
+  - **The taskbar showed Electron's icon.** The app's ID ("Snipster") matched a Start menu entry that development's `electron.exe` had registered. It now uses the installer's ID (`dev.snipster.app`), and the window and notifications carry the logo.
+  - **Not Phase 12, found while installing:** YouTube rejects `<` and `>` in a title or description (`invalidDescription`), and a source stream's title ("REACTS -> CLIPS") made 5 uploads fail. `videoResource` now replaces them with ‹ and ›.
+
 ## New dependencies
 - `electron-builder` (dev, app package): builds the NSIS installer. Asked for with `/add-dependency` before 12d.
 - No new runtime dependencies.

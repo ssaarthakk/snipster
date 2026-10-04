@@ -1,0 +1,42 @@
+# The Windows installer (Phase 12, docs/plans/2026-10-04-phase-12-windows-app.md). Built by
+# `pnpm build:win` at the repo root. It asks whether to install for this user (no admin prompt) or
+# for everyone; the data in %LOCALAPPDATA%\Snipster is never touched.
+appId: dev.snipster.app
+copyright: Copyright © 2026 Sarthak Kumar
+directories:
+  output: dist-installer
+# Everything the app runs is bundled by electron-vite: no node_modules ship. Defaults otherwise:
+# NSIS, x64 (`--x64`), build/icon.png, desktop and Start menu shortcuts, data kept on uninstall.
+files:
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+  # The window, notification and tray icons (tray.ts reads them from the app folder, the asar).
+  - resources/icon.png
+  - resources/tray.png
+# Read-only files the daemon and the worker use, outside the asar (core/src/resources.ts).
+extraResources:
+  - from: out/daemon
+    to: daemon
+  - from: build/bin
+    to: bin
+  - from: ../../worker
+    to: worker
+    filter:
+      - "**/*"
+      - "!.venv/**"
+      - "!**/__pycache__/**"
+      - "!.pytest_cache/**"
+      - "!.ruff_cache/**"
+      - "!tests/**"
+  - from: ../../styles
+    to: styles
+  - from: ../core/src/llm/prompts
+    to: prompts
+  - from: ../../assets/fonts
+    to: fonts
+  - from: ../../LICENSE
+    to: LICENSE.txt
+nsis:
+  oneClick: false
+  license: ../../LICENSE

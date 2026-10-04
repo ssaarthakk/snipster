@@ -23,8 +23,11 @@ async function postingMenu(calls: DaemonCalls) {
   }
 }
 
+// The Snipster logo (icon.png, 512 px, also the installer's) and its tray size, in the app folder.
+export const appIcon = (file = 'icon.png') => join(app.getAppPath(), 'resources', file);
+
 export function createTray(deps: TrayDeps): Tray {
-  const icon = nativeImage.createFromPath(join(app.getAppPath(), 'resources', 'tray.png'));
+  const icon = nativeImage.createFromPath(appIcon('tray.png'));
   const tray = new Tray(icon);
   tray.setToolTip('Snipster');
   tray.on('click', deps.show);
@@ -46,7 +49,7 @@ export function notify(message: string, show: () => void): void {
   if (!Notification.isSupported()) {
     return;
   }
-  const notification = new Notification({ title: 'Snipster', body: message });
+  const notification = new Notification({ title: 'Snipster', body: message, icon: appIcon() });
   notification.on('click', show);
   notification.show();
 }
