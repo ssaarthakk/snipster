@@ -35,8 +35,8 @@ export async function runJob(
   source: string,
   steps: readonly Step[],
   force?: string,
+  jobDir = jobDirOf(source),
 ): Promise<{ jobDir: string; status: Status }> {
-  const jobDir = jobDirOf(source);
   await mkdir(jobDir, { recursive: true });
   if (force) {
     await rm(join(jobDir, 'manifests', `${force}.json`), { force: true });

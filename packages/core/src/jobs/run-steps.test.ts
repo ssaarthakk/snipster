@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { StepState } from '@snipster/shared';
 import { afterEach, describe, expect, it } from 'vitest';
-import { QuotaError } from '../errors.ts';
+import { AuthError, QuotaError } from '../errors.ts';
 import type { Step } from './manifest.ts';
 import { runSteps } from './run-steps.ts';
 
@@ -87,6 +87,12 @@ describe('runSteps', () => {
       ['discover', 'waiting_for_quota'],
     ]);
     expect(later.counter.runs).toBe(0);
+  });
+
+  it('also waits when Claude Code is logged out, instead of failing the job', async () => {
+    const dir = jobDir();
+    const claude = copyStep({ name: 'rank', run: () => Promise.reject(new AuthError('expired')) });
+    expect(await runSteps(dir, [claude.step], recorder().report)).toBe('waiting_for_quota');
   });
 
   it('marks a failing step with its error and stops the job', async () => {

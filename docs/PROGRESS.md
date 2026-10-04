@@ -1,6 +1,61 @@
 # Progress
 
 ## Current phase
+Phase 10 – hardening (plan: docs/plans/2026-10-04-phase-10-hardening.md). Done (2026-10-04). The daemon runs it from that evening; watch the first night. Phase 9 is done (commit ed3725a). Next: Phase 11, the redesign (from the user's HTML mockups).
+
+**Phase 10 built (2026-10-04), test-first.**
+1. **Eval and app jobs no longer share a folder.**
+   - The eval keeps its jobs in `jobs/eval/<id>` (`evalJobDirOf`); the judge page reads from there.
+   - The 3 eval-only folders (CaseOh, Baelz, Calli) were moved there. All their steps stay cached, which was checked without running any.
+   - xQc's folder stays with the app job, so the eval makes its own the next time it runs.
+   - **Simpler than the plan:** separate folders instead of a mode passed to every video reader.
+2. **YouTube feed fallback.**
+   - When a channel's RSS feed fails, its uploads playlist is read instead (`playlistItems`, 1 unit), then `videos.list`.
+   - Sources that can't be read are named in one alert per check, not one alert each.
+3. **An expired Claude login waits.**
+   - `claude-cli.ts` turns a 401, "please run /login", "OAuth token has expired" or "invalid API key" into an `AuthError`, whose message starts with "Claude Code is not logged in".
+   - The job waits and retries every 30 min like the usage limit.
+   - The alert says to run `claude` and log in. The fixture is `fixtures/llm/stream/auth-expired.jsonl`, hand-written in the 401 shape.
+4. **yt-dlp stays current (`core/src/ytdlp.ts`), one helper for every download.**
+   - YouTube's bot check gets the mobile web client.
+   - Any other failure runs `yt-dlp -U` and tries again; if that still fails, it moves to the nightly build (`--update-to nightly`) and tries once more.
+   - Only one update runs at a time, since the sections download in parallel.
+   - The daemon also runs `yt-dlp -U` at start and every 24 h.
+5. **Retry runs now.** Retry makes a failed job a manual one (`retryNow`), so a found stream doesn't wait for the night window.
+6. **No 48 kHz wav for links.**
+   - A link's audio step writes only `audio.wav` (16 kHz). Signals and render read `source-audio.m4a` directly, resampled to 48 kHz stereo and denoised when `audio.json` says so.
+   - **Measured:** the m4a read at a time matches the old wav exactly (0.0 ms at 4 points on the Twitch and YouTube test streams).
+   - Full mode (local files, the eval) keeps its wav, so its cache is unchanged.
+   - **Disk per long stream:** about 2.3 GB instead of 5.5 GB.
+7. **The failure table (product-plan §11) and its tests:**
+   - **yt-dlp breaks:** `ytdlp.test.ts`, which updates and tries again, then the nightly build; `fetch.test.ts`. Deno: `checks.ts` (`deno`) and `checks.test.ts`.
+   - **Worker crash or GPU out of memory:** asr.py drops to smaller settings on GPU OOM. Not unit-tested (it needs a GPU); the 16 GB OOM was seen and fixed in Phase 1.
+   - **Claude usage limit:** claude-cli "throws QuotaError…"; run-steps "pauses on QuotaError…"; runner retries after 30 min.
+   - **Claude output fails the schema:** llm/index "gives up after the repair attempt also fails" and its repair tests.
+   - **Invalid EDL intent:** design "asks again when the hook is longer than 3.5 s", "…body repeats the hook"; review "asks again when a fix breaks the edit rules".
+   - **Claude auth expired:** claude-cli "throws AuthError…"; run-steps "also waits when Claude Code is logged out…"; summary "asks you to log in…".
+   - **Hallucinated transcript text:** merge "drops candidates that … rely on low confidence"; the `[LOW-CONF]` tag.
+   - **Wrong person on screen:** speakers "maps a face with low confidence when only one speaker talks…"; the judge.
+   - **VFR or A/V drift:** fetch "detects a variable frame rate source"; fetch-video "re-encodes a section with a variable frame rate…"; Phase 9's sync check by sound.
+   - **Bad or misleading title:** the judge's rubric (judge tests).
+   - **Duplicate posts:** plan "never schedules a Short twice, nor one overlapping a posted one by more than 30%".
+   - **YouTube quota or audit:** poster "stops uploading for the day when the quota is used up" and "asks you to publish in Studio when YouTube kept the upload private".
+   - **OAuth refresh token expired:** poster "pauses a channel whose Google login expired and asks you to reconnect it"; stats-pull's reconnect alert.
+   - **App restart mid-job:** runner "puts a job a stopped daemon left running back in the queue"; jobs "puts jobs that were running … back in the queue after a restart".
+   - **Bad style update:** label "labels nothing under the minimum"; learner "does not learn again right after you roll back"; the rollback API.
+   - **Unexpected API billing:** claude-cli "removes ANTHROPIC_API_KEY in any case and keeps everything else".
+- **The simplifier's review: fixed test-first.**
+  - **yt-dlp:** a timeout or a gone video (unavailable, private, members-only) is not retried. The daily check goes back to the stable build, so a nightly build lasts a day at most. A download waits for an update already running. A failed update is logged and the download's own error is kept.
+  - **The login check** is narrowed to a 401 or "please run /login", so a stream's own words ("I'm not logged in") can't make a job wait forever.
+  - **A link's analysis audio** is laid out on the download's own timestamps (`aresample=async=1:first_pts=0`). If an audio download had a gap, the transcript would still match how Shorts read the sound by timestamp.
+  - **Signals and render share one 48 kHz stereo setting** (`TO_48K`); mono sources no longer read 3 LU low.
+  - Smaller tidy-ups: comments, the eval's stop message, the judge page's folder helper, the yt-dlp log line.
+- **Kept as is, by choice:**
+  - the feed fallback's error wrapper (it names why the feed failed);
+  - render's audio defaults (the full-mode callers stay short);
+  - `AuthError` as its own class (clearer than a `QuotaError` with a prefix).
+- **To watch:** the first night on this code (TheBurntPeanut, Jynxzi, Henya, 2026-10-04): the yt-dlp update, the feed fallback, and disk use without the 48 kHz wav.
+
 Phase 9 – speed (plan: docs/plans/2026-10-03-phase-9-speed.md). Done (2026-10-04); the first real job on the new pipeline (Sinder, 4.95 h) took 1 h 14 min with every cut in sync. The eval shows no drop without the face tags (85% vs 79% rated, top 3 93% vs 89%). Phase 8 is done (commit f0fd21b); posting is on, 3 times a day per channel. Next: Phase 10, hardening.
 
 **Phase 9 built (2026-10-04), test-first.**
@@ -347,7 +402,7 @@ Other agencies and streamers have their own rules; check them per creator.
 - [x] Phase 7 – YouTube + daemon autonomy: OAuth, uploads, quota, RSS, nightly window, tray, notifications, start at login
 - [x] Phase 8 – Learning loop: analytics, weekly style updates, rollback, stats (built; first learning once 20 Shorts per channel have final stats)
 - [x] Phase 9 – Speed: audio first, video only around the designed Shorts (plan: docs/plans/2026-10-03-phase-9-speed.md)
-- [ ] Phase 10 – Hardening: failure-table tests, the app starting the daemon outside its terminal (disk policy and start at login were done early)
+- [x] Phase 10 – Hardening (plan: docs/plans/2026-10-04-phase-10-hardening.md)
 - [ ] Phase 11 – Redesign: every screen rebuilt from the user's HTML mockups (tokens, shared components, same functions)
 - [ ] Phase 12 – Standalone Windows app: installer, bundled tools, first-run worker setup (selling is a separate, later decision)
 
@@ -413,6 +468,9 @@ Other agencies and streamers have their own rules; check them per creator.
   - The discovery transcript is cached across passes: about −55% Claude cost on discovery.
   - `pnpm snip benchmark`.
 - 2026-10-02: Phase 5 committed (1c55fca). Phase 6 built test-first: the daemon job runner, sources, decisions, settings, SSE, and six app screens.
+- 2026-10-04: Phase 10 done (built test-first).
+  - Separate eval folders, the YouTube feed fallback, Claude logins that wait, yt-dlp kept current (daily stable, then nightly on failure), Retry running now, and no 48 kHz wav for links (about 2.3 GB per long stream).
+  - Every row of the failure table is mapped to its tests.
 - 2026-10-04: Phase 9 done (built test-first).
   - The first real job (Sinder, 4.95 h) took 1 h 14 min (about 3× faster) on 5.5 GB of disk (was 15–20 GB). Every cut is in sync.
   - The eval shows no drop without the face tags.

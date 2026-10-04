@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import type { Runner, RunResult } from './proc.ts';
+import { lastLine, runYtDlp, updateYtDlp } from './ytdlp.ts';
+
+const ok = (stdout = ''): RunResult => ({ code: 0, stdout, stderr: '' });
+const failed = (stderr: string): RunResult => ({ code: 1, stdout: '', stderr });
+
+// yt-dlp as a script: downloads fail `failures` times (with `stderr`); updates always work.
+function ytDlp(failures: number, stderr = 'ERROR: HTTP Error 403') {
+  const calls: string[][] = [];
+  let left = failures;
+  const run: Runner = async (_command, args) => {
+    calls.push([...args]);
+    if (args[0] === '-U' || args[0] === '--update-to') {
+      return ok('Updated yt-dlp');
+    }
+    left -= 1;
+    return left >= 0 ? failed(stderr) : ok('C:/job/video/00.mp4\n');
+  };
+  const ctx = { run, ytDlp: 'yt-dlp', log: () => {} };
+  return { ctx, calls };
+}
+
+const download = (ctx: ReturnType<typeof ytDlp>['ctx']) =>
+  runYtDlp(ctx, ['--download-sections', '*0-10', 'https://v/1'], { timeoutMs: 1000 });
+
+const kinds = (calls: string[][]) =>
+  calls.map((c) => (c[0] === '-U' ? 'update' : c[0] === '--update-to' ? `to ${c[1]}` : 'download'));
+
+describe('runYtDlp', () => {
+  it('updates yt-dlp and tries again when a download fails', async () => {
+    const { ctx, calls } = ytDlp(1);
+    expect(lastLine((await download(ctx)).stdout)).toBe('C:/job/video/00.mp4');
+    expect(kinds(calls)).toEqual(['download', 'update', 'download']);
+  });
+
+  it('moves to the nightly build when the updated stable one still fails', async () => {
+    const { ctx, calls } = ytDlp(2);
+    await download(ctx);
+    expect(kinds(calls)).toEqual(['download', 'update', 'download', 'to nightly', 'download']);
+  });
+
+  it('gives up with the last error after the nightly build fails too', async () => {
+    const { ctx } = ytDlp(3, 'ERROR: Video unavailable');
+    await expect(download(ctx)).rejects.toThrow('Video unavailable');
+  });
+
+  it('gives up at once on a timeout or a video no update can bring back', async () => {
+    for (const stderr of ['timed out after 240 min', 'ERROR: [youtube] x: Video unavailable']) {
+      const { ctx, calls } = ytDlp(1, stderr);
+      await expect(download(ctx)).rejects.toThrow();
+      expect(kinds(calls)).toEqual(['download']);
+    }
+  });
+
+  it('keeps the download’s own error when the update itself fails', async () => {
+    const { ctx } = ytDlp(3, 'ERROR: HTTP Error 403');
+    const run = ctx.run;
+    const failingUpdate = {
+      ...ctx,
+      run: (async (command, args, options) =>
+        args[0] === '-U' || args[0] === '--update-to'
+          ? Promise.reject(new Error('update timed out'))
+          : run(command, args, options)) as typeof run,
+    };
+    await expect(download(failingUpdate)).rejects.toThrow('HTTP Error 403');
+  });
+
+  it('answers YouTube’s bot check with its mobile client, not an update', async () => {
+    const { ctx, calls } = ytDlp(1, "ERROR: Sign in to confirm you're not a bot");
+    await download(ctx);
+    expect(kinds(calls)).toEqual(['download', 'download']);
+    expect(calls[1]).toContain('youtube:player_client=mweb');
+  });
+
+  it('runs one update at a time when several downloads fail together', async () => {
+    const { ctx, calls } = ytDlp(3);
+    await Promise.all([download(ctx), download(ctx), download(ctx)]);
+    expect(kinds(calls).filter((k) => k === 'update')).toHaveLength(1);
+  });
+});
+
+describe('updateYtDlp', () => {
+  it('goes back to the newest stable build every day, so a nightly build lasts a day at most', async () => {
+    const { ctx, calls } = ytDlp(0);
+    await updateYtDlp(ctx);
+    expect(calls).toEqual([['--update-to', 'stable']]);
+  });
+});

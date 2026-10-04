@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getJob, openDb, setJobStatus } from '@snipster/core';
+import { getJob, insertJob, nextPendingJob, openDb, setJobStatus } from '@snipster/core';
 import { type CheckResult, DEFAULT_SETTINGS } from '@snipster/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type ApiDeps, type ApiRequest, handleRequest } from './api.ts';
@@ -319,6 +319,15 @@ describe('retrying a job', () => {
     const retried = await call(d, 'POST', `/jobs/${job.id}/retry`);
     expect(retried.body).toMatchObject({ id: job.id, status: 'pending' });
     expect(d.woken).toEqual(['wake', 'wake']);
+  });
+
+  it('runs a retried found stream at once, not only in the nightly window', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    insertJob(d.db, { id: 'found', url: 'https://youtu.be/f1', sourceId: id, origin: 'auto' });
+    setJobStatus(d.db, 'found', 'failed');
+    await call(d, 'POST', '/jobs/found/retry');
+    expect(nextPendingJob(d.db, { allowAuto: false })?.id).toBe('found');
   });
 
   it('refuses a job that has not failed, or does not exist', async () => {

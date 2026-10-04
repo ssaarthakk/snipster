@@ -135,19 +135,23 @@ async function findVideos(
 
 type Found = { readonly source: Source; readonly videos: FoundVideo[] };
 
-// Each allowed source's new videos (not queued before). A source that can't be read is skipped
-// with an alert; the others still count.
+// Each allowed source's new videos (not queued before). Sources that can't be read are skipped and
+// named in one alert per check (not one each); the others still count.
 async function findAll(deps: DiscoveryDeps, sources: readonly Source[]): Promise<Found[]> {
   const login = logins(deps);
   const found: Found[] = [];
+  const unread: string[] = [];
   for (const source of sources) {
     try {
       const videos = await findVideos(deps, source, login);
       found.push({ source, videos: videos.filter((v) => !jobForUrl(deps.db, v.url)) });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      raise(deps, 'discovery', `Couldn't check ${source.name} for new streams: ${message}`);
+      unread.push(`${source.name} (${error instanceof Error ? error.message : String(error)})`);
     }
+  }
+  if (unread.length) {
+    const count = unread.length === 1 ? '1 source' : `${unread.length} sources`;
+    raise(deps, 'discovery', `Couldn't check ${count} for new streams: ${unread.join('; ')}`);
   }
   return found;
 }

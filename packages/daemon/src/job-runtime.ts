@@ -20,7 +20,7 @@ import { keepAwake } from './keep-awake.ts';
 import { dataDir, jobDirOf, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
 import { styleFor } from './style.ts';
-import { failedJobMessage } from './summary.ts';
+import { claudeLoginMessage, failedJobMessage } from './summary.ts';
 
 // A steady check so a job requeued after a usage limit starts even if nothing else wakes it.
 const IDLE_CHECK_MS = 60_000;
@@ -71,6 +71,10 @@ export function startJobs(notify: Notify): () => void {
       publish({ type: 'job', job });
       if (job.status === 'failed') {
         raise(notify, 'job-failed', failedJobMessage(job));
+      }
+      const loggedOut = claudeLoginMessage(job);
+      if (loggedOut) {
+        raise(notify, 'claude-login', loggedOut);
       }
     },
     schedule: (fn, ms) =>

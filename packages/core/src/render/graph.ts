@@ -3,7 +3,13 @@
 import type { Box, Piece, RenderEdl } from '@snipster/shared';
 import { even } from '../edl/reframe.ts';
 import type { VideoAt } from '../media/sections.ts';
-import { audioChains, audioInputArgs, finishChains, type Loudness } from './audio.ts';
+import {
+  type AudioSource,
+  audioChains,
+  audioInputArgs,
+  finishChains,
+  type Loudness,
+} from './audio.ts';
 
 const W = 1080;
 const H = 1920;
@@ -16,6 +22,8 @@ export type RenderFiles = {
   readonly output: string;
   // Each EDL input's video file and where in it the input starts (media/sections.ts locate).
   readonly videos: readonly VideoAt[];
+  // The sound (the 48 kHz wav when left out).
+  readonly audio?: AudioSource;
 };
 
 // The punch-in: the same crop, zoomed around its center.
@@ -98,11 +106,18 @@ export function renderArgs(
   });
   const graph = [
     ...videoChains(edl, files),
-    ...audioChains(edl, edl.inputs.length),
+    ...audioChains(edl, edl.inputs.length, files.audio?.prep ?? null),
     ...finishChains(edl, loudness),
   ].join(';');
   return [
-    ...['-y', '-hide_banner', '-loglevel', 'error', ...videoInputs, ...audioInputArgs(edl)],
+    ...[
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      ...videoInputs,
+      ...audioInputArgs(edl, files.audio),
+    ],
     ...['-filter_complex', graph, '-map', '[vout]', '-map', '[aout]'],
     ...encoderArgs(encoder),
     ...['-r', String(FPS), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k'],

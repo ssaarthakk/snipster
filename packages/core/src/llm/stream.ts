@@ -79,6 +79,15 @@ export function parseStream(stdout: string): ClaudeStream {
 const QUOTA_RETRY_ERRORS = new Set(['rate_limit', 'billing_error']);
 
 // Machine-readable signals first; the text match is a fallback for CLI versions that lack them.
+// Logged out or an expired login: Claude Code's 401 answer, or its "please run /login" hint. Narrow on
+// purpose: a stream's own words ("I'm not logged in") must never look like one.
+export function isAuthFailure(stream: ClaudeStream, stderr: string): boolean {
+  return (
+    stream.result?.api_error_status === 401 ||
+    /authentication_error|please run \/login/i.test(`${stream.result?.result ?? ''} ${stderr}`)
+  );
+}
+
 export function isQuotaFailure(stream: ClaudeStream, stderr: string): boolean {
   return (
     stream.rateLimitStatus === 'rejected' ||

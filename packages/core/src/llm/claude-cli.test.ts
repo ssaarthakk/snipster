@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { LlmError, QuotaError } from '../errors.ts';
+import { AuthError, CLAUDE_LOGIN, LlmError, QuotaError } from '../errors.ts';
 import type { Runner, RunOptions } from '../proc.ts';
 import { buildArgs, type CliOptions, claudeEnv, runClaudeCli } from './claude-cli.ts';
 
@@ -98,6 +98,20 @@ describe('runClaudeCli', () => {
   it('throws QuotaError when the usage limit is reached', async () => {
     const run = replay(stream('rate-limited'), 1).run;
     await expect(runClaudeCli('hi', options, run)).rejects.toBeInstanceOf(QuotaError);
+  });
+
+  it('throws AuthError when Claude Code is logged out or its login expired', async () => {
+    const run = replay(stream('auth-expired'), 1).run;
+    const failure = runClaudeCli('hi', options, run);
+    await expect(failure).rejects.toBeInstanceOf(AuthError);
+    await expect(failure).rejects.toThrow(CLAUDE_LOGIN);
+  });
+
+  it('does not take a stream’s own words for a login problem', async () => {
+    const [init] = stream('rate-limited').split(/\r?\n/);
+    const said = { type: 'result', is_error: true, result: "chat, I'm not logged in to Steam lol" };
+    const run = replay([init, JSON.stringify(said), ''].join('\n'), 1).run;
+    await expect(runClaudeCli('hi', options, run)).rejects.not.toBeInstanceOf(AuthError);
   });
 
   it('throws a plain LlmError with the reason for other failures', async () => {

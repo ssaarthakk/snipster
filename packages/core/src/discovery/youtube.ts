@@ -1,6 +1,6 @@
 // New finished streams on a YouTube source (product-plan §10 Sources): the channel's RSS feed lists
-// its latest uploads (no quota), then one videos.list call (1 unit) tells finished streams from
-// lives, premieres and Shorts. The feed has no live state.
+// its latest uploads (no quota; when it fails, the uploads playlist, 1 unit), then one videos.list
+// call (1 unit) tells finished streams from lives, premieres and Shorts. The feed has no live state.
 import { z } from 'zod';
 import { YouTubeError } from '../errors.ts';
 import type { Http } from '../http.ts';
@@ -90,25 +90,54 @@ const finished = (v: Details, since: Date) =>
 
 type Query = { readonly channelId: string; readonly since: Date };
 
-// The finished videos, and the API units spent (the feed is free; videos.list costs 1).
+const UploadSchema = z.object({
+  contentDetails: z.object({ videoId: z.string(), videoPublishedAt: z.string().optional() }),
+});
+
+// The channel's latest uploads: its RSS feed (free), or, when the feed fails (it answered 500/404
+// for several channels one night, 2026-10-04), its uploads playlist (1 unit).
+async function recentUploads(http: Http, token: string, query: Query) {
+  const feed = await http(`https://www.youtube.com/feeds/videos.xml?channel_id=${query.channelId}`);
+  if (feed.ok) {
+    const entries = parseFeed(await feed.text()).map((e) => ({ id: e.videoId, at: e.published }));
+    return { entries, units: 0 };
+  }
+  const params = {
+    part: 'contentDetails',
+    playlistId: `UU${query.channelId.slice(2)}`,
+    maxResults: '15',
+  };
+  const items = await getItems(http, token, {
+    path: 'playlistItems',
+    params,
+    item: UploadSchema,
+  }).catch((error: unknown) => {
+    throw new YouTubeError(
+      `The YouTube feed of ${query.channelId} answered HTTP ${feed.status}, and its uploads list failed too: ${String(error)}`,
+    );
+  });
+  const entries = items.map(({ contentDetails: c }) => ({
+    id: c.videoId,
+    at: c.videoPublishedAt ?? '',
+  }));
+  return { entries, units: 1 };
+}
+
+// The finished videos, and the API units spent (the feed is free; playlistItems and videos.list
+// cost 1 each).
 export async function finishedVideos(
   http: Http,
   token: string,
   query: Query,
 ): Promise<{ videos: FoundVideo[]; units: number }> {
-  const feed = await http(`https://www.youtube.com/feeds/videos.xml?channel_id=${query.channelId}`);
-  if (!feed.ok) {
-    throw new YouTubeError(`The YouTube feed of ${query.channelId} answered HTTP ${feed.status}`);
-  }
-  const recent = parseFeed(await feed.text()).filter(
-    (e) => Date.parse(e.published) >= query.since.getTime(),
-  );
+  const uploads = await recentUploads(http, token, query);
+  const recent = uploads.entries.filter((e) => Date.parse(e.at) >= query.since.getTime());
   if (!recent.length) {
-    return { videos: [], units: 0 };
+    return { videos: [], units: uploads.units };
   }
   const params = {
     part: 'snippet,contentDetails,liveStreamingDetails',
-    id: recent.map((e) => e.videoId).join(','),
+    id: recent.map((e) => e.id).join(','),
   };
   const items = await getItems(http, token, { path: 'videos', params, item: DetailsSchema });
   const videos = items
@@ -118,5 +147,5 @@ export async function finishedVideos(
       title: v.snippet.title,
       publishedAt: v.snippet.publishedAt,
     }));
-  return { videos, units: 1 };
+  return { videos, units: uploads.units + 1 };
 }

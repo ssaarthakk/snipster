@@ -1,0 +1,68 @@
+// yt-dlp: the official GitHub build (win_exe), which updates itself from GitHub. YouTube changes
+// break it now and then until a new release, so a failed download updates it and tries again, then
+// moves to the nightly build (YouTube fixes land there days earlier). The daemon's daily check goes
+// back to the newest stable build, so a nightly lasts a day at most (Phase 10). YouTube's bot check
+// is answered with its mobile web client instead; a timeout or a gone video is not retried.
+import { type RunOptions, runChecked } from './proc.ts';
+import type { WorkerContext } from './worker.ts';
+
+type YtDlpContext = Pick<WorkerContext, 'run' | 'ytDlp' | 'log'>;
+
+const MINUTE = 60_000;
+const BOT_CHECK = /confirm you.re not a bot/i;
+const MOBILE_WEB = ['--extractor-args', 'youtube:player_client=mweb'];
+// No update brings these back: retrying only wastes hours (a timeout) or quota.
+const HOPELESS = /timed out|video unavailable|private video|members-only|has been removed/i;
+const UPDATES = [['-U'], ['--update-to', 'nightly']] as const;
+
+// yt-dlp's last line of output: the saved file (--print after_move:filepath), or '' for none.
+export const lastLine = (stdout: string) => stdout.trim().split('\n').at(-1)?.trim() ?? '';
+
+// One update at a time: sections download in parallel, and two updates would fight over the exe.
+// A download waits for a running update, so it never starts the exe while it's being replaced.
+let updating: Promise<void> | null = null;
+
+async function updateOnce(ctx: YtDlpContext, args: readonly string[]): Promise<void> {
+  await updating;
+  updating ??= (async () => {
+    try {
+      const result = await ctx.run(ctx.ytDlp, args, { timeoutMs: 5 * MINUTE });
+      ctx.log(`yt-dlp ${args.join(' ')}: ${lastLine(result.stdout) || `exit ${result.code}`}`);
+    } catch (error) {
+      // The download's own error is what matters; a failed update is only logged.
+      ctx.log(`yt-dlp ${args.join(' ')} failed: ${String(error)}`);
+    } finally {
+      updating = null;
+    }
+  })();
+  return updating;
+}
+
+// The daily check: the newest stable build (also leaving a nightly one a failure moved to).
+export const updateYtDlp = (ctx: YtDlpContext) => updateOnce(ctx, ['--update-to', 'stable']);
+
+export async function runYtDlp(ctx: YtDlpContext, args: readonly string[], options: RunOptions) {
+  const attempt = async () => {
+    await updating;
+    return runChecked(ctx.run, ctx.ytDlp, args, options).catch((error: unknown) => {
+      if (!BOT_CHECK.test(String(error))) {
+        throw error;
+      }
+      return runChecked(ctx.run, ctx.ytDlp, [...MOBILE_WEB, ...args], options);
+    });
+  };
+  for (const update of UPDATES) {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (HOPELESS.test(String(error))) {
+        throw error;
+      }
+      ctx.log(
+        `yt-dlp failed, running yt-dlp ${update.join(' ')} and trying again: ${String(error)}`,
+      );
+      await updateOnce(ctx, update);
+    }
+  }
+  return attempt();
+}

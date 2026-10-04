@@ -8,6 +8,7 @@ import type { Step } from '../jobs/manifest.ts';
 import { writeJson } from '../json-file.ts';
 import { runChecked } from '../proc.ts';
 import type { WorkerContext } from '../worker.ts';
+import { lastLine, runYtDlp } from '../ytdlp.ts';
 
 const MINUTE = 60_000;
 const OUTPUT_FPS = 30;
@@ -41,27 +42,6 @@ const ytDlpArgs = (url: string, { format, output }: DownloadRequest) => [
   ...['--print', 'after_move:filepath', url],
 ];
 
-// YouTube's bot check ("confirm you're not a bot") blocks its default clients for a flagged
-// connection; the mobile web client still gets through, at lower resolution. Cookies are the real
-// fix (Phase 7).
-const BOT_CHECK = /confirm you.re not a bot/i;
-const MOBILE_WEB = ['--extractor-args', 'youtube:player_client=mweb'];
-
-// Runs a yt-dlp attempt; YouTube's bot check gets one retry with its mobile web client.
-export async function withBotRetry<T>(attempt: (extra: readonly string[]) => Promise<T>) {
-  try {
-    return await attempt([]);
-  } catch (error) {
-    if (!BOT_CHECK.test(String(error))) {
-      throw error;
-    }
-    return attempt(MOBILE_WEB);
-  }
-}
-
-// yt-dlp's last line of output: the saved file (--print after_move:filepath), or '' for none.
-export const lastLine = (stdout: string) => stdout.trim().split('\n').at(-1)?.trim() ?? '';
-
 const field = (value = 'NA') => (value === 'NA' ? null : Number(value));
 const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
 
@@ -93,19 +73,9 @@ export async function download(
       ctx.progress?.(progress.fraction, progress.detail);
     }
   };
-  const attempt = (extra: readonly string[] = []) =>
-    runChecked(ctx.run, ctx.ytDlp, [...extra, ...ytDlpArgs(url, request)], {
-      cwd: jobDir,
-      // A long 1080p60 stream is 20+ GB; an hour cut slower connections off mid-download.
-      timeoutMs: 240 * MINUTE,
-      onLine,
-    });
-  const result = await withBotRetry(attempt).catch(async (error: unknown) => {
-    // YouTube changes often break yt-dlp until it updates itself.
-    ctx.log(`yt-dlp failed, updating it and retrying once: ${String(error)}`);
-    await ctx.run(ctx.ytDlp, ['-U'], { timeoutMs: 5 * MINUTE });
-    return attempt();
-  });
+  // A long 1080p60 stream is 20+ GB; an hour cut slower connections off mid-download.
+  const options = { cwd: jobDir, timeoutMs: 240 * MINUTE, onLine };
+  const result = await runYtDlp(ctx, ytDlpArgs(url, request), options);
   const path = lastLine(result.stdout);
   if (!path) {
     // yt-dlp skips a live stream quietly (--match-filter), so no file is the usual reason.

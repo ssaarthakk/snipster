@@ -91,7 +91,7 @@ function stream(jobDir: string, options: Options = {}) {
   const run: Runner = async (command, args) => {
     calls.push([command, ...args]);
     if (command === 'yt-dlp') {
-      return download(args);
+      return args.includes('--download-sections') ? download(args) : done('Updated yt-dlp');
     }
     return command === 'ffprobe' ? probed(vfr) : ffmpeg(args);
   };
@@ -160,10 +160,12 @@ describe('fetchSections', () => {
     const { run, calls } = stream(dir, { failAt: 1000 });
     const five = [0, 1, 2, 3, 4].map((i) => ({ start: 1000 + i * 1000, end: 1300 + i * 1000 }));
     await expect(fetchSections(stepContext(run), 'https://v/1', dir, five)).rejects.toThrow();
-    const downloads = () => calls.filter((c) => c[0] === 'yt-dlp').length;
-    const after = downloads();
+    // Sections asked for (a failing one is retried after updating yt-dlp).
+    const sections = () =>
+      new Set(calls.filter((c) => c.includes('--download-sections')).map((c) => c.join(' '))).size;
+    const after = sections();
     await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(downloads()).toBe(after);
+    expect(sections()).toBe(after);
     expect(after).toBeLessThan(5);
   }, 30_000);
 

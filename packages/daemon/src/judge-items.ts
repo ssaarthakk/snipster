@@ -20,7 +20,9 @@ import {
   type Span,
 } from '@snipster/shared';
 import { loadJudgments, readEvalSet, saveJudgments, type Video } from './eval-files.ts';
-import { jobDirOf } from './paths.ts';
+import { evalJobDirOf } from './paths.ts';
+
+const jobDir = (video: Video) => evalJobDirOf(video.url);
 
 type Item = {
   readonly id: string;
@@ -35,7 +37,7 @@ type Item = {
 // Only videos that `pnpm eval` has processed.
 export async function judgeable(): Promise<Video[]> {
   const { episodes } = await readEvalSet();
-  return episodes.filter((v) => existsSync(join(jobDirOf(v.url), 'previews', 'index.json')));
+  return episodes.filter((v) => existsSync(join(jobDir(v), 'previews', 'index.json')));
 }
 
 async function moments(jobDir: string): Promise<Item[]> {
@@ -64,7 +66,7 @@ async function shorts(jobDir: string): Promise<Item[]> {
 }
 
 const itemsOf = (video: Video, kind: JudgedKind) =>
-  kind === 'short' ? shorts(jobDirOf(video.url)) : moments(jobDirOf(video.url));
+  kind === 'short' ? shorts(jobDir(video)) : moments(jobDir(video));
 
 async function listed(video: Video, kind: JudgedKind) {
   const judgments = await loadJudgments(video.id, kind);
@@ -84,7 +86,7 @@ async function listed(video: Video, kind: JudgedKind) {
 export async function videoList() {
   return Promise.all(
     (await judgeable()).map(async (video) => {
-      const { title } = await readJson(join(jobDirOf(video.url), 'metadata.json'), MetadataSchema);
+      const { title } = await readJson(join(jobDir(video), 'metadata.json'), MetadataSchema);
       return {
         id: video.id,
         kind: video.kind,
@@ -103,7 +105,7 @@ export async function mediaPath(
 ): Promise<string | null> {
   const video = (await judgeable()).find((v) => v.id === videoId);
   const item = video && (await itemsOf(video, kind)).find((i) => i.id === id);
-  return video && item ? join(jobDirOf(video.url), item.file) : null;
+  return video && item ? join(jobDir(video), item.file) : null;
 }
 
 export async function saveRating(body: string): Promise<void> {

@@ -1,6 +1,11 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { clipAudioArgs, parseNoiseFloor } from './audio.ts';
+import type { Runner } from '../proc.ts';
+import { audioStep, clipAudioArgs, parseNoiseFloor } from './audio.ts';
 import { parseCuts, toShots } from './shots.ts';
+import { stepContext } from './test-job.ts';
 
 // stderr lines recorded from ffmpeg 8.1.2 (astats Overall section, scdet).
 const astats = (value: string) =>
@@ -20,6 +25,29 @@ describe('audio', () => {
     expect(clipAudioArgs(null)).not.toContain('-af');
     expect(clipAudioArgs(-43)).toContain('afftdn=nf=-43');
     expect(clipAudioArgs(-10)).toContain('afftdn=nf=-20');
+  });
+});
+
+describe('audioStep for a link (Phase 10)', () => {
+  it('makes only the 16 kHz analysis audio; Shorts read the audio download itself', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'snipster-audio-'));
+    const calls: string[][] = [];
+    const run: Runner = async (_command, args) => {
+      calls.push([...args]);
+      return { code: 0, stdout: '', stderr: 'Noise floor dB: -38.5' };
+    };
+    const step = audioStep(stepContext(run), 'sections');
+    await step.run(dir);
+    expect(step.inputs).toEqual(['source-audio.m4a']);
+    expect(step.outputs).toEqual(['audio.wav', 'audio.json']);
+    expect(calls.some((c) => c.includes('audio_48k.wav'))).toBe(false);
+    // On the download's timestamps (a gap becomes silence), the way Shorts read the sound later.
+    expect(calls[0]).toEqual(expect.arrayContaining(['-af', 'aresample=async=1:first_pts=0']));
+    expect(JSON.parse(readFileSync(join(dir, 'audio.json'), 'utf8'))).toEqual({
+      noiseFloorDb: -38.5,
+      denoised: true,
+    });
+    rmSync(dir, { recursive: true, force: true });
   });
 });
 

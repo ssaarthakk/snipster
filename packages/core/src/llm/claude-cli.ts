@@ -2,9 +2,9 @@
 import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LlmError, QuotaError } from '../errors.ts';
+import { AuthError, CLAUDE_LOGIN, LlmError, QuotaError } from '../errors.ts';
 import type { Runner, RunResult } from '../proc.ts';
-import { type ClaudeStream, isQuotaFailure, parseStream } from './stream.ts';
+import { type ClaudeStream, isAuthFailure, isQuotaFailure, parseStream } from './stream.ts';
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
@@ -59,6 +59,9 @@ function checkOutcome(stream: ClaudeStream, result: RunResult): ClaudeStream {
     return stream;
   }
   const reason = stream.result?.result || result.stderr.trim().slice(-500) || 'no output';
+  if (isAuthFailure(stream, result.stderr)) {
+    throw new AuthError(`${CLAUDE_LOGIN}: ${reason}`);
+  }
   if (isQuotaFailure(stream, result.stderr)) {
     throw new QuotaError(`Claude usage limit reached: ${reason}`);
   }

@@ -14,6 +14,13 @@ export class SchemaError extends LlmError {
   override readonly name: string = 'SchemaError';
 }
 
+// Claude Code is logged out or its login expired: jobs wait (like the usage limit) until you log
+// in again, rather than failing one after another. Its message starts with CLAUDE_LOGIN.
+export const CLAUDE_LOGIN = 'Claude Code is not logged in';
+export class AuthError extends LlmError {
+  override readonly name: string = 'AuthError';
+}
+
 // Claude usage/rate limit reached: pause Claude steps and retry later instead of failing the job.
 export class QuotaError extends LlmError {
   override readonly name: string = 'QuotaError';

@@ -2,6 +2,7 @@ export {
   type AudioEvents,
   AudioEventsSchema,
   type AudioInfo,
+  AudioInfoSchema,
   type AudioScores,
   AudioScoresSchema,
   type CamScan,

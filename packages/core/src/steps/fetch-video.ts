@@ -12,8 +12,9 @@ import { ms, type Range, sectionRanges } from '../media/sections.ts';
 import { VIDEO_INDEX } from '../media/video-index.ts';
 import { runChecked } from '../proc.ts';
 import type { WorkerContext } from '../worker.ts';
+import { lastLine, runYtDlp } from '../ytdlp.ts';
 import { designWindows } from './design.ts';
-import { encodeArgs, FILE_RETRIES, lastLine, probe, withBotRetry } from './fetch.ts';
+import { encodeArgs, FILE_RETRIES, probe } from './fetch.ts';
 
 // HLS only: ffmpeg jumps straight to a section in a segmented stream. Twitch has one stream with
 // sound; YouTube has HLS H.264 video and HLS audio. YouTube's single-file formats (AV1/VP9 + Opus)
@@ -101,9 +102,7 @@ async function downloadSection(ctx: WorkerContext, url: string, jobDir: string, 
   const { range } = place;
   const options = { cwd: jobDir, timeoutMs: 60 * MINUTE };
   const output = `${sectionName(place)}.%(ext)s`;
-  const result = await withBotRetry((extra) =>
-    runChecked(ctx.run, ctx.ytDlp, [...extra, ...sectionArgs(url, range, output)], options),
-  );
+  const result = await runYtDlp(ctx, sectionArgs(url, range, output), options);
   const path = lastLine(result.stdout);
   if (!path) {
     throw new MediaError(`yt-dlp saved nothing for ${ms(range.start)}–${ms(range.end)} s`);

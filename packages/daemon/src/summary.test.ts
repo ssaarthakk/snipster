@@ -1,6 +1,7 @@
+import { CLAUDE_LOGIN } from '@snipster/core';
 import type { Job, Post } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
-import { failedJobMessage, lowDiskMessage, summaryText } from './summary.ts';
+import { claudeLoginMessage, failedJobMessage, lowDiskMessage, summaryText } from './summary.ts';
 
 const post = (state: Post['state'], slotAt: string): Post => ({
   id: slotAt,
@@ -66,5 +67,27 @@ describe('lowDiskMessage', () => {
     expect(lowDiskMessage(12.4e9)).toBe(
       'Only 12 GB free on the drive with Snipster’s jobs; a long stream needs 15–20 GB. Free space from Queue.',
     );
+  });
+});
+
+describe('claudeLoginMessage', () => {
+  const job = (error: string): Job => ({
+    id: 'j1',
+    url: 'https://www.twitch.tv/videos/1',
+    status: 'waiting_for_quota',
+    createdAt: '2026-10-04T00:00:00.000Z',
+    sourceId: null,
+    freedAt: null,
+    stepStates: {
+      rank: { status: 'waiting_for_quota', error, updatedAt: '2026-10-04T01:00:00.000Z' },
+    },
+  });
+
+  it('asks you to log in when a job waits because Claude Code is logged out', () => {
+    expect(claudeLoginMessage(job(`${CLAUDE_LOGIN}: OAuth token has expired`))).toContain('log in');
+  });
+
+  it('says nothing for a job waiting on the usage limit', () => {
+    expect(claudeLoginMessage(job('Claude usage limit reached'))).toBeNull();
   });
 });

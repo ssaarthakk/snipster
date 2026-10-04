@@ -1,7 +1,7 @@
 // Test helpers for Claude steps: a temp job folder with analysis files, and a fake `claude`
 // (process boundary) that replays queued answers.
 import { readFileSync } from 'node:fs';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { StyleProfile } from '@snipster/shared';
@@ -23,6 +23,8 @@ export async function jobWithAnalysis(rows: readonly Row[]): Promise<string> {
     })),
   });
   await writeJson(join(dir, 'audio_events.json'), { events: [] });
+  // A full-mode job: Shorts take their sound from the 48 kHz wav (ffmpeg is faked in these tests).
+  await writeFile(join(dir, 'audio_48k.wav'), '');
   await writeJson(join(dir, 'shots.json'), { shots: [{ index: 0, start: 0, end }] });
   await writeJson(join(dir, 'metadata.json'), {
     title: 'Episode',

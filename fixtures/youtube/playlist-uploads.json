@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "snippet": { "publishedAt": "2026-10-02T20:00:00Z", "resourceId": { "videoId": "finished001" } },
+      "contentDetails": { "videoId": "finished001", "videoPublishedAt": "2026-10-02T20:00:00Z" }
+    },
+    {
+      "snippet": { "publishedAt": "2026-10-03T08:00:00Z", "resourceId": { "videoId": "liveNow0001" } },
+      "contentDetails": { "videoId": "liveNow0001", "videoPublishedAt": "2026-10-03T08:00:00Z" }
+    },
+    {
+      "snippet": { "publishedAt": "2026-09-20T08:00:00Z", "resourceId": { "videoId": "oldVideo001" } },
+      "contentDetails": { "videoId": "oldVideo001", "videoPublishedAt": "2026-09-20T08:00:00Z" }
+    }
+  ]
+}

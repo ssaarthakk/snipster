@@ -23,7 +23,7 @@ import { audioStep } from './steps/audio.ts';
 import { designStep } from './steps/design.ts';
 import { discoverStep, mergeStep } from './steps/discover.ts';
 import { fetchStep, isUrl } from './steps/fetch.ts';
-import { AUDIO_SOURCE, fetchAudioStep } from './steps/fetch-audio.ts';
+import { fetchAudioStep } from './steps/fetch-audio.ts';
 import { fetchVideoStep } from './steps/fetch-video.ts';
 import { judgeStep } from './steps/judge.ts';
 import { metadataStep } from './steps/metadata.ts';
@@ -60,14 +60,13 @@ export async function pipelineSteps(
 ): Promise<Step[]> {
   const mode: VideoMode = full || !isUrl(source) ? 'full' : 'sections';
   return [
-    ...(mode === 'full'
-      ? [await fetchStep(source, ctx), audioStep(ctx)]
-      : [fetchAudioStep(source, ctx), audioStep(ctx, AUDIO_SOURCE)]),
+    mode === 'full' ? await fetchStep(source, ctx) : fetchAudioStep(source, ctx),
+    audioStep(ctx, mode),
     transcribeStep(ctx),
     diarizeStep(ctx),
     transcriptStep,
     audioEventsStep(ctx),
-    signalsStep(ctx),
+    signalsStep(ctx, mode),
     metadataStep(source, ctx),
     ...LENSES.map((lens) => discoverStep(lens, ctx, style, settings.models.discover)),
     mergeStep,

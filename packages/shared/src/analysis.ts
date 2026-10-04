@@ -11,7 +11,7 @@ export const SourceInfoSchema = z.object({
 });
 export type SourceInfo = z.infer<typeof SourceInfoSchema>;
 
-const AudioInfoSchema = z.object({
+export const AudioInfoSchema = z.object({
   noiseFloorDb: z.number(),
   denoised: z.boolean(),
 });

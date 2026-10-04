@@ -12,8 +12,8 @@ import {
   listDecisions,
   listJobs,
   listPosts,
+  retryNow,
   setDecision,
-  setJobStatus,
 } from '@snipster/core';
 import {
   type Clip,
@@ -114,7 +114,7 @@ export const retryJob: Handler = (deps, _body, [jobId = '']) => {
   if (getJob(deps.db, jobId).status !== 'failed') {
     return error(409, 'only a failed job can be retried');
   }
-  setJobStatus(deps.db, jobId, 'pending');
+  retryNow(deps.db, jobId);
   deps.wake();
   return ok(getJob(deps.db, jobId));
 };

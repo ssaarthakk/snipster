@@ -4,13 +4,18 @@ import { TranscriptSchema } from '@snipster/shared';
 import { computeSignals, type LoudnessSample } from '../analysis/signals.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
+import type { VideoMode } from '../media/video-index.ts';
 import { runChecked } from '../proc.ts';
+import { AUDIO_SOURCE, TO_48K, WAV_48K } from '../render/audio.ts';
 import type { WorkerContext } from '../worker.ts';
 
 // 4800-sample frames at 48 kHz = one momentary loudness value every 0.1 s.
-const loudnessArgs = [
-  ...['-hide_banner', '-nostats', '-i', 'audio_48k.wav'],
-  ...['-af', 'asetnsamples=n=4800,ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.M:file=-'],
+const METER = 'asetnsamples=n=4800,ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.M:file=-';
+
+// Full mode reads the 48 kHz wav; a link reads its audio download, resampled to 48 kHz (Phase 10).
+export const loudnessArgs = (mode: VideoMode) => [
+  ...['-hide_banner', '-nostats', '-i', mode === 'full' ? WAV_48K.file : AUDIO_SOURCE],
+  ...['-af', mode === 'full' ? METER : `${TO_48K},${METER}`],
   ...['-f', 'null', '-'],
 ];
 
@@ -30,15 +35,15 @@ export function parseLoudness(stdout: string): LoudnessSample[] {
   return samples;
 }
 
-export function signalsStep(ctx: WorkerContext): Step {
+export function signalsStep(ctx: WorkerContext, mode: VideoMode = 'full'): Step {
   return {
     name: 'signals',
     // 2: no facial expressions (Phase 9: no video yet when moments are found).
     version: 2,
-    inputs: ['audio_48k.wav', 'transcript.json'],
+    inputs: [mode === 'full' ? WAV_48K.file : AUDIO_SOURCE, 'transcript.json'],
     outputs: ['signals.json'],
     run: async (jobDir) => {
-      const result = await runChecked(ctx.run, 'ffmpeg', loudnessArgs, {
+      const result = await runChecked(ctx.run, 'ffmpeg', loudnessArgs(mode), {
         cwd: jobDir,
         timeoutMs: 60 * 60_000,
       });

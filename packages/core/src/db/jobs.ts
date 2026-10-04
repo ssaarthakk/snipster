@@ -62,6 +62,12 @@ export function setStepState(db: DatabaseSync, id: string, step: string, state: 
   ).run(step, JSON.stringify(state), id);
 }
 
+// Retry from the app: queued again as a job you started, so a found stream runs now rather than
+// waiting for the next nightly window.
+export function retryNow(db: DatabaseSync, id: string): void {
+  db.prepare("UPDATE jobs SET status = 'pending', origin = 'manual' WHERE id = ?").run(id);
+}
+
 export function setJobStatus(db: DatabaseSync, id: string, status: Status): void {
   db.prepare('UPDATE jobs SET status = ? WHERE id = ?').run(status, id);
 }

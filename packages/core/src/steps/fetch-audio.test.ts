@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Runner, RunResult } from '../proc.ts';
-import { AUDIO_SOURCE, fetchAudioStep } from './fetch-audio.ts';
+import { AUDIO_SOURCE } from '../render/audio.ts';
+import { fetchAudioStep } from './fetch-audio.ts';
 import { stepContext } from './test-job.ts';
 
 const dirs: string[] = [];

@@ -1,6 +1,6 @@
 import type { Piece, RenderEdl } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
-import { loudnessArgs, parseLoudness } from './audio.ts';
+import { linkAudio, loudnessArgs, parseLoudness } from './audio.ts';
 import { renderArgs, videoChains, zoomed } from './graph.ts';
 
 const piece = (
@@ -95,6 +95,23 @@ describe('renderArgs', () => {
     ];
     expect(renderArgs(edl, { ...files, videos }, loudness, 'libx264').join(' ')).toContain(
       '-ss 9.980 -t 3.000 -i video/01.mp4 -ss 2.000 -t 20.000 -i video/01.mp4 -ss 100.000 -t 3.000 -i audio_48k.wav',
+    );
+  });
+
+  it('reads a link job’s sound from its audio download, resampled and denoised (Phase 10)', () => {
+    const audio = { file: 'source-audio.m4a', prep: 'aresample=48000,afftdn=nf=-40' };
+    expect(linkAudio(-40)).toEqual({
+      file: 'source-audio.m4a',
+      prep: 'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,afftdn=nf=-40',
+    });
+    expect(linkAudio(null).prep).not.toContain('afftdn');
+    const args = renderArgs(edl, { ...files, audio }, loudness, 'libx264');
+    expect(args.join(' ')).toContain('-ss 100.000 -t 3.000 -i source-audio.m4a');
+    expect(args.join(' ')).not.toContain('audio_48k.wav');
+    const graph = args[args.indexOf('-filter_complex') + 1] ?? '';
+    expect(graph).toContain('[3:a]aresample=48000,afftdn=nf=-40,asplit=3');
+    expect(loudnessArgs(edl, audio).join(' ')).toContain(
+      '[0:a]aresample=48000,afftdn=nf=-40,asplit',
     );
   });
 

@@ -1,12 +1,13 @@
 // The daemon's background loops (Phase 7): the poster and the evening summary every 5 minutes (a
 // post is uploaded a day ahead, so minutes never matter), discovery as often as Settings say (every
 // 6 hours by default, and once soon after the daemon starts), the disk check hourly, and (Phase 8)
-// the stats pull and the weekly learning every 6 hours. A loop never overlaps itself.
+// the stats pull and the weekly learning every 6 hours, and (Phase 10) the daily yt-dlp update. A
+// loop never overlaps itself.
 import { setTimeout } from 'node:timers/promises';
-import { localZone, readSettings } from '@snipster/core';
+import { localZone, readSettings, runProcess, updateYtDlp } from '@snipster/core';
 import type { WebDeps } from './alerts.ts';
 import { discoveryTick } from './discovery.ts';
-import { dataDir, jobDirOf } from './paths.ts';
+import { dataDir, jobDirOf, ytDlp } from './paths.ts';
 import { postingTick } from './poster.ts';
 import { statsTick } from './stats-pull.ts';
 import { diskTick, summaryTick } from './summary.ts';
@@ -17,6 +18,7 @@ const DISCOVER_LOOK_MS = 15 * 60_000;
 const HOUR_MS = 60 * 60_000;
 const DISK_EVERY_MS = 60 * 60_000;
 const STATS_EVERY_MS = 6 * 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
 
 function runEvery(name: string, ms: number, tick: () => Promise<void>): void {
   let running = false;
@@ -61,6 +63,10 @@ export function startLoops(base: WebDeps, wake: () => void, learn: () => Promise
     }
   });
   runEvery('disk', DISK_EVERY_MS, () => diskTick(base, dataDir()));
+  // yt-dlp updates itself from GitHub at start and every day, so a YouTube change is usually fixed
+  // before the night's downloads (a failed download also updates it).
+  const log = (message: string) => process.stdout.write(`${message}\n`);
+  runEvery('yt-dlp', DAY_MS, () => updateYtDlp({ run: runProcess, ytDlp, log }));
   // Analytics numbers change once a day; a few looks a day catch them soon after they land.
   runEvery('stats', STATS_EVERY_MS, async () => {
     // A failed pull (its error is logged) still lets the channels learn from what is known.

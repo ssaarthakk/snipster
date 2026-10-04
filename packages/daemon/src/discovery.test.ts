@@ -195,6 +195,28 @@ describe('discoveryTick', () => {
     expect(listJobs(db)).toEqual([]);
   });
 
+  it('raises one alert naming every source it could not read', async () => {
+    const { db, deps } = setup();
+    writeSecret(db, 'google', { clientId: 'c', clientSecret: 's' });
+    saveChannel(db, { niche: 'vtubers', channelId: 'UCmine', title: 'Mine', refreshToken: 'r' });
+    for (const name of ['Calli', 'Kiara']) {
+      const channelUrl = `https://www.youtube.com/channel/UC${name}`;
+      saveSource(db, { name, channelUrl, niche: 'vtubers', allowed: true, cam: null });
+    }
+    // YouTube's feeds and API both fail; Twitch still answers.
+    const { http } = fakeHttp((r) => {
+      if (r.url.pathname.startsWith('/feeds/') || r.url.pathname.endsWith('/playlistItems')) {
+        return reply('', 500);
+      }
+      return routes.find(([matches]) => matches(r))?.[1]();
+    });
+    await discoveryTick({ ...deps, http });
+    const alerts = listAlerts(db).filter((a) => a.kind === 'discovery');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.message).toMatch(/Couldn't check 2 sources.*Calli.*Kiara/);
+    expect(listJobs(db).map((j) => j.url)).toEqual(['https://www.twitch.tv/videos/2882100152']);
+  });
+
   it('never checks an "Other" source, which has no channel', async () => {
     const { db, deps, requests, twitch } = setup();
     saveSource(db, { ...twitch, channelUrl: null });

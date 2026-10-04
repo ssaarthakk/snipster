@@ -17,6 +17,7 @@ import { AsrOutputSchema } from '@snipster/shared';
 import { evalDir, loadJudgments, readEvalSet, type Video } from './eval-files.ts';
 import { print, runJob, stepContext } from './job-console.ts';
 import { serveJudge } from './judge.ts';
+import { evalJobDirOf } from './paths.ts';
 import { readProfile } from './style.ts';
 
 async function officialClip(url: string): Promise<OfficialClip> {
@@ -44,7 +45,7 @@ async function evaluateVideo(video: Video): Promise<EpisodeResult> {
     ...(await pipelineSteps(video.url, stepContext, { cam: video.cam ?? null, style, full: true })),
     previewsStep(stepContext),
   ];
-  const { jobDir, status } = await runJob(video.url, steps);
+  const { jobDir, status } = await runJob(video.url, steps, undefined, evalJobDirOf(video.url));
   if (status !== 'done') {
     return { id, kind, outcome: { error: status } };
   }
@@ -73,7 +74,9 @@ async function runEval(only: readonly string[]): Promise<number> {
     const result = await evaluateVideo(video);
     results.push(result);
     if ('error' in result.outcome && result.outcome.error === 'waiting_for_quota') {
-      print('Claude usage limit reached: stopping. Rerun later; finished steps are cached.');
+      print(
+        "Claude can't be used now (usage limit, or logged out): stopping. Rerun later; finished steps are cached.",
+      );
       break;
     }
   }

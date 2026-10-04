@@ -8,10 +8,10 @@ import { z } from 'zod';
 import type { Step } from '../jobs/manifest.ts';
 import { writeJson } from '../json-file.ts';
 import { runChecked } from '../proc.ts';
+import { AUDIO_SOURCE } from '../render/audio.ts';
 import type { WorkerContext } from '../worker.ts';
 import { download } from './fetch.ts';
 
-export const AUDIO_SOURCE = 'source-audio.m4a';
 // m4a without dynamic range compression first (YouTube), else the best audio (Twitch's Audio_Only),
 // else the smallest format that has sound, even with video (wa*: plain wa is audio-only too).
 const AUDIO_FORMAT = 'ba[ext=m4a][format_id!*=drc]/ba/wa*';

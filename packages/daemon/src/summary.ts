@@ -1,7 +1,7 @@
 // The daemon's own alerts (product-plan §10 Notifications): a daily summary in the evening, a job
 // that failed, and a drive running out of space. The texts are pure; the ticks raise them.
 import { statfs } from 'node:fs/promises';
-import { inWindow, lastAlertAt, listPosts, localDate } from '@snipster/core';
+import { CLAUDE_LOGIN, inWindow, lastAlertAt, listPosts, localDate } from '@snipster/core';
 import type { Job, Post } from '@snipster/shared';
 import { type Notify, raise } from './alerts.ts';
 import { gatherShorts } from './posting-data.ts';
@@ -38,6 +38,17 @@ export function summaryText({ posts, held, now }: Summary): string {
 export function failedJobMessage(job: Job): string {
   const failed = Object.values(job.stepStates).find((s) => s.status === 'failed' && s.error);
   return `Clipping ${job.url} failed: ${failed?.error ?? 'unknown error'}. Retry it from Queue.`;
+}
+
+// A job waiting because Claude Code is logged out (not the usage limit): it retries every 30 min,
+// but only you can log in again.
+export function claudeLoginMessage(job: Job): string | null {
+  const loggedOut = Object.values(job.stepStates).some(
+    (s) => s.status === 'waiting_for_quota' && s.error?.startsWith(CLAUDE_LOGIN),
+  );
+  return loggedOut
+    ? 'Claude Code is logged out, so clipping waits. Open a terminal, run `claude` and log in; jobs go on by themselves within 30 min.'
+    : null;
 }
 
 export function lowDiskMessage(freeBytes: number): string | null {

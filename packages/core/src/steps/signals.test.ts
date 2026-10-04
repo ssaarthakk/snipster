@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLoudness } from './signals.ts';
+import { loudnessArgs, parseLoudness } from './signals.ts';
 
 describe('parseLoudness', () => {
   it('pairs each frame time with its momentary loudness', () => {
@@ -21,5 +21,16 @@ describe('parseLoudness', () => {
     expect(parseLoudness('frame:0 pts:0 pts_time:2.5\r\nlavfi.r128.M=-18.2\r\n')).toEqual([
       { t: 2.5, lufs: -18.2 },
     ]);
+  });
+});
+
+describe('loudnessArgs', () => {
+  it('reads the 48 kHz wav in full mode, and a link’s audio download at 48 kHz (Phase 10)', () => {
+    expect(loudnessArgs('full')).toContain('audio_48k.wav');
+    const sections = loudnessArgs('sections').join(' ');
+    expect(sections).toContain('-i source-audio.m4a');
+    expect(sections).toContain(
+      'aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,asetnsamples=n=4800',
+    );
   });
 });

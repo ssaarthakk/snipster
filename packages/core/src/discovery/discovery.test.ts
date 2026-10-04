@@ -67,6 +67,27 @@ describe('YouTube sources', () => {
   });
 });
 
+describe('YouTube sources when the feed fails', () => {
+  it('reads the channel’s uploads playlist instead (1 unit more)', async () => {
+    const { http, requests } = fakeHttp((request) => {
+      if (request.url.pathname.startsWith('/feeds/')) {
+        return reply('', 500);
+      }
+      return request.url.pathname.endsWith('/playlistItems')
+        ? jsonFixture('youtube/playlist-uploads.json')
+        : jsonFixture('youtube/videos-discovery.json');
+    });
+    const since = new Date('2026-10-01T00:00:00Z');
+    const found = await finishedVideos(http, 'token', { channelId: 'UCsource', since });
+    expect(found.videos.map((v) => v.url)).toEqual(['https://www.youtube.com/watch?v=finished001']);
+    expect(found.units).toBe(2);
+    const playlist = requests.find((r) => r.url.pathname.endsWith('/playlistItems'));
+    expect(playlist?.url.searchParams.get('playlistId')).toBe('UUsource');
+    const videos = requests.find((r) => r.url.pathname.endsWith('/videos'));
+    expect(videos?.url.searchParams.get('id')).toBe('finished001,liveNow0001');
+  });
+});
+
 describe('Twitch sources', () => {
   it('reads the login from a channel URL', () => {
     expect(twitchLogin('https://www.twitch.tv/xqc')).toBe('xqc');

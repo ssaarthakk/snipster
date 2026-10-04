@@ -4,8 +4,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runChecked } from './proc.ts';
-import { lastLine, withBotRetry } from './steps/fetch.ts';
 import type { WorkerContext } from './worker.ts';
+import { lastLine, runYtDlp } from './ytdlp.ts';
 
 const SECTION_S = 2;
 const MINUTE = 60_000;
@@ -29,9 +29,7 @@ export async function grabFrame(ctx: WorkerContext, url: string, atS: number): P
   const dir = await mkdtemp(join(tmpdir(), 'snipster-frame-'));
   try {
     const options = { cwd: dir, timeoutMs: 5 * MINUTE };
-    const result = await withBotRetry((extra) =>
-      runChecked(ctx.run, ctx.ytDlp, [...extra, ...sectionArgs(url, atS)], options),
-    );
+    const result = await runYtDlp(ctx, sectionArgs(url, atS), options);
     const section = lastLine(result.stdout) || 'section.mp4';
     await runChecked(ctx.run, 'ffmpeg', frameJpegArgs(section), options);
     return await readFile(join(dir, 'frame.jpg'));

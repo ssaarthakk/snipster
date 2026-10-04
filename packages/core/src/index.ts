@@ -19,6 +19,7 @@ export {
   nextPendingJob,
   pendingAutoJobs,
   requeueStoppedJobs,
+  retryNow,
   setJobFreed,
   setJobStatus,
   setJobStyleVersion,
@@ -53,6 +54,7 @@ export {
 export { type FoundVideo, finishedVideos, resolveChannelId } from './discovery/youtube.ts';
 export {
   AuthExpiredError,
+  CLAUDE_LOGIN,
   ProcessError,
   QuotaError,
   QuotaExceededError,
@@ -105,3 +107,4 @@ export {
   type VideoState,
   videoState,
 } from './youtube/videos.ts';
+export { updateYtDlp } from './ytdlp.ts';

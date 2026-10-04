@@ -5,6 +5,7 @@ import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  AudioInfoSchema,
   type CamBox,
   type EdlIntent,
   EdlIntentSchema,
@@ -26,7 +27,14 @@ import { readJson, writeJson } from '../json-file.ts';
 import { locate } from '../media/sections.ts';
 import { readVideoIndex, type VideoMode, videoInputs } from '../media/video-index.ts';
 import { runChecked } from '../proc.ts';
-import { loudnessArgs, parseLoudness } from '../render/audio.ts';
+import {
+  AUDIO_SOURCE,
+  type AudioSource,
+  linkAudio,
+  loudnessArgs,
+  parseLoudness,
+  WAV_48K,
+} from '../render/audio.ts';
 import { avatarChecker } from '../render/avatar-check.ts';
 import { buildAss, CAPTION_FONT } from '../render/captions.ts';
 import { type RenderFiles, renderArgs, thumbnailArgs } from '../render/graph.ts';
@@ -97,19 +105,31 @@ async function loadFrame(jobDir: string, cam: CamBox | null) {
   return input;
 }
 
+// A full-mode job has its 48 kHz wav; a link's job reads its audio download (Phase 10), resampled,
+// and denoised when the audio step found it noisy.
+async function renderAudio(jobDir: string): Promise<AudioSource> {
+  if (existsSync(join(jobDir, WAV_48K.file))) {
+    return WAV_48K;
+  }
+  const info = await readJson(join(jobDir, 'audio.json'), AudioInfoSchema);
+  return linkAudio(info.denoised ? info.noiseFloorDb : null);
+}
+
 export async function renderShort(ctx: WorkerContext, jobDir: string, nn: string, edl: RenderEdl) {
   const { sections } = await readVideoIndex(jobDir);
+  const audio = await renderAudio(jobDir);
   const files: RenderFiles = {
     ass: `shorts/${nn}.ass`,
     fontsDir: 'fonts',
     output: shortFile(nn),
     videos: edl.inputs.map((input) => locate(sections, input.srcStart, input.srcEnd)),
+    audio,
   };
   const options = { cwd: jobDir, timeoutMs: 20 * MINUTE };
   await writeJson(join(jobDir, edlFile(nn)), edl);
   await writeFile(join(jobDir, files.ass), buildAss(edl));
   const loudness = parseLoudness(
-    (await runChecked(ctx.run, 'ffmpeg', loudnessArgs(edl), options)).stderr,
+    (await runChecked(ctx.run, 'ffmpeg', loudnessArgs(edl, audio), options)).stderr,
   );
   try {
     await runChecked(ctx.run, 'ffmpeg', renderArgs(edl, files, loudness, 'h264_nvenc'), options);
@@ -179,7 +199,7 @@ export function renderStep(ctx: WorkerContext, cam: CamBox | null, mode: VideoMo
     inputs: [
       'shorts/index.json',
       ...videoInputs(mode),
-      'audio_48k.wav',
+      ...(mode === 'full' ? [WAV_48K.file] : [AUDIO_SOURCE, 'audio.json']),
       'transcript.json',
       'shots.json',
       'faces.json',
