@@ -79,6 +79,7 @@ export { LEARN_POOL, labelPosts, shouldLearn } from './learn/label.ts';
 export { type LearnShort, learnStyle } from './learn/learn.ts';
 export { statsWindow } from './learn/window.ts';
 export { runClaudeCli } from './llm/claude-cli.ts';
+export { readVideoIndex } from './media/video-index.ts';
 export { clock } from './moments/tagged-transcript.ts';
 export { clipSteps, jobIdFor, pipelineSteps, referenceSteps } from './pipeline.ts';
 export {

@@ -18,7 +18,7 @@ import { startJobs } from './job-runtime.ts';
 import { createLearner } from './learner.ts';
 import { syncLoginItem } from './login-item.ts';
 import { startLoops } from './loops.ts';
-import { dataDir, jobDirOf, workerDir, ytDlp } from './paths.ts';
+import { dataDir, jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
 import { createSetup } from './setup.ts';
 import { listNiches } from './style.ts';
 
@@ -120,7 +120,7 @@ function apiDeps(
     ],
     niches: listNiches,
     jobFolder: jobIdFor,
-    jobsDir: () => join(dataDir(), 'jobs'),
+    jobsDir,
     grabFrame: (url, atS) => grabFrame(tools, url, atS),
     wake,
     connect: async (niche) => (await startConnect(base, niche)).authUrl,

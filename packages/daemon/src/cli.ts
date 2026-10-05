@@ -12,6 +12,7 @@ import {
 } from '@snipster/core';
 import { type CheckResult, ShortsSchema } from '@snipster/shared';
 import { runBenchmark } from './benchmark.ts';
+import { inspect } from './inspect.ts';
 import { print, runJob, stepContext } from './job-console.ts';
 import { workerDir, ytDlp } from './paths.ts';
 import { buildStyle, readProfile } from './style.ts';
@@ -102,6 +103,7 @@ async function runPipeline(): Promise<number> {
 const commands: Record<string, () => Promise<number>> = {
   benchmark: runBenchmark,
   checks,
+  inspect,
   'probe-llm': probeLlm,
   run: runPipeline,
   style: buildStyle,

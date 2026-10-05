@@ -10,6 +10,7 @@ Product plan: docs/product-plan.md · Architecture: docs/architecture.md · Stat
 - `pnpm test -- <pattern>`  run specific TS tests
 - `uv run --directory worker pytest -k <name>`  run specific Python tests
 - `pnpm dev`          start the Electron app
+- `pnpm snip inspect <job id | title words>`  debug a job: log, video files, Short spans, cached steps
 - Tool versions (node, pnpm, uv, gitleaks, lefthook) are pinned in mise.toml.
 
 ## Layout

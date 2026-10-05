@@ -8,9 +8,7 @@ import { join } from 'node:path';
 import { listJobs, listPosts, shortFile } from '@snipster/core';
 import type { Storage } from '@snipster/shared';
 import { type ApiDeps, type Handler, ok } from './api-http.ts';
-
-// The eval's and the style references' own folders (paths.ts) are never leftovers.
-const KEPT = ['eval', 'refs'];
+import { NOT_APP_JOBS } from './paths.ts';
 
 async function sizeOf(path: string): Promise<number> {
   const info = await stat(path);
@@ -39,7 +37,7 @@ async function leftoverFolders(deps: ApiDeps): Promise<string[]> {
   if (!existsSync(deps.jobsDir())) {
     return [];
   }
-  const used = new Set([...KEPT, ...listJobs(deps.db).map((j) => deps.jobFolder(j.url))]);
+  const used = new Set([...NOT_APP_JOBS, ...listJobs(deps.db).map((j) => deps.jobFolder(j.url))]);
   const entries = await readdir(deps.jobsDir(), { withFileTypes: true });
   return entries
     .filter((e) => e.isDirectory() && !used.has(e.name))

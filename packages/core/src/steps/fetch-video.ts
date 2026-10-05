@@ -8,7 +8,7 @@ import { MediaError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
 import { ALIGN_RATE, crossCorrelate } from '../media/align.ts';
-import { ms, type Range, sectionRanges } from '../media/sections.ts';
+import { MARGIN_S, ms, type Range, sectionRanges } from '../media/sections.ts';
 import { VIDEO_INDEX } from '../media/video-index.ts';
 import { runChecked } from '../proc.ts';
 import type { WorkerContext } from '../worker.ts';
@@ -132,6 +132,14 @@ async function fetchSection(ctx: WorkerContext, url: string, jobDir: string, pla
     await rename(saved, join(jobDir, file));
   }
   const { reencodeReason, durationS } = await probe(ctx, join(jobDir, file));
+  // yt-dlp can end an HLS section early and still succeed (a 51 min section saved 30 min,
+  // 2026-10-05). Keyframe cuts trim at most a margin at each end; more means a Short is missing.
+  const lengthS = place.range.end - place.range.start;
+  if (durationS < lengthS - 2 * MARGIN_S) {
+    throw new MediaError(
+      `The download of ${file} stopped early (${Math.round(durationS)} of ${Math.round(lengthS)} s); retry the job`,
+    );
+  }
   if (reencodeReason) {
     ctx.log(`${file}: ${reencodeReason}, re-encoding to a constant frame rate`);
     await constantRate(ctx, jobDir, file);

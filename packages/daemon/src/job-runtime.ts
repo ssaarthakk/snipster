@@ -17,7 +17,7 @@ import { type Notify, raise } from './alerts.ts';
 import { freeAllReady } from './cleanup.ts';
 import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
-import { dataDir, jobDirOf, workerDir, ytDlp } from './paths.ts';
+import { dataDir, jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
 import { styleFor } from './style.ts';
 import { claudeLoginMessage, failedJobMessage } from './summary.ts';
@@ -110,7 +110,7 @@ export function startJobs(notify: Notify, ready: () => boolean): () => void {
   runner.recover();
   wake();
   setInterval(wake, IDLE_CHECK_MS).unref();
-  const cleanup = { db, jobsDir: () => join(dataDir(), 'jobs'), jobFolder: jobIdFor };
+  const cleanup = { db, jobsDir, jobFolder: jobIdFor };
   setInterval(() => {
     freeAllReady(cleanup).catch((error: unknown) => {
       process.stderr.write(`cleanup: ${error instanceof Error ? error.message : String(error)}\n`);

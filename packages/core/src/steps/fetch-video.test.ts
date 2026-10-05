@@ -38,22 +38,25 @@ type Options = {
   readonly silentStart?: boolean;
   // yt-dlp fails for the section asked to start here.
   readonly failAt?: number;
+  // yt-dlp ends the section early but still succeeds.
+  readonly cutShort?: boolean;
 };
 
 const done = (stdout = ''): RunResult => ({ code: 0, stdout, stderr: '' });
 
 // ffprobe's answer for a section: 60 fps, or variable (nominal 30, average 25).
-const probed = (vfr: boolean) => {
+const probed = (vfr: boolean, cutShort: boolean) => {
   const video = { codec_type: 'video', width: 1920, height: 1080 };
   const rates = vfr
     ? { r_frame_rate: '30/1', avg_frame_rate: '25/1' }
     : { r_frame_rate: '60/1', avg_frame_rate: '60/1' };
-  return done(JSON.stringify({ streams: [{ ...video, ...rates }], format: { duration: '300.4' } }));
+  const duration = cutShort ? '120.0' : '300.4';
+  return done(JSON.stringify({ streams: [{ ...video, ...rates }], format: { duration } }));
 };
 
 // yt-dlp, ffprobe and ffmpeg (the process boundary), simulating one stream.
 function stream(jobDir: string, options: Options = {}) {
-  const { vfr = false, unrelated = false, silentStart = false, failAt } = options;
+  const { vfr = false, unrelated = false, silentStart = false, failAt, cutShort = false } = options;
   const asked = new Map<string, number>();
   const calls: string[][] = [];
   const download = (args: readonly string[]) => {
@@ -93,7 +96,7 @@ function stream(jobDir: string, options: Options = {}) {
     if (command === 'yt-dlp') {
       return args.includes('--download-sections') ? download(args) : done('Updated yt-dlp');
     }
-    return command === 'ffprobe' ? probed(vfr) : ffmpeg(args);
+    return command === 'ffprobe' ? probed(vfr, cutShort) : ffmpeg(args);
   };
   return { run, calls };
 }
@@ -147,6 +150,14 @@ describe('fetchSections', () => {
       MediaError,
     );
   }, 30_000);
+
+  it('refuses a section the download ended early', async () => {
+    const dir = jobDir();
+    const { run } = stream(dir, { cutShort: true });
+    await expect(fetchSections(stepContext(run), 'https://v/1', dir, ranges)).rejects.toThrow(
+      /stopped early \(120 of 300 s\)/,
+    );
+  });
 
   it('places a section that starts silent by a later stretch of its sound', async () => {
     const dir = jobDir();

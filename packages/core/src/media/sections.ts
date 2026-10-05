@@ -8,7 +8,7 @@ export type Range = { readonly start: number; readonly end: number };
 export type VideoAt = { readonly file: string; readonly seekS: number };
 
 // Room around each window, so a section cut at a keyframe still covers it.
-const MARGIN_S = 10;
+export const MARGIN_S = 10;
 // Ranges closer than this are fetched as one: a few more seconds beat another download.
 const MERGE_GAP_S = 30;
 
