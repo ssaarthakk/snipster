@@ -6,6 +6,13 @@ updates:
     labels: [deps]
     groups:
       npm: { patterns: ["*"] }
+    # electron-vite 5 supports Vite 5–7; on Vite 8 the preload bundles the electron package and
+    # the installed app opens to a broken screen. Lift when electron-vite supports Vite 8.
+    ignore:
+      - dependency-name: vite
+        update-types: [version-update:semver-major]
+      - dependency-name: "@vitejs/plugin-react"
+        update-types: [version-update:semver-major]
   - package-ecosystem: uv
     directory: /worker
     schedule: { interval: weekly }

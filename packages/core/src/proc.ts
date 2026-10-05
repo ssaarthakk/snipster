@@ -1,6 +1,6 @@
 // The single process wrapper (claude, yt-dlp, ffmpeg, python worker) implements `Runner`.
 // Tests inject a fake runner that replays recorded outputs instead of mocking modules.
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { ProcessError } from './errors.ts';
 
 export type RunOptions = {
@@ -39,6 +39,19 @@ export async function runChecked(
   return result;
 }
 
+// On Windows kill() ends only the direct child: `uv run`'s Python lived on for hours after a
+// transcribe timeout, holding the GPU, so the whole tree goes.
+function killTree(child: ChildProcess): void {
+  if (process.platform !== 'win32' || child.pid === undefined) {
+    child.kill();
+    return;
+  }
+  spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }).on(
+    'error',
+    () => child.kill(),
+  );
+}
+
 // No shell: arguments are passed verbatim (no quoting bugs), and large input goes through stdin
 // because Windows caps a command line at ~32K characters.
 export const runProcess: Runner = (command, args, options = {}) =>
@@ -54,7 +67,7 @@ export const runProcess: Runner = (command, args, options = {}) =>
           options.onLine?.(line.replace(/\r$/, ''));
         }
       } catch (error) {
-        child.kill();
+        killTree(child);
         reject(error);
       }
     };
@@ -71,7 +84,7 @@ export const runProcess: Runner = (command, args, options = {}) =>
     });
     const timer = options.timeoutMs
       ? setTimeout(() => {
-          child.kill();
+          killTree(child);
           reject(new ProcessError(`${command} timed out after ${options.timeoutMs} ms`));
         }, options.timeoutMs)
       : undefined;

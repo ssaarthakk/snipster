@@ -3,6 +3,8 @@
 ## Current phase
 Phase 12 – standalone Windows app (plan: docs/plans/2026-10-04-phase-12-windows-app.md). Done (2026-10-04): installed on the user's PC and running. Every planned phase is done; what's next is the plan's future list (product-plan) and selling, when the user decides.
 
+**Stuck transcribe fixed (2026-10-05).** A 9.4 h stream sat in transcribe for hours. Causes: (1) two daemons ran at once (the daemon.json health check raced, and the second one's `recover()` reran the first one's job), so two Whisper models shared the 6 GB GPU, spilled into system memory and slowed ~30×; (2) the 3 h timeout killed only `uv`, leaving the Python worker holding the GPU for hours. Fixes: the daemon owns the named pipe `\\.\pipe\snipster-daemon` (one per PC, freed when the process ends) and stops orphaned `snipster-worker.exe` at start; `runProcess` kills the whole process tree on Windows; the tray has "Quit completely" (daemon tree, workers, app). A clean run of the same stream took 33 min.
+
 **Every screen rebuilt from the mockup (2026-10-04).** The user saw no difference after the shell alone, so all screens were rebuilt in one go instead of parts 11b–11e.
 1. **Look and kit:** the mockup's tokens (dark and light) in `styles.css`, Windows' own fonts, and `components/` (buttons, badges, switch, segmented, stepper, bars, overlays, confirm, toasts with Undo, empty/error/loading states, icons). The window has no menu bar, a dark background while loading, and a 1000×640 minimum.
 2. **Shell:** sidebar (Library, Setup; review count, running jobs; posting status, system checks, shortcuts, alerts bell), alerts drawer linking each alert to the screen (and Settings section) that fixes it, Ctrl+V opens "Clip a stream", keys 1–5 and ?.

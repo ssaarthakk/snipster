@@ -37,7 +37,7 @@ export async function readInfo(dir = dataDir()): Promise<DaemonInfo | undefined>
   return parsed.success ? parsed.data : undefined;
 }
 
-async function isHealthy(info: DaemonInfo): Promise<boolean> {
+export async function isHealthy(info: DaemonInfo): Promise<boolean> {
   try {
     const response = await fetch(`http://127.0.0.1:${info.port}/health`, {
       headers: { authorization: `Bearer ${info.token}` },
@@ -73,7 +73,9 @@ async function ensureDaemon(launch: Launch): Promise<DaemonInfo> {
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 200));
     const info = await readInfo();
-    if (info && info.pid !== current?.pid && (await isHealthy(info))) {
+    // Any daemon that answers: a busy one that missed the first check keeps the lock, and the
+    // daemon just started exits.
+    if (info && (await isHealthy(info))) {
       return info;
     }
   }

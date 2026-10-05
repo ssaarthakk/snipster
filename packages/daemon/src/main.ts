@@ -2,17 +2,13 @@
 // with a live event stream for the app.
 // Start: `node packages/daemon/src/main.ts` (the app starts it when it is not running).
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer as createNetServer } from 'node:net';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { grabFrame, jobIdFor, openDb, readSettings, runChecks, runProcess } from '@snipster/core';
-import {
-  DAEMON_INFO_FILE,
-  type DaemonInfo,
-  DaemonInfoSchema,
-  type Settings,
-} from '@snipster/shared';
+import { DAEMON_INFO_FILE, type DaemonInfo, type Settings } from '@snipster/shared';
 import { type Notify, raise } from './alerts.ts';
 import { type ApiDeps, handleRequest } from './api.ts';
 import { youtubeCheck } from './api-channels.ts';
@@ -26,15 +22,30 @@ import { dataDir, jobDirOf, workerDir, ytDlp } from './paths.ts';
 import { createSetup } from './setup.ts';
 import { listNiches } from './style.ts';
 
-async function isRunning(info: DaemonInfo): Promise<boolean> {
-  try {
-    const response = await fetch(`http://127.0.0.1:${info.port}/health`, {
-      headers: { authorization: `Bearer ${info.token}` },
-      signal: AbortSignal.timeout(1000),
+// One daemon per PC: Windows lets one process own this pipe and frees it when that process ends,
+// however it ends. A health check on daemon.json raced: a second daemon started next to a busy
+// one, recovered its running job and transcribed it again on the same GPU.
+const LOCK_PIPE = String.raw`\\.\pipe\snipster-daemon`;
+
+function ownLock(): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const server = createNetServer();
+    server.once('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE') {
+        resolve(false);
+      } else {
+        reject(error);
+      }
     });
-    return response.ok;
-  } catch {
-    return false; // nothing listening: the file is left over from a daemon that exited
+    server.listen(LOCK_PIPE, () => resolve(true));
+  });
+}
+
+// Workers still running now lost their daemon (it crashed or was ended in Task Manager): they would
+// hold the GPU and slow the job this daemon is about to resume. Exit 128 = none were running.
+async function stopOrphanWorkers(): Promise<void> {
+  if (process.platform === 'win32') {
+    await runProcess('taskkill', ['/F', '/T', '/IM', 'snipster-worker.exe']);
   }
 }
 
@@ -91,19 +102,6 @@ function settingsSaved(notify: Notify, settings: Settings): void {
   notify.publish({ type: 'changed', what: 'settings' });
 }
 
-// A daemon already answering at daemon.json's port: this one isn't needed.
-async function alreadyRunning(infoPath: string): Promise<boolean> {
-  if (!existsSync(infoPath)) {
-    return false;
-  }
-  const previous = DaemonInfoSchema.safeParse(JSON.parse(readFileSync(infoPath, 'utf8')));
-  if (previous.success && (await isRunning(previous.data))) {
-    process.stdout.write(`daemon already running (pid ${previous.data.pid})\n`);
-    return true;
-  }
-  return false;
-}
-
 type Base = Notify & { readonly http: typeof fetch };
 
 function apiDeps(
@@ -151,10 +149,11 @@ function listen(deps: ApiDeps, hub: EventHub, infoPath: string): void {
 }
 
 async function main(): Promise<void> {
-  const infoPath = join(dataDir(), DAEMON_INFO_FILE);
-  if (await alreadyRunning(infoPath)) {
+  if (!(await ownLock())) {
+    process.stdout.write('daemon already running\n');
     return;
   }
+  await stopOrphanWorkers();
   // Clipping runs for hours: below-normal priority (inherited by ffmpeg, yt-dlp and the worker)
   // keeps the PC responsive while it does.
   setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
@@ -182,7 +181,7 @@ async function main(): Promise<void> {
   const deps = apiDeps(base, wake, setup, learn);
   keepLoginItem(base, readSettings(db).startAtLogin);
   startLoops(base, wake, learn);
-  listen(deps, hub, infoPath);
+  listen(deps, hub, join(dataDir(), DAEMON_INFO_FILE));
   void setup.start();
 }
 

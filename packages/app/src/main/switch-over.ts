@@ -40,10 +40,16 @@ export async function switchOver({
   await writeFile(join(dataDir, MARKER), JSON.stringify({ at: now.toISOString() }));
 }
 
-// Stops a process and its children; a process that already exited is fine.
-export const stopTree = (pid: number) =>
+// Nothing left to stop is fine.
+const taskkill = (args: readonly string[]) =>
   new Promise<void>((resolve) => {
-    spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true })
+    spawn('taskkill', [...args, '/T', '/F'], { windowsHide: true })
       .on('exit', () => resolve())
       .on('error', () => resolve());
   });
+
+// Stops a process and its children.
+export const stopTree = (pid: number) => taskkill(['/PID', String(pid)]);
+
+// Stops every worker and its Python, including those whose daemon already died.
+export const stopWorkers = () => taskkill(['/IM', 'snipster-worker.exe']);

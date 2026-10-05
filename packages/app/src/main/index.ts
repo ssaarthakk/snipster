@@ -5,11 +5,18 @@ import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, protocol } from 'electron';
 import { CHANNELS } from '../preload/api.ts';
 import { registerAppInfo } from './app-info.ts';
-import { dataDir, followEvents, type Launch, startDaemon } from './daemon-client.ts';
+import {
+  dataDir,
+  followEvents,
+  isHealthy,
+  type Launch,
+  readInfo,
+  startDaemon,
+} from './daemon-client.ts';
 import { daemonEnv } from './daemon-env.ts';
 import { registerIpc } from './ipc.ts';
 import { mediaFile, parseRange } from './media.ts';
-import { stopTree, switchOver } from './switch-over.ts';
+import { stopTree, stopWorkers, switchOver } from './switch-over.ts';
 import { appIcon, createTray, notify } from './tray.ts';
 
 // Installed (Phase 12): the bundled daemon on this app's own executable, with the installed
@@ -127,6 +134,18 @@ function showWindow(): void {
   mainWindow.focus();
 }
 
+// Tray › Quit completely: the daemon with everything it started, any orphaned worker, then the app.
+// exit, not quit: nothing gets the chance to start the daemon again on the way out.
+async function quitEverything(): Promise<void> {
+  const info = await readInfo();
+  // Only a daemon that answers: a left-over daemon.json's pid may be another program's by now.
+  if (info && (await isHealthy(info))) {
+    await stopTree(info.pid);
+  }
+  await stopWorkers();
+  app.exit(0);
+}
+
 const calls = registerIpc(launch(), jobsDir);
 registerAppInfo();
 
@@ -155,6 +174,7 @@ async function ready(): Promise<void> {
     show: showWindow,
     // before-quit lets the window close for real.
     quit: () => app.quit(),
+    quitAll: () => void quitEverything(),
   });
   void followEvents(launch(), (event) => {
     for (const window of BrowserWindow.getAllWindows()) {

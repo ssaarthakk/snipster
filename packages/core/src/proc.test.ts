@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ProcessError } from './errors.ts';
 import { runProcess, startProcess } from './proc.ts';
@@ -57,6 +60,21 @@ describe('runProcess', () => {
   it('kills the process and rejects when it times out', async () => {
     const run = runProcess(node, ['-e', 'setTimeout(() => {}, 10_000)'], { timeoutMs: 200 });
     await expect(run).rejects.toThrow(/timed out/);
+  });
+
+  // cmd stands in for uv: unlike Node, it doesn't take its children down when it is killed.
+  it.runIf(process.platform === 'win32')('kills grandchildren too when it times out', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'snipster-proc-'));
+    const marker = join(dir, 'alive');
+    const grandchild = join(dir, 'grandchild.js');
+    writeFileSync(
+      grandchild,
+      'setTimeout(() => require("fs").writeFileSync(process.argv[2], ""), 1000)',
+    );
+    const run = runProcess('cmd', ['/c', node, grandchild, marker], { timeoutMs: 300 });
+    await expect(run).rejects.toThrow(/timed out/);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(existsSync(marker)).toBe(false);
   });
 
   it('rejects with a ProcessError when the command does not exist', async () => {

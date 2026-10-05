@@ -1,6 +1,7 @@
 // The tray (Phase 7, product-plan §10): closing the window keeps Snipster in the tray; the menu shows
-// whether posting is on (the switch itself is in Settings), opens the window, or quits. Quitting
-// closes only the app: the daemon keeps clipping and posting.
+// whether posting is on (the switch itself is in Settings), opens the window, or quits. Quit closes
+// only the app (the daemon keeps clipping and posting); Quit completely also stops the daemon and
+// everything it runs.
 import { join } from 'node:path';
 import { app, Menu, Notification, nativeImage, Tray } from 'electron';
 import type { DaemonCalls } from '../preload/api.ts';
@@ -10,6 +11,7 @@ type TrayDeps = {
   // Shows (or recreates) the main window.
   readonly show: () => void;
   readonly quit: () => void;
+  readonly quitAll: () => void;
 };
 
 // Whether posting is on; it is turned on and off in Settings only.
@@ -38,6 +40,7 @@ export function createTray(deps: TrayDeps): Tray {
       { type: 'separator' },
       { label: 'Open Snipster', click: deps.show },
       { label: 'Quit (the daemon keeps posting)', click: deps.quit },
+      { label: 'Quit completely (stops clipping and posting)', click: deps.quitAll },
     ]);
     tray.popUpContextMenu(menu);
   });
