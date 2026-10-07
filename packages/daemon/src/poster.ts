@@ -33,6 +33,8 @@ export type PosterDeps = {
 };
 
 const EARLY_DAYS = 14;
+// How far ahead a post whose slot passed looks for a free one (the plan itself fills only 2 days).
+const MISSED_DAYS = 7;
 
 const existing = (shorts: ReadonlyMap<string, ShortInfo>, db: DatabaseSync): Existing[] =>
   listPosts(db).map((post) => {
@@ -60,7 +62,7 @@ function respaceMissed(deps: PosterDeps, shorts: ReadonlyMap<string, ShortInfo>,
       Date.parse(p.slotAt) < now.getTime() + LEAD_MS,
   );
   for (const post of missed) {
-    const input = { slots, now, tz: deps.tz, niche: post.niche };
+    const input = { slots, now, tz: deps.tz, niche: post.niche, days: MISSED_DAYS };
     const [next] = freeSlots({ ...input, existing: existing(shorts, deps.db) });
     if (next) {
       updatePost(deps.db, post.id, { slotAt: next });

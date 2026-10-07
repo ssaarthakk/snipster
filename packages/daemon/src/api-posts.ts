@@ -16,7 +16,7 @@ export const cancelPost: Handler = (deps, _body, [id = '']) => {
   return ok(updatePost(deps.db, id, { state: 'cancelled', error: 'cancelled by you' }));
 };
 
-// "Retry now" on a failed post: scheduled again; the poster moves it to the channel's next free
+// "Retry now" on a failed post, or "Reschedule" on a cancelled one: scheduled again; the poster moves it to the channel's next free
 // slot. A video YouTube rejected or deleted is uploaded anew under a new reference, so the old one
 // is never taken for it. Uploads that failed may have reached YouTube anyway: one attempt stays
 // counted, so the poster first searches for a lost upload by reference.
@@ -25,8 +25,8 @@ export const retryPost: Handler = (deps, _body, [id = '']) => {
   if (!post) {
     return error(404, 'unknown post');
   }
-  if (post.state !== 'failed') {
-    return error(409, 'only a failed post can be retried');
+  if (post.state !== 'failed' && post.state !== 'cancelled') {
+    return error(409, 'only a failed or cancelled post can be retried');
   }
   const fresh = post.videoId
     ? { videoId: null, attempts: 0, ref: newRef() }

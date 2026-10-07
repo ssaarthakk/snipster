@@ -110,7 +110,15 @@ describe('posts and alerts', () => {
     });
   };
 
-  it('retries only a failed post', async () => {
+  it('does schedule a cancelled post again when rescheduled', async () => {
+    const d = deps();
+    const post = failedPost(d);
+    await call(d, 'POST', `/posts/${post.id}/cancel`);
+    const again = (await call(d, 'POST', `/posts/${post.id}/retry`)).body as Post;
+    expect(again).toMatchObject({ state: 'scheduled', error: null });
+  });
+
+  it('retries only a failed or cancelled post', async () => {
     const d = deps();
     const post = failedPost(d);
     expect((await call(d, 'POST', `/posts/${post.id}/retry`)).status).toBe(409);

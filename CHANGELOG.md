@@ -2,6 +2,12 @@
 
 One release per development phase. Details for each phase are in [docs/PROGRESS.md](docs/PROGRESS.md); plans are in [docs/plans](docs/plans).
 
+## v1.0.1: Fixes
+- **Reschedule:** a cancelled post on the Posts screen can be scheduled again; it goes to the channel's next free slot.
+- **Missed posts find a slot:** a post whose time passed now looks a week ahead for a free slot, instead of waiting when the next two days are full.
+- **Cut-off downloads are caught:** a video section much shorter than asked fails the step, so Retry downloads it again. `pnpm snip inspect` shows a job's state.
+- **No more stuck transcribe:** one daemon per PC, workers killed with their process tree, and "Quit completely" in the tray.
+
 ## v1.0.0: Windows app
 - **An installer:** `Snipster Setup 1.0.0.exe`, a normal installer with a Start menu entry, a tray icon (the Snipster logo) and start at login. No repo, Node or terminal needed.
 - **The background service** runs on the app's own built-in Node, bundled into one file. ffmpeg, ffprobe, uv and yt-dlp ship inside; yt-dlp keeps updating itself from the data folder.

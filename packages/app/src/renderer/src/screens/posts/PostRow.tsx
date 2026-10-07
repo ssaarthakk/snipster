@@ -43,6 +43,11 @@ function Actions({ post, actions }: { readonly post: Post; readonly actions: Pos
           Retry now
         </Button>
       )}
+      {post.state === 'cancelled' && (
+        <Button small onClick={actions.retry}>
+          Reschedule
+        </Button>
+      )}
       {post.state === 'scheduled' && (
         <Button variant="ghost" small onClick={actions.cancel}>
           Cancel
