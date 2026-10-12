@@ -2,7 +2,7 @@
 // Shorts and the existing posts, this fills each connected channel's free slots for today and
 // tomorrow. Rules:
 // - postable: the gate said post (or you approved it), you didn't reject it, its source is still
-//   allowed and its niche's channel is connected;
+//   allowed and has posting on, and its niche's channel is connected;
 // - never twice, and never a Short overlapping a posted one from the same stream by > 30%;
 // - the freshest stream first, at most 2 from one source in a row when another source has one.
 import type { Decision, PostState } from '@snipster/shared';
@@ -16,6 +16,8 @@ export type Candidate = {
   readonly niche: string;
   readonly sourceId: string | null;
   readonly allowed: boolean;
+  // The source's "Post to YouTube" switch (off: marketing samples).
+  readonly post: boolean;
   readonly verdict: 'post' | 'hold' | null;
   readonly decision: Decision | null;
   // When the stream happened (ISO); fresher streams go first.
@@ -68,6 +70,7 @@ function overlaps(a: Pick<Candidate, 'jobId' | 'spans'>, b: Pick<Candidate, 'job
 
 const postable = (c: Candidate, input: PlanInput) =>
   c.allowed &&
+  c.post &&
   input.channels.has(c.niche) &&
   c.decision !== 'rejected' &&
   (c.decision === 'approved' || c.verdict === 'post');

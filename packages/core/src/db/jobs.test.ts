@@ -72,7 +72,7 @@ describe('the job queue', () => {
 
   it('keeps the source a job was created for', () => {
     const db = openDb(':memory:');
-    const { id } = saveSource(db, { ...source, allowed: true, cam: null });
+    const { id } = saveSource(db, { ...source, allowed: true, post: true, cam: null });
     expect(insertJob(db, { id: 'j1', url: 'v', sourceId: id }).sourceId).toBe(id);
   });
 

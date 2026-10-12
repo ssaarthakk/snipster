@@ -15,6 +15,7 @@ const deps = (): ApiDeps => ({
   grabFrame: async () => Buffer.from(''),
   wake: () => {},
   connect: async (niche) => `https://accounts.google.com/x?niche=${niche}`,
+  connectDrive: async () => 'https://accounts.google.com/x?drive',
   settingsSaved: () => {},
   learn: () => {},
   setup: { state: () => SETUP_READY, retry: () => {} },
@@ -57,7 +58,11 @@ describe('YouTube channels and credentials', () => {
 
   it('keeps the Google client file and the Twitch app, and only says which it has', async () => {
     const d = deps();
-    expect((await call(d, 'GET', '/credentials')).body).toEqual({ google: false, twitch: false });
+    expect((await call(d, 'GET', '/credentials')).body).toEqual({
+      google: false,
+      twitch: false,
+      drive: false,
+    });
     const file = {
       installed: {
         client_id: 'id.apps.googleusercontent.com',
@@ -69,7 +74,11 @@ describe('YouTube channels and credentials', () => {
     expect(
       (await call(d, 'PUT', '/credentials/twitch', { clientId: 'tw', clientSecret: 'ts' })).status,
     ).toBe(204);
-    expect((await call(d, 'GET', '/credentials')).body).toEqual({ google: true, twitch: true });
+    expect((await call(d, 'GET', '/credentials')).body).toEqual({
+      google: true,
+      twitch: true,
+      drive: false,
+    });
     expect((await call(d, 'PUT', '/credentials/google', { web: {} })).status).toBe(400);
   });
 

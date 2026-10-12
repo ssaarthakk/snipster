@@ -33,6 +33,7 @@ type YoutubeCalls = Pick<
   | 'channels'
   | 'connectChannel'
   | 'disconnectChannel'
+  | 'connectDrive'
   | 'credentials'
   | 'saveTwitchClient'
   | 'posts'
@@ -54,6 +55,8 @@ function youtubeCalls(call: Call): YoutubeCalls {
     disconnectChannel: async (niche) => {
       await call('DELETE', `/channels/${encodeURIComponent(niche)}`);
     },
+    connectDrive: async () =>
+      ConnectResponseSchema.parse(await call('POST', '/drive/connect')).authUrl,
     credentials: async () => CredentialsStatusSchema.parse(await call('GET', '/credentials')),
     saveTwitchClient: async (client) => {
       await call('PUT', '/credentials/twitch', client);

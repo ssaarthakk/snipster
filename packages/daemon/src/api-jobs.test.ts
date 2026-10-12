@@ -1,7 +1,14 @@
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { getJob, insertPost, listPosts, setJobStatus, updatePost } from '@snipster/core';
+import {
+  getJob,
+  insertPost,
+  listPosts,
+  saveDriveLink,
+  setJobStatus,
+  updatePost,
+} from '@snipster/core';
 import { describe, expect, it } from 'vitest';
 import { addSource, call, deps, finishedJob, jobsRoot } from './api-test-kit.ts';
 
@@ -68,6 +75,21 @@ describe('clips', () => {
         streamTitle: 'GTA RP then reacts',
       }),
       expect.objectContaining({ nn: '02', momentAtS: 60 }),
+    ]);
+  });
+
+  it('gives a Short its Drive link once it is uploaded there', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
+      .body as { id: string };
+    await finishedJob(d, 'https://youtu.be/v1');
+    const link = 'https://drive.google.com/file/d/f1/view';
+    saveDriveLink(d.db, { jobId: job.id, nn: '01', fileId: 'f1', link }, new Date());
+    const { clips } = (await call(d, 'GET', '/clips')).body as { clips: unknown[] };
+    expect(clips).toEqual([
+      expect.objectContaining({ nn: '01', driveLink: link }),
+      expect.objectContaining({ nn: '02', driveLink: null }),
     ]);
   });
 

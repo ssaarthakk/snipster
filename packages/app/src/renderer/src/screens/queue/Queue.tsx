@@ -1,7 +1,7 @@
 // The Queue: running, waiting and queued jobs with their progress, then the finished ones, where a
 // job's source video can be deleted to free space.
 import type { Job, StepProgress } from '@snipster/shared';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Confirm } from '../../components/overlay.tsx';
 import { Page } from '../../components/page.tsx';
 import { Avatar, EmptyState } from '../../components/states.tsx';
@@ -13,6 +13,7 @@ import { formatBytes } from '../../lib/text.ts';
 import { useJobLog } from '../../lib/use-job-log.ts';
 import { fetches, useLiveLoad } from '../../lib/use-live.ts';
 import { loaded, useLoad } from '../../lib/use-load.ts';
+import { DriveLinks } from './DriveLinks.tsx';
 import { JobCard } from './JobCard.tsx';
 
 // Each running job's latest step progress, from the daemon's live events.
@@ -115,14 +116,15 @@ function Finished({
       </SectionTitle>
       {shown && jobs.length > 0 && (
         <div className="card overflow-hidden">
-          {jobs.map((job) => (
-            <FinishedRow
-              key={job.id}
-              job={job}
-              name={name(job)}
-              shorts={clips.filter((c) => c.jobId === job.id).length}
-            />
-          ))}
+          {jobs.map((job) => {
+            const own = clips.filter((c) => c.jobId === job.id);
+            return (
+              <Fragment key={job.id}>
+                <FinishedRow job={job} name={name(job)} shorts={own.length} />
+                <DriveLinks clips={own} />
+              </Fragment>
+            );
+          })}
         </div>
       )}
     </>

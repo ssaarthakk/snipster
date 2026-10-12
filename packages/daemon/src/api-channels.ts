@@ -5,6 +5,7 @@ import { deleteChannel, listChannels, readSecret, writeSecret } from '@snipster/
 import {
   type CheckResult,
   ConnectRequestSchema,
+  DriveTokenSchema,
   GoogleClientFileSchema,
   GoogleClientSchema,
   TwitchClientSchema,
@@ -33,7 +34,17 @@ export const getCredentials: Handler = (deps) =>
   ok({
     google: readSecret(deps.db, 'google', GoogleClientSchema) !== null,
     twitch: readSecret(deps.db, 'twitch', TwitchClientSchema) !== null,
+    drive: readSecret(deps.db, 'drive', DriveTokenSchema) !== null,
   });
+
+// Temporary (marketing samples via Drive, docs/plans/2026-10-11-marketing-drive-samples.md).
+export const connectDrive: Handler = async (deps) => {
+  try {
+    return ok({ authUrl: await deps.connectDrive() });
+  } catch (e) {
+    return error(409, e instanceof Error ? e.message : String(e));
+  }
+};
 
 export const putGoogleClient = withBody(GoogleClientFileSchema, (deps, file) => {
   const { client_id: clientId, client_secret: clientSecret } = file.installed;

@@ -26,8 +26,8 @@ export function writeSettings(db: DatabaseSync, settings: Settings): void {
 }
 
 // API credentials (the Google OAuth client, the Twitch app) live in their own rows: the app's
-// settings are sent to the renderer, these never are.
-type SecretName = 'google' | 'twitch';
+// settings are sent to the renderer, these never are. drive: temporary (marketing samples).
+type SecretName = 'google' | 'twitch' | 'drive';
 
 // The secret, or null when it was never saved (or no longer fits its schema).
 export function readSecret<T>(db: DatabaseSync, name: SecretName, schema: z.ZodType<T>): T | null {

@@ -9,6 +9,7 @@ export {
   setChannelStatus,
 } from './db/channels.ts';
 export { listDecisions, setDecision } from './db/decisions.ts';
+export { countDriveFailure, listDriveUploads, saveDriveLink } from './db/drive.ts';
 export {
   getJob,
   insertJob,
@@ -52,6 +53,9 @@ export {
   twitchUserId,
 } from './discovery/twitch.ts';
 export { type FoundVideo, finishedVideos, resolveChannelId } from './discovery/youtube.ts';
+export { dueUploads, MAX_DRIVE_TRIES } from './drive/due.ts';
+export { driveAuthUrl } from './drive/oauth.ts';
+export { uploadShort } from './drive/upload.ts';
 export {
   AuthExpiredError,
   CLAUDE_LOGIN,

@@ -25,6 +25,7 @@ const empty = (niche: string): Draft => ({
   channelUrl: '',
   niche,
   allowed: true,
+  post: true,
   cam: null,
 });
 

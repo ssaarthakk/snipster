@@ -9,6 +9,7 @@ import { Badge, Button } from '../../components/ui.tsx';
 import { capital } from '../../lib/text.ts';
 import { useLiveLoad } from '../../lib/use-live.ts';
 import { loaded } from '../../lib/use-load.ts';
+import { DriveRow } from './DriveRow.tsx';
 import { Row, Section } from './parts.tsx';
 
 const fetchData = async () => ({
@@ -233,6 +234,7 @@ export function AccountsSection() {
       <div className="card mt-4">
         <GoogleClient saved={data.credentials.google} onSaved={() => void reload()} />
         <TwitchApp saved={data.credentials.twitch} onSaved={() => void reload()} />
+        <DriveRow connected={data.credentials.drive} />
       </div>
     </Section>
   );

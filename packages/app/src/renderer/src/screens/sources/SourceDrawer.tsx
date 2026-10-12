@@ -99,24 +99,39 @@ function Fields({
             ))}
           </select>
         </div>
-        <AllowedField on={draft.allowed} onChange={(allowed) => update({ allowed })} />
+        <SwitchField
+          label="Allowed"
+          hint="Snipster may clip it"
+          on={draft.allowed}
+          onChange={(allowed) => update({ allowed })}
+        />
       </div>
+      <SwitchField
+        label="Post to YouTube"
+        hint="Off: marketing samples, never posted"
+        on={draft.post}
+        onChange={(post) => update({ post })}
+      />
     </>
   );
 }
 
-const AllowedField = ({
+const SwitchField = ({
+  label,
+  hint,
   on,
   onChange,
 }: {
+  readonly label: string;
+  readonly hint: string;
   readonly on: boolean;
   readonly onChange: (on: boolean) => void;
 }) => (
   <div>
-    <span className={LABEL}>Allowed</span>
+    <span className={LABEL}>{label}</span>
     <div className="flex h-[30px] items-center gap-3">
-      <Toggle on={on} label="Allowed" onChange={onChange} />
-      <span className="text-[13px] text-fg2">Snipster may clip it</span>
+      <Toggle on={on} label={label} onChange={onChange} />
+      <span className="text-[13px] text-fg2">{hint}</span>
     </div>
   </div>
 );

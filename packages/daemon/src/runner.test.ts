@@ -38,6 +38,7 @@ function setup(steps: () => Step[], allowed = true) {
     channelUrl: 'https://www.twitch.tv/caseoh_',
     niche: 'streamers',
     allowed,
+    post: true,
     cam: null,
   });
   const updates: Job[] = [];

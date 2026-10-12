@@ -4,7 +4,7 @@ import { useLoad } from './use-load.ts';
 
 // What a screen can follow: what the daemon announces, plus Shorts and jobs. Shorts change when a
 // job finishes or you decide on one, jobs whenever one moves on.
-export type Topic = Extract<DaemonEvent, { type: 'changed' }>['what'] | 'clips' | 'jobs';
+export type Topic = Extract<DaemonEvent, { type: 'changed' }>['what'] | 'jobs';
 
 const LOCAL = 'snipster:changed';
 

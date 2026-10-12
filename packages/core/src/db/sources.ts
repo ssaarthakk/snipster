@@ -12,6 +12,7 @@ const toSource = (row: Row): Source =>
     channelUrl: row.channel_url === '' ? null : row.channel_url,
     niche: row.niche,
     allowed: row.allowed === 1,
+    post: row.post === 1,
     cam: row.cam === null ? null : JSON.parse(String(row.cam)),
   });
 
@@ -29,9 +30,10 @@ export function getSource(db: DatabaseSync, id: string): Source | null {
 export function saveSource(db: DatabaseSync, source: SourceInput & { id?: string }): Source {
   const id = source.id ?? randomUUID();
   db.prepare(
-    `INSERT INTO sources (id, name, channel_url, niche, allowed, cam) VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO sources (id, name, channel_url, niche, allowed, post, cam)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET name = excluded.name, niche = excluded.niche,
-       allowed = excluded.allowed, cam = excluded.cam,
+       allowed = excluded.allowed, post = excluded.post, cam = excluded.cam,
        external_id = CASE WHEN channel_url = excluded.channel_url THEN external_id END,
        channel_url = excluded.channel_url`,
   ).run(
@@ -40,6 +42,7 @@ export function saveSource(db: DatabaseSync, source: SourceInput & { id?: string
     source.channelUrl ?? '',
     source.niche,
     source.allowed ? 1 : 0,
+    source.post ? 1 : 0,
     source.cam ? JSON.stringify(source.cam) : null,
   );
   return SourceSchema.parse({ ...source, id });

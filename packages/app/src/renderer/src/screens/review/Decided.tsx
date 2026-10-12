@@ -27,6 +27,9 @@ const stateOf = (clip: Clip): readonly [string, Tone] => {
   if (clip.decision === 'rejected') {
     return ['Rejected', 'neutral'];
   }
+  if (clip.driveLink) {
+    return ['On Drive', 'ok'];
+  }
   return clip.post ? POST_STATE[clip.post.state] : ['Waiting for a slot', 'neutral'];
 };
 

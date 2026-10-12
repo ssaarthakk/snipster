@@ -79,6 +79,19 @@ const MIGRATIONS: readonly string[] = [
      profile TEXT NOT NULL
    );
    ALTER TABLE jobs ADD COLUMN style_version TEXT;`,
+  // Marketing samples: a source with posting off is clipped but never posted to YouTube.
+  'ALTER TABLE sources ADD COLUMN post INTEGER NOT NULL DEFAULT 1;',
+  // Temporary: marketing Shorts uploaded to Google Drive (see db/drive.ts).
+  `CREATE TABLE drive_uploads (
+     job_id TEXT NOT NULL,
+     nn TEXT NOT NULL,
+     file_id TEXT,
+     link TEXT,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     error TEXT,
+     updated_at TEXT NOT NULL,
+     PRIMARY KEY (job_id, nn)
+   );`,
 ];
 
 function migrate(db: DatabaseSync): void {

@@ -30,6 +30,7 @@ const api: Api = {
   channels: call('channels'),
   connectChannel: call('connectChannel'),
   disconnectChannel: call('disconnectChannel'),
+  connectDrive: call('connectDrive'),
   credentials: call('credentials'),
   saveTwitchClient: call('saveTwitchClient'),
   posts: call('posts'),

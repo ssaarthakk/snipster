@@ -65,6 +65,8 @@ export const ClipSchema = z.object({
   decision: DecisionSchema.nullable(),
   // Its post, once scheduled: when it goes public and how far it got.
   post: z.object({ slotAt: z.string(), state: z.enum(POST_STATES) }).nullable(),
+  // Temporary (marketing samples): its Google Drive share link, once uploaded.
+  driveLink: z.string().nullable(),
 });
 export type Clip = z.infer<typeof ClipSchema>;
 
@@ -96,10 +98,10 @@ export const DaemonEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('job'), job: JobSchema }),
   z.object({ type: z.literal('log'), jobId: z.string(), line: z.string() }),
   StepProgressSchema.extend({ type: z.literal('progress'), jobId: z.string() }),
-  // Channels, posts, alerts, stats or settings changed: screens showing them load them again.
+  // Channels, posts, alerts, stats, settings or Shorts changed: screens showing them load them again.
   z.object({
     type: z.literal('changed'),
-    what: z.enum(['channels', 'posts', 'alerts', 'stats', 'settings']),
+    what: z.enum(['channels', 'posts', 'alerts', 'stats', 'settings', 'clips']),
   }),
   // A new alert, for a desktop notification.
   z.object({ type: z.literal('alert'), alert: AlertSchema }),

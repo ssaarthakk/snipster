@@ -17,6 +17,7 @@ const clip = (overrides: Partial<Clip> = {}): Clip => ({
   failures: [],
   decision: null,
   post: null,
+  driveLink: null,
   ...overrides,
 });
 

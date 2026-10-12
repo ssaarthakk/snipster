@@ -74,8 +74,16 @@ export const TwitchClientSchema = z.object({
 });
 export type TwitchClient = z.infer<typeof TwitchClientSchema>;
 
-// Which API credentials the daemon has (never the secrets themselves).
-export const CredentialsStatusSchema = z.object({ google: z.boolean(), twitch: z.boolean() });
+// Temporary (marketing samples via Drive, docs/plans/2026-10-11-marketing-drive-samples.md):
+// your Drive sign-in, kept as a secret.
+export const DriveTokenSchema = z.object({ refreshToken: z.string() });
+
+// Which API credentials the daemon has (never the secrets themselves). drive: temporary, as above.
+export const CredentialsStatusSchema = z.object({
+  google: z.boolean(),
+  twitch: z.boolean(),
+  drive: z.boolean(),
+});
 export type CredentialsStatus = z.infer<typeof CredentialsStatusSchema>;
 
 export const ConnectRequestSchema = z.object({ niche: NicheSchema });

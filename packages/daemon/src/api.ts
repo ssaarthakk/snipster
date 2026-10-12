@@ -4,6 +4,7 @@ import { listJobs, listSources, readSettings, writeSettings } from '@snipster/co
 import { SettingsSchema } from '@snipster/shared';
 import {
   connectChannel,
+  connectDrive,
   disconnectChannel,
   getChannels,
   getCredentials,
@@ -47,6 +48,7 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['GET', /^\/channels$/, getChannels],
   ['POST', /^\/channels\/connect$/, connectChannel],
   ['DELETE', /^\/channels\/([^/]+)$/, disconnectChannel],
+  ['POST', /^\/drive\/connect$/, connectDrive],
   ['GET', /^\/credentials$/, getCredentials],
   ['PUT', /^\/credentials\/google$/, putGoogleClient],
   ['PUT', /^\/credentials\/twitch$/, putTwitchClient],

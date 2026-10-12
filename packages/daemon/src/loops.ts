@@ -6,6 +6,7 @@
 import { setTimeout } from 'node:timers/promises';
 import { localZone, readSettings, runProcess, updateYtDlp } from '@snipster/core';
 import type { WebDeps } from './alerts.ts';
+import { deliveryTick } from './delivery.ts';
 import { discoveryTick } from './discovery.ts';
 import { dataDir, jobDirOf, ytDlp } from './paths.ts';
 import { postingTick } from './poster.ts';
@@ -52,6 +53,8 @@ export function startLoops(base: WebDeps, wake: () => void, learn: () => Promise
     await postingTick(poster);
     await summaryTick(poster);
   });
+  // Temporary: marketing Shorts to Google Drive. Its own loop, so a poster failure never holds it up.
+  runEvery('drive', POST_EVERY_MS, () => deliveryTick(poster));
   // Not checked yet since the daemon started: the first look checks at once (catching up after the
   // PC was off). Only checks that ran count, so turning autonomous mode on checks soon.
   let lastCheck = Number.NEGATIVE_INFINITY;

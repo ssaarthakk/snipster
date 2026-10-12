@@ -2,6 +2,11 @@
 
 One release per development phase. Details for each phase are in [docs/PROGRESS.md](docs/PROGRESS.md); plans are in [docs/plans](docs/plans).
 
+## v1.1.0: Marketing samples via Drive
+- **Post to YouTube switch:** a source with it off is clipped as usual, but its Shorts are never posted.
+- **Google Drive:** connect it in Settings › Accounts. Shorts you approve from those sources upload to `Snipster/<source name>/` on your Drive, viewable by anyone with the link. Failed uploads are retried; after 5 tries you get an alert.
+- **Links to send:** finished jobs on the Queue list their Drive links with a Copy button.
+
 ## v1.0.1: Fixes
 - **Reschedule:** a cancelled post on the Posts screen can be scheduled again; it goes to the channel's next free slot.
 - **Missed posts find a slot:** a post whose time passed now looks a week ahead for a free slot, instead of waiting when the next two days are full.

@@ -13,6 +13,7 @@ import { type Notify, raise } from './alerts.ts';
 import { type ApiDeps, handleRequest } from './api.ts';
 import { youtubeCheck } from './api-channels.ts';
 import { startConnect } from './connect.ts';
+import { startDriveConnect } from './connect-drive.ts';
 import { createEventHub, type EventHub, serveEvents } from './events.ts';
 import { startJobs } from './job-runtime.ts';
 import { createLearner } from './learner.ts';
@@ -124,6 +125,7 @@ function apiDeps(
     grabFrame: (url, atS) => grabFrame(tools, url, atS),
     wake,
     connect: async (niche) => (await startConnect(base, niche)).authUrl,
+    connectDrive: async () => (await startDriveConnect(base)).authUrl,
     settingsSaved: (settings) => settingsSaved(base, settings),
     learn: (niche) => {
       learn({ niche, force: true }).catch((error: unknown) => {

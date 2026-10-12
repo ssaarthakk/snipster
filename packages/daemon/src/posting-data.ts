@@ -55,6 +55,7 @@ async function jobShorts(db: DatabaseSync, job: Job, dir: string): Promise<Short
       niche: source.niche,
       sourceId: source.id,
       allowed: source.allowed,
+      post: source.post,
       verdict: short.judge?.verdict ?? null,
       decision: decisions.get(shortKey(job.id, short.nn)) ?? null,
       streamAt: streamTime(metadata, job),

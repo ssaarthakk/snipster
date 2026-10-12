@@ -15,6 +15,7 @@ const caseoh = {
   channelUrl: 'https://www.twitch.tv/caseoh_',
   niche: 'streamers',
   allowed: true,
+  post: true,
   cam: { x: 0, y: 0.14, w: 0.2, h: 0.25 },
 };
 
@@ -69,5 +70,19 @@ describe('sources', () => {
     const other = { ...caseoh, name: 'Other (streamers)', channelUrl: null, cam: null };
     const { id } = saveSource(db, other);
     expect(getSource(db, id)).toEqual({ ...other, id });
+  });
+
+  it('keeps a source with posting off (marketing samples)', () => {
+    const db = openDb(':memory:');
+    const { id } = saveSource(db, { ...caseoh, post: false });
+    expect(getSource(db, id)?.post).toBe(false);
+  });
+
+  it('turns posting on for sources saved before the switch existed', () => {
+    const db = openDb(':memory:');
+    db.prepare(
+      `INSERT INTO sources (id, name, channel_url, niche, allowed) VALUES ('old', 'Old', '', 'streamers', 1)`,
+    ).run();
+    expect(getSource(db, 'old')?.post).toBe(true);
   });
 });

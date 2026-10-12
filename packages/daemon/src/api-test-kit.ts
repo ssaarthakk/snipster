@@ -38,6 +38,7 @@ export const deps = () => {
     grabFrame: async (url, atS) => Buffer.from(`frame of ${url} at ${atS}`),
     wake: () => woken.push('wake'),
     connect: async (niche) => `https://accounts.google.com/x?niche=${niche}`,
+    connectDrive: async () => 'https://accounts.google.com/x?drive',
     settingsSaved: (settings) => saved.push(settings.startAtLogin),
     learn: () => {},
     setup: {
@@ -65,6 +66,7 @@ export const caseoh = {
   channelUrl: 'https://www.twitch.tv/caseoh_',
   niche: 'streamers',
   allowed: true,
+  post: true,
   cam: { x: 0, y: 0.14, w: 0.2, h: 0.25 },
 };
 export const addSource = async (d: ApiDeps, overrides = {}) =>

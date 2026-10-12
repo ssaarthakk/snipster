@@ -10,6 +10,8 @@ export const SourceInputSchema = z.object({
   channelUrl: z.url().nullable(),
   niche: NicheSchema,
   allowed: z.boolean(),
+  // false: clipped for marketing samples, never posted to YouTube.
+  post: z.boolean(),
   cam: CamBoxSchema.nullable(),
 });
 export type SourceInput = z.infer<typeof SourceInputSchema>;

@@ -11,6 +11,7 @@ import {
   jobExists,
   latestShorts,
   listDecisions,
+  listDriveUploads,
   listJobs,
   listPosts,
   retryNow,
@@ -76,6 +77,7 @@ type Known = {
   // "jobId/nn".
   readonly decisions: ReadonlyMap<string, Clip['decision']>;
   readonly posts: ReadonlyMap<string, Clip['post']>;
+  readonly drive: ReturnType<typeof listDriveUploads>;
 };
 
 // One job's finished Shorts.
@@ -103,6 +105,7 @@ async function jobClips(deps: ApiDeps, job: Job, known: Known): Promise<Clip[]> 
     failures: short.judge?.failures ?? [],
     decision: known.decisions.get(`${job.id}/${short.nn}`) ?? null,
     post: known.posts.get(`${job.id}/${short.nn}`) ?? null,
+    driveLink: known.drive.get(`${job.id}/${short.nn}`)?.link ?? null,
   }));
 }
 
@@ -113,6 +116,7 @@ export const listClips: Handler = async (deps) => {
     posts: new Map(
       listPosts(deps.db).map((p) => [`${p.jobId}/${p.nn}`, { slotAt: p.slotAt, state: p.state }]),
     ),
+    drive: listDriveUploads(deps.db),
   };
   const perJob = await Promise.all(listJobs(deps.db).map((job) => jobClips(deps, job, known)));
   return ok({ clips: perJob.flat() });

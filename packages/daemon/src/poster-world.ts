@@ -67,6 +67,7 @@ export async function world(http = youtube({}).http, now = NOW) {
     channelUrl: 'https://www.twitch.tv/xqc',
     niche: 'streamers',
     allowed: true,
+    post: true,
     cam: null,
   });
   insertJob(db, { id: 'j1', url: 'https://www.twitch.tv/videos/1', sourceId: source.id });

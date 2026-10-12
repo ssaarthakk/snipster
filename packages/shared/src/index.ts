@@ -128,6 +128,7 @@ export {
   ConnectResponseSchema,
   type CredentialsStatus,
   CredentialsStatusSchema,
+  DriveTokenSchema,
   type GoogleClient,
   GoogleClientFileSchema,
   GoogleClientSchema,

@@ -61,6 +61,7 @@ function setup(options: Options = {}) {
     channelUrl: 'https://www.twitch.tv/xqc',
     niche: 'streamers',
     allowed: options.allowed ?? true,
+    post: true,
     cam: null,
   });
   return { db, deps, requests, woken, twitch };
@@ -108,6 +109,7 @@ describe('discoveryTick', () => {
       channelUrl: 'https://www.youtube.com/@x',
       niche: 'vtubers',
       allowed: true,
+      post: true,
       cam: null,
     });
     await discoveryTick(deps);
@@ -122,6 +124,7 @@ describe('discoveryTick', () => {
       channelUrl: 'https://www.youtube.com/@x',
       niche: 'vtubers',
       allowed: true,
+      post: true,
       cam: null,
     });
     await discoveryTick(deps);
@@ -136,6 +139,7 @@ describe('discoveryTick', () => {
       channelUrl: 'https://www.youtube.com/@x',
       niche: 'vtubers',
       allowed: true,
+      post: true,
       cam: null,
     });
   };
@@ -163,6 +167,7 @@ describe('discoveryTick', () => {
       channelUrl: 'https://www.youtube.com/@y',
       niche: 'streamers',
       allowed: true,
+      post: true,
       cam: null,
     });
     await discoveryTick(deps);
@@ -201,7 +206,7 @@ describe('discoveryTick', () => {
     saveChannel(db, { niche: 'vtubers', channelId: 'UCmine', title: 'Mine', refreshToken: 'r' });
     for (const name of ['Calli', 'Kiara']) {
       const channelUrl = `https://www.youtube.com/channel/UC${name}`;
-      saveSource(db, { name, channelUrl, niche: 'vtubers', allowed: true, cam: null });
+      saveSource(db, { name, channelUrl, niche: 'vtubers', allowed: true, post: true, cam: null });
     }
     // YouTube's feeds and API both fail; Twitch still answers.
     const { http } = fakeHttp((r) => {

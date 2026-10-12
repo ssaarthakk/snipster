@@ -96,6 +96,7 @@ async function world(count: number, fail = false) {
     channelUrl: 'https://www.twitch.tv/caseoh_',
     niche: 'streamers',
     allowed: true,
+    post: true,
     cam: null,
   });
   insertJob(db, { id: 'j1', url: 'https://www.twitch.tv/videos/1', sourceId: source.id });

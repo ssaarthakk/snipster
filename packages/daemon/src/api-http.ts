@@ -16,6 +16,8 @@ export type ApiDeps = {
   readonly wake: () => void;
   // Starts connecting a YouTube channel for a niche: Google's sign-in page to open.
   readonly connect: (niche: string) => Promise<string>;
+  // Temporary (marketing samples): starts connecting your Google Drive, the sign-in page to open.
+  readonly connectDrive: () => Promise<string>;
   // Settings were saved (the daemon keeps its Windows login entry in line with them).
   readonly settingsSaved: (settings: Settings) => void;
   // Learn now (Stats screen): starts learning a niche's style; the result arrives as an alert.

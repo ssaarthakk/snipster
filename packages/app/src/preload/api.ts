@@ -50,6 +50,8 @@ export type DaemonCalls = {
   // Google's sign-in page for connecting a channel to the niche (the app opens it).
   readonly connectChannel: (niche: string) => Promise<string>;
   readonly disconnectChannel: (niche: string) => Promise<void>;
+  // Temporary (marketing samples): Google's sign-in page for connecting your Drive.
+  readonly connectDrive: () => Promise<string>;
   readonly credentials: () => Promise<CredentialsStatus>;
   readonly saveTwitchClient: (client: TwitchClient) => Promise<void>;
   readonly posts: () => Promise<Post[]>;

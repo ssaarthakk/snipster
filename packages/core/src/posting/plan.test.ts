@@ -14,6 +14,7 @@ const short = (overrides: Partial<Candidate> = {}): Candidate => {
     niche: 'streamers',
     sourceId: 's1',
     allowed: true,
+    post: true,
     verdict: 'post',
     decision: null,
     streamAt: '2026-10-02T00:00:00Z',
@@ -82,6 +83,12 @@ describe('planPosts', () => {
       short({ verdict: null }),
     ];
     expect(plan(shorts).map((p) => p.title)).toEqual(['approved']);
+  });
+
+  it('never posts from a source with posting off, even when you approved it', () => {
+    expect(plan([short({ post: false }), short({ post: false, decision: 'approved' })])).toEqual(
+      [],
+    );
   });
 
   it('never posts from a source that is not allowed, or to a niche without a connected channel', () => {

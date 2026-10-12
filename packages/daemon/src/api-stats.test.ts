@@ -26,6 +26,7 @@ const deps = () => {
     grabFrame: async () => Buffer.from(''),
     wake: () => {},
     connect: async () => 'https://accounts.google.com/x',
+    connectDrive: async () => 'https://accounts.google.com/x',
     settingsSaved: () => {},
     learn: (niche) => learning.push(niche),
     setup: { state: () => SETUP_READY, retry: () => {} },
