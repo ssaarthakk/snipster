@@ -1,6 +1,6 @@
 import type { Job } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
-import { readyToFree } from './cleanup.ts';
+import { folderInUse, readyToFree } from './cleanup.ts';
 
 const DAY = 24 * 60 * 60_000;
 const finished = '2026-10-01T12:00:00.000Z';
@@ -34,5 +34,22 @@ describe('readyToFree', () => {
     expect(readyToFree(job({ status: 'running' }), [], new Set(), at(30))).toBe(false);
     expect(readyToFree(job({ status: 'failed' }), [], new Set(), at(30))).toBe(false);
     expect(readyToFree(job({ freedAt: finished }), [], new Set(), at(30))).toBe(false);
+  });
+});
+
+describe('folderInUse', () => {
+  const folder = (url: string) => url;
+
+  it('is in use while another job of the same link still has to run', () => {
+    for (const status of ['pending', 'running', 'waiting_for_quota'] as const) {
+      expect(folderInUse(job(), [job(), job({ id: 'j2', status })], folder)).toBe(true);
+    }
+  });
+
+  it('is free once the other jobs of that link finished, and ignores other links', () => {
+    const done = job({ id: 'j2' });
+    const failed = job({ id: 'j3', status: 'failed' });
+    const other = job({ id: 'j4', url: 'v', status: 'running' });
+    expect(folderInUse(job(), [job(), done, failed, other], folder)).toBe(false);
   });
 });

@@ -41,6 +41,16 @@ export function readyToFree(
   return allDecided || now.getTime() - finishedAt(job) >= KEEP_UNDECIDED_MS;
 }
 
+const ACTIVE = new Set<Job['status']>(['pending', 'running', 'waiting_for_quota']);
+
+// Jobs of the same link share one folder: freeing it under one still to run breaks that one
+// (2026-10-20: rejecting a VOD's last streamers Short freed it mid-download for its vtubers job).
+export const folderInUse = (job: Job, jobs: readonly Job[], folder: (url: string) => string) =>
+  jobs.some(
+    (other) =>
+      other.id !== job.id && ACTIVE.has(other.status) && folder(other.url) === folder(job.url),
+  );
+
 // The job's folder under the jobs directory.
 export const jobDirIn = (deps: Omit<CleanupDeps, 'db'>, job: Job) =>
   join(deps.jobsDir(), deps.jobFolder(job.url));
@@ -54,6 +64,9 @@ export async function freeJob(deps: CleanupDeps, job: Job): Promise<number> {
 
 export async function freeIfReady(deps: CleanupDeps, jobId: string): Promise<void> {
   const job = getJob(deps.db, jobId);
+  if (folderInUse(job, listJobs(deps.db), deps.jobFolder)) {
+    return;
+  }
   const shorts = ((await latestShorts(jobDirIn(deps, job))) ?? []).filter((s) => s.error === null);
   const decisions = listDecisions(deps.db);
   const decided = new Set(shorts.map((s) => s.nn).filter((nn) => decisions.has(`${jobId}/${nn}`)));

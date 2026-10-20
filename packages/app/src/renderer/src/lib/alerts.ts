@@ -27,6 +27,8 @@ const LOOKS: Readonly<Record<string, Look>> = {
   reconnect: { tone: 'warn', icon: 'warn', action: ACCOUNTS },
   connect: { tone: 'warn', icon: 'warn', action: ACCOUNTS },
   connected: { tone: 'ok', icon: 'okc', action: null },
+  // Drive's expired login (or an upload that kept failing): reconnect it in Accounts.
+  drive: { tone: 'warn', icon: 'warn', action: ACCOUNTS },
   studio: { tone: 'warn', icon: 'external', action: POSTS },
   rejected: { tone: 'bad', icon: 'xc', action: POSTS },
   'upload-failed': { tone: 'bad', icon: 'xc', action: POSTS },

@@ -31,7 +31,7 @@ import {
   SourceInfoSchema,
 } from '@snipster/shared';
 import { type ApiDeps, error, type Handler, ok, withBody } from './api-http.ts';
-import { freeIfReady, freeJob, jobDirIn } from './cleanup.ts';
+import { folderInUse, freeIfReady, freeJob, jobDirIn } from './cleanup.ts';
 import { noShortsReason } from './no-shorts.ts';
 
 // Nothing is processed from a source that is not allowed (CLAUDE.md).
@@ -233,6 +233,9 @@ export const freeNow: Handler = async (deps, _body, [jobId = '']) => {
   const job = getJob(deps.db, jobId);
   if (job.status !== 'done' && job.status !== 'failed') {
     return error(409, 'the job is not finished');
+  }
+  if (folderInUse(job, listJobs(deps.db), deps.jobFolder)) {
+    return error(409, 'another job of the same link is still running');
   }
   return ok({ freedBytes: await freeJob(deps, job) });
 };
