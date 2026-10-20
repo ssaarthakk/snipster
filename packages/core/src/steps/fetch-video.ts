@@ -1,7 +1,9 @@
 // S1 part two for a link (Phase 9): once the Shorts are designed, only the stretches of video they
 // can use are downloaded (each Short's design window plus a margin), at the same 1080p as before.
 // A section is cut at the nearest keyframe, so where it really starts is found from its sound.
-import { mkdir, readFile, rename, rm } from 'node:fs/promises';
+// The video page is read once and every section downloads from that read (--load-info-json): each
+// read counts toward YouTube's 429 rate limit, and a page read per section hit it (2026-10-20).
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { MediaSchema, type SourceInfo, type VideoSection } from '@snipster/shared';
 import { MediaError } from '../errors.ts';
@@ -33,15 +35,17 @@ const SEARCH_S = 15;
 // Below this the sound doesn't match: the video would be out of sync, so the step fails instead.
 const MIN_SCORE = 0.5;
 const MINUTE = 60_000;
+// The page read: its stream URLs last hours (YouTube's expire after about 6), longer than a step.
+const INFO = 'video/info.json';
 
 type Placed = { readonly range: Range; readonly index: number };
 const sectionName = ({ index }: Placed) => `video/${String(index).padStart(2, '0')}`;
 
-const sectionArgs = (url: string, range: Range, output: string) => [
+const sectionArgs = (range: Range, output: string) => [
   ...['--download-sections', `*${ms(range.start)}-${ms(range.end)}`, '-f', SECTION_FORMAT],
   ...['--merge-output-format', 'mp4', '--no-playlist', '--no-progress', ...FILE_RETRIES],
   ...['-o', output],
-  ...['--print', 'after_move:filepath', url],
+  ...['--print', 'after_move:filepath', '--load-info-json', INFO],
 ];
 
 type Raw = { readonly input: string; readonly fromS?: number; readonly seconds: number };
@@ -98,11 +102,11 @@ async function placeSection(ctx: WorkerContext, jobDir: string, section: Section
   );
 }
 
-async function downloadSection(ctx: WorkerContext, url: string, jobDir: string, place: Placed) {
+async function downloadSection(ctx: WorkerContext, jobDir: string, place: Placed) {
   const { range } = place;
   const options = { cwd: jobDir, timeoutMs: 60 * MINUTE };
   const output = `${sectionName(place)}.%(ext)s`;
-  const result = await runYtDlp(ctx, sectionArgs(url, range, output), options);
+  const result = await runYtDlp(ctx, sectionArgs(range, output), options);
   const path = lastLine(result.stdout);
   if (!path) {
     throw new MediaError(`yt-dlp saved nothing for ${ms(range.start)}–${ms(range.end)} s`);
@@ -125,9 +129,9 @@ async function constantRate(ctx: WorkerContext, jobDir: string, file: string) {
 
 type Fetched = VideoSection & { readonly reencoded: boolean };
 
-async function fetchSection(ctx: WorkerContext, url: string, jobDir: string, place: Placed) {
+async function fetchSection(ctx: WorkerContext, jobDir: string, place: Placed) {
   const file = `${sectionName(place)}.mp4`;
-  const saved = await downloadSection(ctx, url, jobDir, place);
+  const saved = await downloadSection(ctx, jobDir, place);
   if (saved !== resolve(jobDir, file)) {
     await rename(saved, join(jobDir, file));
   }
@@ -156,6 +160,12 @@ export async function fetchSections(
   jobDir: string,
   ranges: readonly Range[],
 ): Promise<Fetched[]> {
+  if (ranges.length === 0) {
+    return [];
+  }
+  const args = ['--dump-single-json', '--no-playlist', url];
+  const info = await runYtDlp(ctx, args, { cwd: jobDir, timeoutMs: 5 * MINUTE });
+  await writeFile(join(jobDir, INFO), info.stdout);
   const results: Fetched[] = [];
   let next = 0;
   let failed = false;
@@ -164,7 +174,7 @@ export async function fetchSections(
       const index = next++;
       const range = ranges[index];
       if (range) {
-        results[index] = await fetchSection(ctx, url, jobDir, { range, index }).catch((error) => {
+        results[index] = await fetchSection(ctx, jobDir, { range, index }).catch((error) => {
           failed = true;
           throw error;
         });

@@ -133,7 +133,7 @@ describe('fetchSections', () => {
     expect(sections[0]?.start).toBeCloseTo(990 - EARLY_S, 3);
     expect(sections[1]?.start).toBeCloseTo(4000 - EARLY_S, 3);
     expect(sections[1]?.end).toBeCloseTo(4000 - EARLY_S + 300.4, 3);
-    const download = calls.find((c) => c[0] === 'yt-dlp') ?? [];
+    const download = calls.find((c) => c.includes('--download-sections')) ?? [];
     // Twitch: one HLS stream with sound. YouTube: its HLS H.264 video and HLS audio, never the
     // single-file formats, which seek over a throttled download (checked 2026-10-04).
     expect(arg(download, '-f')).toBe(
@@ -141,6 +141,21 @@ describe('fetchSections', () => {
     );
     expect(arg(download, '--download-sections')).toBe('*990-1290');
     // Real-sized sound matching (about 0.7 s per section), slower when the whole suite runs.
+  }, 30_000);
+
+  it('reads the video page once however many sections it downloads', async () => {
+    const dir = jobDir();
+    const { run, calls } = stream(dir);
+    await fetchSections(stepContext(run), 'https://v/1', dir, ranges);
+    // Each page read counts toward YouTube's 429 rate limit (2026-10-20).
+    expect(calls.filter((c) => c.includes('https://v/1'))).toEqual([
+      ['yt-dlp', '--dump-single-json', '--no-playlist', 'https://v/1'],
+    ]);
+    const sections = calls.filter((c) => c.includes('--download-sections'));
+    expect(sections.map((c) => arg(c, '--load-info-json'))).toEqual([
+      'video/info.json',
+      'video/info.json',
+    ]);
   }, 30_000);
 
   it('refuses a section whose sound does not match the stream', async () => {

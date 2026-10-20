@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { StepState } from '@snipster/shared';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AuthError, QuotaError } from '../errors.ts';
+import { AuthError, QuotaError, RateLimitError } from '../errors.ts';
 import type { Step } from './manifest.ts';
 import { runSteps } from './run-steps.ts';
 
@@ -93,6 +93,12 @@ describe('runSteps', () => {
     const dir = jobDir();
     const claude = copyStep({ name: 'rank', run: () => Promise.reject(new AuthError('expired')) });
     expect(await runSteps(dir, [claude.step], recorder().report)).toBe('waiting_for_quota');
+  });
+
+  it('also waits when YouTube rate-limits the downloads, instead of failing the job', async () => {
+    const dir = jobDir();
+    const fetch = copyStep({ name: 'fetch', run: () => Promise.reject(new RateLimitError('429')) });
+    expect(await runSteps(dir, [fetch.step], recorder().report)).toBe('waiting_for_quota');
   });
 
   it('marks a failing step with its error and stops the job', async () => {

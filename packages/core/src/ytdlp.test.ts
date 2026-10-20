@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { RateLimitError } from './errors.ts';
 import type { Runner, RunResult } from './proc.ts';
 import { lastLine, runYtDlp, updateYtDlp } from './ytdlp.ts';
 
@@ -62,6 +63,14 @@ describe('runYtDlp', () => {
     expect(lastLine((await done).stdout)).toBe('C:/job/video/00.mp4');
     expect(kinds(calls)).toEqual(['download', 'download', 'download']);
     vi.useRealTimers();
+  });
+
+  it('stops at once without an update when YouTube answers 429', async () => {
+    const stderr =
+      'WARNING: [youtube] x: Unable to download webpage: HTTP Error 429: Too Many Requests';
+    const { ctx, calls } = ytDlp(1, stderr);
+    await expect(download(ctx)).rejects.toBeInstanceOf(RateLimitError);
+    expect(kinds(calls)).toEqual(['download']);
   });
 
   it('keeps the download’s own error when the update itself fails', async () => {

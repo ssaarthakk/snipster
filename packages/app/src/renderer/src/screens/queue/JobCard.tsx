@@ -26,7 +26,7 @@ const STATUS: Record<Job['status'], readonly [string, Tone, IconName]> = {
   running: ['Running', 'accent', 'refresh'],
   done: ['Done', 'ok', 'okc'],
   failed: ['Failed', 'bad', 'xc'],
-  waiting_for_quota: ['Waiting for Claude usage limit', 'warn', 'clock'],
+  waiting_for_quota: ['Waiting for a limit to reset', 'warn', 'clock'],
 };
 
 const platform = (url: string): IconName => (/youtu/.test(url) ? 'youtube' : 'twitch');
@@ -128,6 +128,10 @@ function LogBox({ lines }: { readonly lines: readonly string[] }) {
   );
 }
 
+// The waiting step's reason: a Claude usage limit, a Claude login, or YouTube's 429.
+const waitingFor = (job: Job) =>
+  Object.values(job.stepStates).find((s) => s.status === 'waiting_for_quota')?.error ?? '';
+
 function Failed({ job, onRetry }: { readonly job: Job; readonly onRetry: () => void }) {
   const error =
     job.stepStates[CANCEL_STEP]?.error ??
@@ -217,7 +221,7 @@ export function JobCard({
           <PhaseRow job={job} />
           <p className="mt-4 flex items-center gap-2 text-[13.5px] text-fg2">
             <Icon name="clock" className="size-4 text-warn" />
-            Resumes when the Claude usage limit resets. Nothing to do.
+            {waitingFor(job)} Resumes by itself; nothing to do.
           </p>
         </>
       )}

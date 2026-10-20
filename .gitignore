@@ -20,3 +20,9 @@ __pycache__/
 # Windows installer build (Phase 12): collected tools and the installer output
 packages/app/build/bin/
 packages/app/dist-installer/
+.vibe-wise/
+# TypeScript build cache
+*.tsbuildinfo
+# Private plans, not part of the repo
+docs/plans/business-message.md
+docs/plans/clipper-plan.md

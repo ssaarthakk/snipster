@@ -26,6 +26,12 @@ export class QuotaError extends LlmError {
   override readonly name: string = 'QuotaError';
 }
 
+// YouTube answers 429 to this address: no update helps and more tries keep it blocked, so the job
+// waits like a Claude usage limit and goes on from this step later.
+export class RateLimitError extends ProcessError {
+  override readonly name: string = 'RateLimitError';
+}
+
 // An EDL intent that compiles to an unusable Short (for example, too short after tightening).
 export class EdlError extends Error {
   override readonly name: string = 'EdlError';

@@ -59,7 +59,7 @@ function RunningJob({ job, name }: { readonly job: Job; readonly name: string })
         <div className="tnum mt-2 flex justify-between text-[12.5px] text-fg2">
           <span>
             {job.status === 'waiting_for_quota'
-              ? 'Waiting for Claude'
+              ? 'Waiting for a limit'
               : `${phase ?? 'Starting'} phase`}
           </span>
           <span>{view?.leftS == null ? '' : `${formatDuration(view.leftS)} left`}</span>

@@ -1,5 +1,5 @@
 import type { Status, StepState } from '@snipster/shared';
-import { AuthError, QuotaError } from '../errors.ts';
+import { AuthError, QuotaError, RateLimitError } from '../errors.ts';
 import { fingerprint, isFresh, type Step, writeManifest } from './manifest.ts';
 
 type ReportStep = (step: string, state: StepState) => void;
@@ -35,8 +35,13 @@ export async function runSteps(
       report(step.name, state('done'));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      // Claude can't be used right now (usage limit, or logged out): wait, then go on from here.
-      if (error instanceof QuotaError || error instanceof AuthError) {
+      // Claude (usage limit, logged out) or YouTube (429) can't be used right now: wait, then go
+      // on from here.
+      if (
+        error instanceof QuotaError ||
+        error instanceof AuthError ||
+        error instanceof RateLimitError
+      ) {
         report(step.name, state('waiting_for_quota', message));
         return 'waiting_for_quota';
       }

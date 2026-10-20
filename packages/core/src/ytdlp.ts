@@ -3,7 +3,9 @@
 // moves to the nightly build (YouTube fixes land there days earlier). The daemon's daily check goes
 // back to the newest stable build, so a nightly lasts a day at most (Phase 10). YouTube's bot check
 // is answered with its mobile web client instead; a timeout or a gone video is not retried. A lost
-// connection is the network, not yt-dlp: it waits and tries again, with no update.
+// connection is the network, not yt-dlp: it waits and tries again, with no update. A 429 is YouTube
+// blocking this address for a while: the job waits and resumes later (RateLimitError).
+import { RateLimitError } from './errors.ts';
 import { type RunOptions, runChecked } from './proc.ts';
 import type { WorkerContext } from './worker.ts';
 
@@ -17,6 +19,8 @@ const HOPELESS = /timed out after|video unavailable|private video|members-only|h
 // e.g. "Connection to usher.ttvnw.net timed out" (Twitch, 2026-10-20): the job failed at once.
 const NETWORK =
   /TransportError|Connection to \S+ timed out|connection (refused|reset)|getaddrinfo/i;
+// 2026-10-20: a 429 made each update and retry hit YouTube again, then failed the job anyway.
+const RATE_LIMIT = /HTTP Error 429/;
 const NETWORK_WAITS_MS = [30_000, 2 * 60_000, 5 * 60_000];
 const UPDATES = [['-U'], ['--update-to', 'nightly']] as const;
 
@@ -76,6 +80,9 @@ export async function runYtDlp(ctx: YtDlpContext, args: readonly string[], optio
       return await attempt();
     } catch (error) {
       const text = String(error);
+      if (RATE_LIMIT.test(text)) {
+        throw new RateLimitError(`YouTube is rate-limiting downloads (429); waiting: ${text}`);
+      }
       if (HOPELESS.test(text) || NETWORK.test(text)) {
         throw error;
       }
