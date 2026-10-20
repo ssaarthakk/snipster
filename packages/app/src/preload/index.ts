@@ -18,6 +18,8 @@ const api: Api = {
   createJob: call('createJob'),
   jobLog: call('jobLog'),
   retryJob: call('retryJob'),
+  startJob: call('startJob'),
+  cancelJob: call('cancelJob'),
   freeJob: call('freeJob'),
   setup: call('setup'),
   retrySetup: call('retrySetup'),

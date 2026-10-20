@@ -20,7 +20,16 @@ import {
   ok,
   withBody,
 } from './api-http.ts';
-import { createJob, decide, freeNow, jobLog, listClips, retryJob } from './api-jobs.ts';
+import {
+  cancelJob,
+  createJob,
+  decide,
+  freeNow,
+  jobLog,
+  listClips,
+  retryJob,
+  startJob,
+} from './api-jobs.ts';
 import { cancelPost, dismiss, getAlerts, getPosts, retryPost } from './api-posts.ts';
 import { createSource, frame, removeSource, updateSource } from './api-sources.ts';
 import { getStats, learnNow, putActiveStyle } from './api-stats.ts';
@@ -42,6 +51,8 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['POST', /^\/jobs$/, createJob],
   ['GET', /^\/jobs\/([^/]+)\/log$/, jobLog],
   ['POST', /^\/jobs\/([^/]+)\/retry$/, retryJob],
+  ['POST', /^\/jobs\/([^/]+)\/cancel$/, cancelJob],
+  ['POST', /^\/jobs\/([^/]+)\/start$/, startJob],
   ['POST', /^\/jobs\/([^/]+)\/free$/, freeNow],
   ['GET', /^\/clips$/, listClips],
   ['POST', /^\/clips\/([^/]+)\/([^/]+)$/, decide],

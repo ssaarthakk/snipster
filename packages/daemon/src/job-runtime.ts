@@ -12,12 +12,12 @@ import {
   runProcess,
   setJobStyleVersion,
 } from '@snipster/core';
-import type { Job, Settings, Source } from '@snipster/shared';
+import { CANCEL_STEP, type Job, type Settings, type Source } from '@snipster/shared';
 import { type Notify, raise } from './alerts.ts';
 import { freeAllReady } from './cleanup.ts';
 import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
-import { dataDir, jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
+import { jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
 import { styleFor } from './style.ts';
 import { claudeLoginMessage, failedJobMessage } from './summary.ts';
@@ -40,15 +40,20 @@ function logTo(job: Job, publish: Notify['publish']) {
   };
 }
 
-// The job's pipeline, with each step's start, end and progress reported to the app.
-async function reportingSteps(job: Job, source: Source, settings: Settings, notify: Notify) {
+type Run = { readonly settings: Settings; readonly signal: AbortSignal };
+
+// The job's pipeline, with each step's start, end and progress reported to the app. Its processes
+// stop when the job is cancelled.
+async function reportingSteps(job: Job, source: Source, { settings, signal }: Run, notify: Notify) {
   const { db, publish } = notify;
   const log = logTo(job, publish);
   let current = '';
   const progress = throttle((fraction: number | null, detail: string) => {
     publish({ type: 'progress', jobId: job.id, step: current, fraction, detail });
   }, PROGRESS_MS);
-  const ctx = { run: runProcess, workerDir, ytDlp, log, progress };
+  const run: typeof runProcess = (command, args, options) =>
+    runProcess(command, args, { ...options, signal });
+  const ctx = { run, workerDir, ytDlp, log, progress };
   // The niche's active style version; the job remembers it for the Stats screen.
   const { profile: style, versionId } = await styleFor(db, source.niche);
   setJobStyleVersion(db, job.id, versionId);
@@ -62,15 +67,17 @@ async function reportingSteps(job: Job, source: Source, settings: Settings, noti
 }
 
 // `ready`: the installed app's first-run setup is done (jobs need the worker it builds).
-export function startJobs(notify: Notify, ready: () => boolean): () => void {
+export function startJobs(notify: Notify, ready: () => boolean) {
   const { db, publish } = notify;
   const runner = createRunner({
     db,
     jobDir: (job) => jobDirOf(job.url),
-    stepsFor: (job, source, settings) => reportingSteps(job, source, settings, notify),
+    stepsFor: (job, source, settings, signal) =>
+      reportingSteps(job, source, { settings, signal }, notify),
     notify: (job) => {
       publish({ type: 'job', job });
-      if (job.status === 'failed') {
+      // You cancelled it yourself: nothing to tell you.
+      if (job.status === 'failed' && !job.stepStates[CANCEL_STEP]) {
         raise(notify, 'job-failed', failedJobMessage(job));
       }
       const loggedOut = claudeLoginMessage(job);
@@ -116,5 +123,5 @@ export function startJobs(notify: Notify, ready: () => boolean): () => void {
       process.stderr.write(`cleanup: ${error instanceof Error ? error.message : String(error)}\n`);
     });
   }, CLEANUP_MS).unref();
-  return wake;
+  return { wake, cancel: runner.cancel, startNow: runner.startNow };
 }

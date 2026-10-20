@@ -57,14 +57,20 @@ function lowConfidenceShare(transcript: Transcript, ranges: readonly SentenceRan
   return total ? low / total : 0;
 }
 
-function usable(transcript: Transcript, found: Found): boolean {
+type Drop = 'context' | 'length' | 'unclear';
+
+function dropReason(transcript: Transcript, found: Found): Drop | null {
   const length = duration(found.spans);
-  return (
-    !found.candidate.needsContext &&
-    length >= MIN_SPAN_S &&
-    length <= MAX_SPAN_S &&
-    lowConfidenceShare(transcript, found.candidate.ranges) <= MAX_LOW_CONFIDENCE
-  );
+  if (found.candidate.needsContext) {
+    return 'context';
+  }
+  if (length < MIN_SPAN_S || length > MAX_SPAN_S) {
+    return 'length';
+  }
+  if (lowConfidenceShare(transcript, found.candidate.ranges) > MAX_LOW_CONFIDENCE) {
+    return 'unclear';
+  }
+  return null;
 }
 
 const sameMoment = (a: Found, b: Found) =>
@@ -106,15 +112,16 @@ function toMerged(members: readonly Found[]): Omit<MergedCandidate, 'id'> {
 }
 
 export function mergeCandidates(transcript: Transcript, passes: readonly Pass[]): Merged {
-  const found = passes
-    .flatMap((pass) =>
-      pass.candidates.map((candidate) => ({
-        lens: pass.lens,
-        candidate,
-        spans: spansOf(transcript, candidate.ranges),
-      })),
-    )
-    .filter((item) => usable(transcript, item));
+  const all = passes.flatMap((pass) =>
+    pass.candidates.map((candidate) => ({
+      lens: pass.lens,
+      candidate,
+      spans: spansOf(transcript, candidate.ranges),
+    })),
+  );
+  const drops = all.map((item) => dropReason(transcript, item));
+  const found = all.filter((_, i) => drops[i] === null);
+  const dropped = (reason: Drop) => drops.filter((d) => d === reason).length;
   const best = cluster(found)
     .map(toMerged)
     .sort((a, b) => b.score - a.score || startOf(a.spans) - startOf(b.spans))
@@ -122,5 +129,11 @@ export function mergeCandidates(transcript: Transcript, passes: readonly Pass[])
     .sort((a, b) => startOf(a.spans) - startOf(b.spans));
   return {
     candidates: best.map((c, i) => ({ id: `c${String(i + 1).padStart(2, '0')}`, ...c })),
+    checks: {
+      found: all.length,
+      context: dropped('context'),
+      length: dropped('length'),
+      unclear: dropped('unclear'),
+    },
   };
 }

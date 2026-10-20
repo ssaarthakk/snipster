@@ -215,7 +215,12 @@ describe('a job’s log', () => {
       JSON.stringify({ durationS: 10763.5, width: 1920, height: 1080, fps: 60, reencoded: false }),
     );
     const result = await call(d, 'GET', `/jobs/${job.id}/log`);
-    expect(result.body).toEqual({ lines: lines.slice(-200), durationS: 10763.5, title: null });
+    expect(result.body).toEqual({
+      lines: lines.slice(-200),
+      durationS: 10763.5,
+      title: null,
+      noShorts: null,
+    });
   });
 
   it('returns the stream’s title once its metadata is fetched (the Queue’s card)', async () => {
@@ -252,6 +257,7 @@ describe('a job’s log', () => {
       lines: [],
       durationS: null,
       title: null,
+      noShorts: null,
     });
     expect((await call(d, 'GET', '/jobs/nope/log')).status).toBe(404);
   });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Runner, RunResult } from './proc.ts';
 import { lastLine, runYtDlp, updateYtDlp } from './ytdlp.ts';
 
@@ -51,6 +51,17 @@ describe('runYtDlp', () => {
       await expect(download(ctx)).rejects.toThrow();
       expect(kinds(calls)).toEqual(['download']);
     }
+  });
+
+  it('waits and tries again, without an update, when the connection drops', async () => {
+    vi.useFakeTimers();
+    const stderr = 'ERROR: [twitch:vod] 1: Connection to usher.ttvnw.net timed out.';
+    const { ctx, calls } = ytDlp(2, stderr);
+    const done = download(ctx);
+    await vi.advanceTimersByTimeAsync(30_000 + 120_000);
+    expect(lastLine((await done).stdout)).toBe('C:/job/video/00.mp4');
+    expect(kinds(calls)).toEqual(['download', 'download', 'download']);
+    vi.useRealTimers();
   });
 
   it('keeps the download’s own error when the update itself fails', async () => {

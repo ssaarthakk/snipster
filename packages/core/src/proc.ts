@@ -10,6 +10,8 @@ export type RunOptions = {
   readonly input?: string;
   // Called with each complete stdout line as it arrives (worker progress).
   readonly onLine?: (line: string) => void;
+  // Aborted when you cancel the job the process runs for: it is killed with its children.
+  readonly signal?: AbortSignal;
 };
 
 export type RunResult = {
@@ -56,7 +58,18 @@ function killTree(child: ChildProcess): void {
 // because Windows caps a command line at ~32K characters.
 export const runProcess: Runner = (command, args, options = {}) =>
   new Promise((resolve, reject) => {
+    const { signal } = options;
+    if (signal?.aborted) {
+      reject(new ProcessError(`${command} was cancelled`));
+      return;
+    }
     const child = spawn(command, args, { cwd: options.cwd, env: options.env, windowsHide: true });
+    const stop = (error: unknown) => {
+      killTree(child);
+      reject(error);
+    };
+    const cancel = () => stop(new ProcessError(`${command} was cancelled`));
+    signal?.addEventListener('abort', cancel, { once: true });
     let stdout = '';
     let stderr = '';
     let partialLine = '';
@@ -67,8 +80,7 @@ export const runProcess: Runner = (command, args, options = {}) =>
           options.onLine?.(line.replace(/\r$/, ''));
         }
       } catch (error) {
-        killTree(child);
-        reject(error);
+        stop(error);
       }
     };
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
@@ -83,17 +95,19 @@ export const runProcess: Runner = (command, args, options = {}) =>
       stderr += chunk;
     });
     const timer = options.timeoutMs
-      ? setTimeout(() => {
-          killTree(child);
-          reject(new ProcessError(`${command} timed out after ${options.timeoutMs} ms`));
-        }, options.timeoutMs)
+      ? setTimeout(
+          () => stop(new ProcessError(`${command} timed out after ${options.timeoutMs} ms`)),
+          options.timeoutMs,
+        )
       : undefined;
     child.on('error', (error) => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
       reject(new ProcessError(`Could not run ${command}: ${error.message}`));
     });
     child.on('close', (code) => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
       if (partialLine) {
         deliver([partialLine]);
       }

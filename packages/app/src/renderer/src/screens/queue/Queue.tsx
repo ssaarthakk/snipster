@@ -2,6 +2,7 @@
 // job's source video can be deleted to free space.
 import type { Job, StepProgress } from '@snipster/shared';
 import { Fragment, useEffect, useState } from 'react';
+import { Icon } from '../../components/icons.tsx';
 import { Confirm } from '../../components/overlay.tsx';
 import { Page } from '../../components/page.tsx';
 import { Avatar, EmptyState } from '../../components/states.tsx';
@@ -64,32 +65,48 @@ function FreeSpace({ job }: { readonly job: Job }) {
   );
 }
 
+// A finished job; one that made no Shorts says why and can be retried (a fixed step reruns).
 function FinishedRow({
   job,
   name,
   shorts,
+  onRetry,
 }: {
   readonly job: Job;
   readonly name: string;
   readonly shorts: number;
+  readonly onRetry: () => void;
 }) {
   const log = loaded(useJobLog(job));
   const done = new Date(finishedAt(job)).toISOString();
   return (
-    <div className="flex items-center gap-4 border-line border-b px-5 py-3 last:border-0">
-      <Avatar name={name} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate font-medium">
-          {name}: {log?.title ?? 'Stream'}
+    <div className="border-line border-b px-5 py-3 last:border-0">
+      <div className="flex items-center gap-4">
+        <Avatar name={name} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium">
+            {name}: {log?.title ?? 'Stream'}
+          </div>
+          <div className="text-[12.5px] text-fg3">
+            Finished {dayLabel(done, new Date())} {timeOf(done)}, made {shorts} Shorts
+          </div>
         </div>
-        <div className="text-[12.5px] text-fg3">
-          Finished {dayLabel(done, new Date())} {timeOf(done)}, made {shorts} Shorts
-        </div>
+        <Badge tone="ok" icon="okc">
+          Done
+        </Badge>
+        {log?.noShorts && (
+          <Button small icon="refresh" onClick={onRetry}>
+            Retry
+          </Button>
+        )}
+        <FreeSpace job={job} />
       </div>
-      <Badge tone="ok" icon="okc">
-        Done
-      </Badge>
-      <FreeSpace job={job} />
+      {log?.noShorts && (
+        <p className="mt-3 flex items-start gap-3 rounded-lg border border-warn/25 bg-warn/6 px-4 py-3 text-[13.5px]">
+          <Icon name="alert" className="mt-0.5 size-4 shrink-0 text-warn" />
+          {log.noShorts}
+        </p>
+      )}
     </div>
   );
 }
@@ -97,9 +114,11 @@ function FinishedRow({
 function Finished({
   jobs,
   name,
+  onRetry,
 }: {
   readonly jobs: readonly Job[];
   readonly name: (job: Job) => string;
+  readonly onRetry: (job: Job) => void;
 }) {
   const clips = loaded(useLiveLoad(fetches.clips, 'clips').load) ?? [];
   const [shown, setShown] = useState(true);
@@ -120,7 +139,12 @@ function Finished({
             const own = clips.filter((c) => c.jobId === job.id);
             return (
               <Fragment key={job.id}>
-                <FinishedRow job={job} name={name(job)} shorts={own.length} />
+                <FinishedRow
+                  job={job}
+                  name={name(job)}
+                  shorts={own.length}
+                  onRetry={() => onRetry(job)}
+                />
                 <DriveLinks clips={own} />
               </Fragment>
             );
@@ -131,9 +155,13 @@ function Finished({
   );
 }
 
-function useRetry() {
+function useJobActions() {
   const run = useRun();
-  return (job: Job) => run(() => window.api.retryJob(job.id), 'Job queued again', 'jobs');
+  return {
+    retry: (job: Job) => run(() => window.api.retryJob(job.id), 'Job queued again', 'jobs'),
+    start: (job: Job) => run(() => window.api.startJob(job.id), 'Job started', 'jobs'),
+    cancel: (job: Job) => run(() => window.api.cancelJob(job.id), 'Job cancelled', 'jobs'),
+  };
 }
 
 const NoJobs = ({ onClip }: { readonly onClip: () => void }) => (
@@ -153,7 +181,7 @@ const NoJobs = ({ onClip }: { readonly onClip: () => void }) => (
 function Jobs({ jobs, onClip }: { readonly jobs: readonly Job[]; readonly onClip: () => void }) {
   const sources = loaded(useLoad(fetches.sources).load) ?? [];
   const live = useLiveProgress();
-  const retry = useRetry();
+  const actions = useJobActions();
   const name = (job: Job) => sources.find((s) => s.id === job.sourceId)?.name ?? 'Pasted link';
   if (!jobs.length) {
     return <NoJobs onClip={onClip} />;
@@ -169,11 +197,17 @@ function Jobs({ jobs, onClip }: { readonly jobs: readonly Job[]; readonly onClip
               job={job}
               name={name(job)}
               live={live[job.id] ?? null}
-              onRetry={() => void retry(job)}
+              onRetry={() => void actions.retry(job)}
+              onStart={() => void actions.start(job)}
+              onCancel={() => void actions.cancel(job)}
             />
           ))}
       </div>
-      <Finished jobs={jobs.filter((j) => j.status === 'done')} name={name} />
+      <Finished
+        jobs={jobs.filter((j) => j.status === 'done')}
+        name={name}
+        onRetry={(job) => void actions.retry(job)}
+      />
     </>
   );
 }

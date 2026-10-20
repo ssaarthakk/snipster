@@ -105,6 +105,10 @@ export function daemonCalls(launch: Launch): DaemonCalls {
       JobSchema.parse(await call('POST', '/jobs', { url, sourceId })),
     jobLog: async (jobId) => JobLogSchema.parse(await call('GET', `/jobs/${jobId}/log`)),
     retryJob: async (jobId) => JobSchema.parse(await call('POST', `/jobs/${jobId}/retry`)),
+    startJob: async (jobId) => JobSchema.parse(await call('POST', `/jobs/${jobId}/start`)),
+    cancelJob: async (jobId) => {
+      await call('POST', `/jobs/${jobId}/cancel`);
+    },
     freeJob: async (jobId) =>
       FreeResponseSchema.parse(await call('POST', `/jobs/${jobId}/free`)).freedBytes,
     storage: async () => StorageSchema.parse(await call('GET', '/storage')),

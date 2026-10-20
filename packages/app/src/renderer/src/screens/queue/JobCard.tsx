@@ -1,6 +1,12 @@
-// One job in the Queue: who and what, its phases, the running step, Retry, its log and all its
-// steps.
-import { formatDuration, type Job, type JobLog, type StepProgress } from '@snipster/shared';
+// One job in the Queue: who and what, its phases, the running step, Start now, Cancel or Retry, its
+// log and all its steps.
+import {
+  CANCEL_STEP,
+  formatDuration,
+  type Job,
+  type JobLog,
+  type StepProgress,
+} from '@snipster/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '../../components/icons.tsx';
 import { Avatar } from '../../components/states.tsx';
@@ -124,6 +130,7 @@ function LogBox({ lines }: { readonly lines: readonly string[] }) {
 
 function Failed({ job, onRetry }: { readonly job: Job; readonly onRetry: () => void }) {
   const error =
+    job.stepStates[CANCEL_STEP]?.error ??
     Object.values(job.stepStates).find((s) => s.error)?.error ??
     'The job failed. Its log says why.';
   return (
@@ -169,11 +176,15 @@ export function JobCard({
   name,
   live,
   onRetry,
+  onStart,
+  onCancel,
 }: {
   readonly job: Job;
   readonly name: string;
   readonly live: StepProgress | null;
   readonly onRetry: () => void;
+  readonly onStart: () => void;
+  readonly onCancel: () => void;
 }) {
   const log = loaded(useJobLog(job));
   const [showLog, setShowLog] = useState(job.status === 'running');
@@ -183,10 +194,23 @@ export function JobCard({
       <div className="flex items-start gap-3">
         <Avatar name={name} className="size-9 text-[12px]" />
         <JobTitle job={job} name={name} log={log} />
+        {job.status === 'pending' && (
+          <Button variant="primary" small icon="play" onClick={onStart}>
+            Start now
+          </Button>
+        )}
+        {job.status !== 'done' && job.status !== 'failed' && (
+          <Button variant="ghost" small icon="xc" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
       </div>
       {job.status === 'running' && <Running job={job} log={log} live={live} />}
       {job.status === 'pending' && (
-        <p className="mt-3 text-[13.5px] text-fg2">Starts when the running job finishes.</p>
+        <p className="mt-3 text-[13.5px] text-fg2">
+          Starts when the running job finishes, or in the nightly window if it was found
+          automatically. Start now pauses the running job; it resumes after.
+        </p>
       )}
       {job.status === 'waiting_for_quota' && (
         <>

@@ -25,6 +25,8 @@ const deps = () => {
     jobsDir: () => '.',
     grabFrame: async () => Buffer.from(''),
     wake: () => {},
+    cancel: () => {},
+    startNow: () => {},
     connect: async () => 'https://accounts.google.com/x',
     connectDrive: async () => 'https://accounts.google.com/x',
     settingsSaved: () => {},

@@ -107,7 +107,7 @@ type Base = Notify & { readonly http: typeof fetch };
 
 function apiDeps(
   base: Base,
-  wake: () => void,
+  jobs: ReturnType<typeof startJobs>,
   setup: ReturnType<typeof createSetup>,
   learn: ReturnType<typeof createLearner>,
 ): ApiDeps {
@@ -123,7 +123,7 @@ function apiDeps(
     jobFolder: jobIdFor,
     jobsDir,
     grabFrame: (url, atS) => grabFrame(tools, url, atS),
-    wake,
+    ...jobs,
     connect: async (niche) => (await startConnect(base, niche)).authUrl,
     connectDrive: async () => (await startDriveConnect(base)).authUrl,
     settingsSaved: (settings) => settingsSaved(base, settings),
@@ -177,12 +177,12 @@ async function main(): Promise<void> {
     resources: process.env.SNIPSTER_RESOURCES || null,
     dataDir: dataDir(),
     publish: hub.publish,
-    onReady: () => wake(),
+    onReady: () => jobs.wake(),
   });
-  const wake = startJobs(base, () => setup.state().status === 'ready');
-  const deps = apiDeps(base, wake, setup, learn);
+  const jobs = startJobs(base, () => setup.state().status === 'ready');
+  const deps = apiDeps(base, jobs, setup, learn);
   keepLoginItem(base, readSettings(db).startAtLogin);
-  startLoops(base, wake, learn);
+  startLoops(base, jobs.wake, learn);
   listen(deps, hub, join(dataDir(), DAEMON_INFO_FILE));
   void setup.start();
 }

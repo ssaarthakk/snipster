@@ -1,8 +1,8 @@
-import { insertJob, nextPendingJob, setJobStatus } from '@snipster/core';
+import { insertJob, nextPendingJob, setJobFreed, setJobStatus } from '@snipster/core';
 import { DEFAULT_SETTINGS } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 import { handleRequest } from './api.ts';
-import { addSource, call, caseoh, checks, deps, request } from './api-test-kit.ts';
+import { addSource, call, caseoh, checks, deps, finishedJob, request } from './api-test-kit.ts';
 
 describe('the daemon API', () => {
   it('rejects every route without the right token', async () => {
@@ -128,12 +128,61 @@ describe('retrying a job', () => {
     expect(nextPendingJob(d.db, { allowAuto: false })?.id).toBe('found');
   });
 
-  it('refuses a job that has not failed, or does not exist', async () => {
+  it('queues a finished job again when it made no Shorts, and clears its freed files', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    insertJob(d.db, { id: 'empty', url: 'https://youtu.be/v1', sourceId: id });
+    setJobStatus(d.db, 'empty', 'done');
+    setJobFreed(d.db, 'empty');
+    const retried = await call(d, 'POST', '/jobs/empty/retry');
+    expect(retried.body).toMatchObject({ status: 'pending', freedAt: null });
+  });
+
+  it('refuses a job that has not ended, made Shorts, or does not exist', async () => {
     const d = deps();
     const { id } = await addSource(d);
     const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
       .body as { id: string };
     expect((await call(d, 'POST', `/jobs/${job.id}/retry`)).status).toBe(409);
+    await finishedJob(d, 'https://youtu.be/v1');
+    setJobStatus(d.db, job.id, 'done');
+    expect((await call(d, 'POST', `/jobs/${job.id}/retry`)).status).toBe(409);
     expect((await call(d, 'POST', '/jobs/nope/retry')).status).toBe(404);
+  });
+});
+
+describe('starting a job now', () => {
+  it('asks the runner to start a queued job, and refuses any other', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    insertJob(d.db, { id: 'j1', url: 'https://youtu.be/v1', sourceId: id });
+    insertJob(d.db, { id: 'j2', url: 'https://youtu.be/v2', sourceId: id });
+    setJobStatus(d.db, 'j2', 'running');
+    expect((await call(d, 'POST', '/jobs/j1/start')).status).toBe(200);
+    expect((await call(d, 'POST', '/jobs/j2/start')).status).toBe(409);
+    expect((await call(d, 'POST', '/jobs/nope/start')).status).toBe(404);
+    expect(d.started).toEqual(['j1']);
+    expect(d.woken).toEqual(['wake']);
+  });
+});
+
+describe('cancelling a job', () => {
+  it('asks the runner to cancel a queued or running job', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    insertJob(d.db, { id: 'j1', url: 'https://youtu.be/v1', sourceId: id });
+    setJobStatus(d.db, 'j1', 'running');
+    expect((await call(d, 'POST', '/jobs/j1/cancel')).status).toBe(204);
+    expect(d.cancelled).toEqual(['j1']);
+  });
+
+  it('refuses a job that has already ended, or does not exist', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    insertJob(d.db, { id: 'j1', url: 'https://youtu.be/v1', sourceId: id });
+    setJobStatus(d.db, 'j1', 'done');
+    expect((await call(d, 'POST', '/jobs/j1/cancel')).status).toBe(409);
+    expect((await call(d, 'POST', '/jobs/nope/cancel')).status).toBe(404);
+    expect(d.cancelled).toEqual([]);
   });
 });

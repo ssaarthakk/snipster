@@ -2,7 +2,8 @@
 // break it now and then until a new release, so a failed download updates it and tries again, then
 // moves to the nightly build (YouTube fixes land there days earlier). The daemon's daily check goes
 // back to the newest stable build, so a nightly lasts a day at most (Phase 10). YouTube's bot check
-// is answered with its mobile web client instead; a timeout or a gone video is not retried.
+// is answered with its mobile web client instead; a timeout or a gone video is not retried. A lost
+// connection is the network, not yt-dlp: it waits and tries again, with no update.
 import { type RunOptions, runChecked } from './proc.ts';
 import type { WorkerContext } from './worker.ts';
 
@@ -11,8 +12,12 @@ type YtDlpContext = Pick<WorkerContext, 'run' | 'ytDlp' | 'log'>;
 const MINUTE = 60_000;
 const BOT_CHECK = /confirm you.re not a bot/i;
 const MOBILE_WEB = ['--extractor-args', 'youtube:player_client=mweb'];
-// No update brings these back: retrying only wastes hours (a timeout) or quota.
-const HOPELESS = /timed out|video unavailable|private video|members-only|has been removed/i;
+// No update brings these back: retrying only wastes hours (our own timeout) or quota.
+const HOPELESS = /timed out after|video unavailable|private video|members-only|has been removed/i;
+// e.g. "Connection to usher.ttvnw.net timed out" (Twitch, 2026-10-20): the job failed at once.
+const NETWORK =
+  /TransportError|Connection to \S+ timed out|connection (refused|reset)|getaddrinfo/i;
+const NETWORK_WAITS_MS = [30_000, 2 * 60_000, 5 * 60_000];
 const UPDATES = [['-U'], ['--update-to', 'nightly']] as const;
 
 // yt-dlp's last line of output: the saved file (--print after_move:filepath), or '' for none.
@@ -42,7 +47,7 @@ async function updateOnce(ctx: YtDlpContext, args: readonly string[]): Promise<v
 export const updateYtDlp = (ctx: YtDlpContext) => updateOnce(ctx, ['--update-to', 'stable']);
 
 export async function runYtDlp(ctx: YtDlpContext, args: readonly string[], options: RunOptions) {
-  const attempt = async () => {
+  const once = async () => {
     await updating;
     return runChecked(ctx.run, ctx.ytDlp, args, options).catch((error: unknown) => {
       if (!BOT_CHECK.test(String(error))) {
@@ -51,11 +56,27 @@ export async function runYtDlp(ctx: YtDlpContext, args: readonly string[], optio
       return runChecked(ctx.run, ctx.ytDlp, [...MOBILE_WEB, ...args], options);
     });
   };
+  const attempt = async () => {
+    for (const wait of NETWORK_WAITS_MS) {
+      try {
+        return await once();
+      } catch (error) {
+        const text = String(error);
+        if (!NETWORK.test(text)) {
+          throw error;
+        }
+        ctx.log(`yt-dlp lost the connection; trying again in ${wait / 1000} s: ${text}`);
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+    }
+    return once();
+  };
   for (const update of UPDATES) {
     try {
       return await attempt();
     } catch (error) {
-      if (HOPELESS.test(String(error))) {
+      const text = String(error);
+      if (HOPELESS.test(text) || NETWORK.test(text)) {
         throw error;
       }
       ctx.log(

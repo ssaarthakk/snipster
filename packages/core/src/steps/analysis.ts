@@ -33,13 +33,19 @@ function workerStep(ctx: WorkerContext, command: string, inputs: string[], outpu
         ctx,
         command,
         [...inputs, output].map((file) => join(jobDir, file)),
-        3 * HOUR,
+        // A 5.6 h stream took 2.5–4 h to transcribe. The worker keeps each finished 30-minute
+        // chunk, so a run cut short (a timeout, a restart) goes on where it stopped.
+        command === 'transcribe' ? 12 * HOUR : 3 * HOUR,
       ),
   };
 }
 
-export const transcribeStep = (ctx: WorkerContext) =>
-  workerStep(ctx, 'transcribe', ['audio.wav'], 'asr.json');
+export const transcribeStep = (ctx: WorkerContext): Step => ({
+  ...workerStep(ctx, 'transcribe', ['audio.wav'], 'asr.json'),
+  // 2: the language is a vote over the first chunk, not its first 30 s (intro music came out "ja").
+  // 3: the vote's windows span the whole stream (a 3D live's opening songs still voted "ja").
+  version: 3,
+});
 
 export const diarizeStep = (ctx: WorkerContext) =>
   workerStep(ctx, 'diarize', ['audio.wav'], 'diarization.json');

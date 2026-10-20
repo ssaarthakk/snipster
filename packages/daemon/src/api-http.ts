@@ -14,6 +14,10 @@ export type ApiDeps = {
   readonly grabFrame: (url: string, atS: number) => Promise<Buffer>;
   // A job was queued: the runner starts it if it is idle.
   readonly wake: () => void;
+  // The Queue's Cancel: the runner stops the job (runner.ts).
+  readonly cancel: (jobId: string) => void;
+  // The Queue's Start now: the runner starts the job next, pausing a running one (runner.ts).
+  readonly startNow: (jobId: string) => void;
   // Starts connecting a YouTube channel for a niche: Google's sign-in page to open.
   readonly connect: (niche: string) => Promise<string>;
   // Temporary (marketing samples): starts connecting your Google Drive, the sign-in page to open.

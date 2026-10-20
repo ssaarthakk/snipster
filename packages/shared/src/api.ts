@@ -116,6 +116,8 @@ export const JobLogSchema = z.object({
   durationS: z.number().nullable(),
   // The stream's title, once its metadata is fetched.
   title: z.string().nullable(),
+  // Why a finished job left no Short to review (null otherwise).
+  noShorts: z.string().nullable(),
 });
 export type JobLog = z.infer<typeof JobLogSchema>;
 

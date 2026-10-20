@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { type Job, JobSchema, type Status, type StepState } from '@snipster/shared';
+import { CANCEL_STEP, type Job, JobSchema, type Status, type StepState } from '@snipster/shared';
 
 type Row = Record<string, unknown>;
 
@@ -64,8 +64,13 @@ export function setStepState(db: DatabaseSync, id: string, step: string, state: 
 
 // Retry from the app: queued again as a job you started, so a found stream runs now rather than
 // waiting for the next nightly window.
+// A cancelled job's cancel pseudo-step goes, or the Queue would still show it as cancelled. Freed
+// files are downloaded again, so the job no longer counts as freed.
 export function retryNow(db: DatabaseSync, id: string): void {
-  db.prepare("UPDATE jobs SET status = 'pending', origin = 'manual' WHERE id = ?").run(id);
+  db.prepare(
+    `UPDATE jobs SET status = 'pending', origin = 'manual', freed_at = NULL,
+       step_states = json_remove(step_states, '$.' || ?) WHERE id = ?`,
+  ).run(CANCEL_STEP, id);
 }
 
 export function setJobStatus(db: DatabaseSync, id: string, status: Status): void {

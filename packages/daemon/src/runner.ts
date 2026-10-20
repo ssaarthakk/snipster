@@ -8,21 +8,30 @@ import {
   nextPendingJob,
   readSettings,
   requeueStoppedJobs,
+  retryNow,
   runSteps,
   type Step,
   setJobStatus,
   setStepState,
 } from '@snipster/core';
-import type { Job, Settings, Source, Status } from '@snipster/shared';
+import { CANCEL_STEP, type Job, type Settings, type Source, type Status } from '@snipster/shared';
 
 // After a Claude usage limit, a job waits this long before it is tried again (product-plan §11).
 const QUOTA_RETRY_MS = 30 * 60_000;
+// Why a running job was stopped when it makes way for one you started now (not a cancel).
+const STEP_ASIDE = 'step-aside';
 
 export type RunnerDeps = {
   readonly db: DatabaseSync;
   readonly jobDir: (job: Job) => string;
-  // The pipeline for a job's source (pipelineSteps in production).
-  readonly stepsFor: (job: Job, source: Source, settings: Settings) => Promise<Step[]>;
+  // The pipeline for a job's source (pipelineSteps in production). Its processes run with `signal`,
+  // which a cancel aborts.
+  readonly stepsFor: (
+    job: Job,
+    source: Source,
+    settings: Settings,
+    signal: AbortSignal,
+  ) => Promise<Step[]>;
   // Every change to a job (the app's live queue).
   readonly notify: (job: Job) => void;
   readonly schedule: (fn: () => void, ms: number) => void;
@@ -44,17 +53,25 @@ function fail(deps: RunnerDeps, job: Job, step: string, reason: string) {
   setStatus(deps, job.id, 'failed');
 }
 
+const cancelled = (deps: RunnerDeps, job: Job) =>
+  fail(deps, job, CANCEL_STEP, 'You cancelled this job.');
+
 // The pipeline for the job, or null after failing the job (e.g. no style profile for its niche).
-async function stepsOf(deps: RunnerDeps, job: Job, source: Source): Promise<Step[] | null> {
+async function stepsOf(
+  deps: RunnerDeps,
+  job: Job,
+  source: Source,
+  signal: AbortSignal,
+): Promise<Step[] | null> {
   try {
-    return await deps.stepsFor(job, source, readSettings(deps.db));
+    return await deps.stepsFor(job, source, readSettings(deps.db), signal);
   } catch (error) {
     fail(deps, job, 'setup', error instanceof Error ? error.message : String(error));
     return null;
   }
 }
 
-async function runQueuedJob(deps: RunnerDeps, job: Job) {
+async function runQueuedJob(deps: RunnerDeps, job: Job, signal: AbortSignal) {
   const { db } = deps;
   const source = job.sourceId ? getSource(db, job.sourceId) : null;
   // Nothing is processed from a source that is not allowed (CLAUDE.md), checked again here.
@@ -63,30 +80,51 @@ async function runQueuedJob(deps: RunnerDeps, job: Job) {
     return;
   }
   setStatus(deps, job.id, 'running');
-  const steps = await stepsOf(deps, job, source);
+  const steps = await stepsOf(deps, job, source, signal);
   if (!steps) {
     return;
   }
   let status: Status;
   try {
     await mkdir(deps.jobDir(job), { recursive: true });
-    status = await runSteps(deps.jobDir(job), steps, (step, state) => {
-      setStepState(db, job.id, step, state);
-      deps.notify(getJob(db, job.id));
-    });
+    status = await runSteps(
+      deps.jobDir(job),
+      steps,
+      (step, state) => {
+        setStepState(db, job.id, step, state);
+        deps.notify(getJob(db, job.id));
+      },
+      signal,
+    );
   } catch (error) {
     // Steps report their own failures; this is the runner itself (the job folder, step caches).
     fail(deps, job, 'runner', error instanceof Error ? error.message : String(error));
     return;
   }
+  if (signal.aborted) {
+    // Making way for Start now: back in the queue; it resumes from its cached steps.
+    return signal.reason === STEP_ASIDE ? setStatus(deps, job.id, 'pending') : cancelled(deps, job);
+  }
   setStatus(deps, job.id, status);
   if (status === 'waiting_for_quota') {
-    deps.schedule(() => setStatus(deps, job.id, 'pending'), QUOTA_RETRY_MS);
+    // Cancelled while it waited: it stays cancelled.
+    const requeue = () =>
+      getJob(db, job.id).status === 'waiting_for_quota' && setStatus(deps, job.id, 'pending');
+    deps.schedule(requeue, QUOTA_RETRY_MS);
   }
 }
 
 export function createRunner(deps: RunnerDeps) {
-  let busy = false;
+  let running: { readonly id: string; readonly controller: AbortController } | null = null;
+  // ponytail: Start now's pick lives in memory; after a restart the job is just one you started.
+  let first: string | null = null;
+  const nextJob = () => {
+    const picked = first ? getJob(deps.db, first) : null;
+    first = null;
+    return picked?.status === 'pending'
+      ? picked
+      : nextPendingJob(deps.db, { allowAuto: deps.allowAuto() });
+  };
   return {
     // After a restart: jobs left running or waiting for quota go back in the queue.
     recover() {
@@ -95,19 +133,44 @@ export function createRunner(deps: RunnerDeps) {
 
     // Runs the next pending job to its end; null when the queue is empty or a job is running.
     async runNext(): Promise<Job | null> {
-      const job = busy ? null : nextPendingJob(deps.db, { allowAuto: deps.allowAuto() });
+      const job = running ? null : nextJob();
       if (!job) {
         return null;
       }
-      busy = true;
+      const controller = new AbortController();
+      running = { id: job.id, controller };
       const sleepAgain = deps.keepAwake();
       try {
-        await runQueuedJob(deps, job);
+        await runQueuedJob(deps, job, controller.signal);
       } finally {
         sleepAgain();
-        busy = false;
+        running = null;
       }
       return getJob(deps.db, job.id);
+    },
+
+    // The Queue's Start now: a queued job runs next, ahead of older ones and outside the nightly
+    // window. A running job makes way (only one runs at a time: two Whisper models don't fit the GPU).
+    startNow(id: string) {
+      if (getJob(deps.db, id).status !== 'pending') {
+        return;
+      }
+      retryNow(deps.db, id);
+      first = id;
+      running?.controller.abort(STEP_ASIDE);
+    },
+
+    // The Queue's Cancel: the running job's processes are killed (it then fails as cancelled); a
+    // queued or waiting one fails as cancelled at once. Failed and done jobs are left alone.
+    cancel(id: string) {
+      if (running?.id === id) {
+        running.controller.abort();
+        return;
+      }
+      const job = getJob(deps.db, id);
+      if (job.status === 'pending' || job.status === 'waiting_for_quota') {
+        cancelled(deps, job);
+      }
     },
   };
 }

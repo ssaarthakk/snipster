@@ -25,12 +25,14 @@ import {
   type Job,
   type JobLog,
   MediaSchema,
+  MergedSchema,
   MetadataSchema,
   MomentStartsSchema,
   SourceInfoSchema,
 } from '@snipster/shared';
 import { type ApiDeps, error, type Handler, ok, withBody } from './api-http.ts';
 import { freeIfReady, freeJob, jobDirIn } from './cleanup.ts';
+import { noShortsReason } from './no-shorts.ts';
 
 // Nothing is processed from a source that is not allowed (CLAUDE.md).
 export const createJob = withBody(CreateJobRequestSchema, (deps, request) => {
@@ -155,7 +157,8 @@ export const jobLog: Handler = async (deps, _body, [jobId = '']) => {
   if (!jobExists(deps.db, jobId)) {
     return error(404, 'unknown job');
   }
-  const dir = jobDirIn(deps, getJob(deps.db, jobId));
+  const job = getJob(deps.db, jobId);
+  const dir = jobDirIn(deps, job);
   const log = await readIfExists(join(dir, 'logs', 'job.log'));
   // A link's job knows its length from the audio (Phase 9), a local file's from the video.
   const media = await readJsonIfExists(join(dir, 'media.json'), MediaSchema);
@@ -165,21 +168,61 @@ export const jobLog: Handler = async (deps, _body, [jobId = '']) => {
     lines: log ? log.trimEnd().split('\n').slice(-LOG_LINES) : [],
     durationS: media?.durationS ?? probe?.durationS ?? null,
     title: metadata?.title ?? null,
+    noShorts:
+      job.status === 'done'
+        ? noShortsReason(
+            await readJsonIfExists(join(dir, 'merged.json'), MergedSchema),
+            (await latestShorts(dir)) ?? [],
+          )
+        : null,
   };
   return ok(body);
 };
 
-// Queues a failed job again; its finished steps are cached, so it resumes at the step that failed.
-export const retryJob: Handler = (deps, _body, [jobId = '']) => {
+// Queues a failed job again, or a finished one that made no Shorts (a step fixed since, like
+// transcribe's language vote, then reruns). Finished steps are cached, so it resumes at the step that
+// failed or changed. A job with Shorts is never rerun: your decisions belong to them.
+export const retryJob: Handler = async (deps, _body, [jobId = '']) => {
   if (!jobExists(deps.db, jobId)) {
     return error(404, 'unknown job');
   }
-  if (getJob(deps.db, jobId).status !== 'failed') {
-    return error(409, 'only a failed job can be retried');
+  const job = getJob(deps.db, jobId);
+  const shorts = (await latestShorts(jobDirIn(deps, job))) ?? [];
+  const empty = job.status === 'done' && shorts.every((s) => s.error !== null);
+  if (job.status !== 'failed' && !empty) {
+    return error(409, 'only a failed job, or a finished one with no Shorts, can be retried');
   }
   retryNow(deps.db, jobId);
   deps.wake();
   return ok(getJob(deps.db, jobId));
+};
+
+// Starts a queued job now (a found one too, outside the nightly window); a running job pauses for
+// it and resumes after.
+export const startJob: Handler = (deps, _body, [jobId = '']) => {
+  if (!jobExists(deps.db, jobId)) {
+    return error(404, 'unknown job');
+  }
+  if (getJob(deps.db, jobId).status !== 'pending') {
+    return error(409, 'only a queued job can be started now');
+  }
+  deps.startNow(jobId);
+  deps.wake();
+  return ok(getJob(deps.db, jobId));
+};
+
+// Stops a queued, running or waiting job for good (until you retry it). A running one ends a moment
+// later, once its processes are killed; the job event says so.
+export const cancelJob: Handler = (deps, _body, [jobId = '']) => {
+  if (!jobExists(deps.db, jobId)) {
+    return error(404, 'unknown job');
+  }
+  const { status } = getJob(deps.db, jobId);
+  if (status === 'done' || status === 'failed') {
+    return error(409, 'the job has already ended');
+  }
+  deps.cancel(jobId);
+  return ok(null, 204);
 };
 
 // Frees a finished job's source files now (the Queue's "Free space").

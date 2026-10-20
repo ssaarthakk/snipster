@@ -11,13 +11,18 @@ const state = (status: Status, error?: string): StepState => ({
 });
 
 // Runs steps in order. Cached steps are skipped, so a restarted job resumes after the last
-// completed step. Returns the job's resulting status; later steps do not run after a stop.
+// completed step. Returns the job's resulting status; later steps do not run after a stop, or once
+// `signal` says the job was cancelled.
 export async function runSteps(
   jobDir: string,
   steps: readonly Step[],
   report: ReportStep,
+  signal?: AbortSignal,
 ): Promise<Status> {
   for (const step of steps) {
+    if (signal?.aborted) {
+      return 'failed';
+    }
     const current = await fingerprint(jobDir, step);
     if (await isFresh(jobDir, step, current)) {
       report(step.name, state('done'));

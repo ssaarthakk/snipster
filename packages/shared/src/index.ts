@@ -79,7 +79,7 @@ export {
   stepCostS,
   timeLeftS,
 } from './estimate.ts';
-export { type Job, JobSchema, type Status, type StepState } from './job.ts';
+export { CANCEL_STEP, type Job, JobSchema, type Status, type StepState } from './job.ts';
 export {
   FAILURES,
   type Failure,

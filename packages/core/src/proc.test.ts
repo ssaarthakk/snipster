@@ -77,6 +77,24 @@ describe('runProcess', () => {
     expect(existsSync(marker)).toBe(false);
   });
 
+  it('kills the process and rejects when its job is cancelled', async () => {
+    const controller = new AbortController();
+    const run = runProcess(node, ['-e', 'setTimeout(() => {}, 10_000)'], {
+      signal: controller.signal,
+    });
+    setTimeout(() => controller.abort(), 100);
+    await expect(run).rejects.toThrow(/cancelled/);
+  });
+
+  it('does not start a process for a job that is already cancelled', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'snipster-proc-'));
+    const marker = join(dir, 'started');
+    const script = `require("fs").writeFileSync(${JSON.stringify(marker)}, "")`;
+    const run = runProcess(node, ['-e', script], { signal: AbortSignal.abort() });
+    await expect(run).rejects.toThrow(/cancelled/);
+    expect(existsSync(marker)).toBe(false);
+  });
+
   it('rejects with a ProcessError when the command does not exist', async () => {
     await expect(runProcess('snipster-no-such-binary', [])).rejects.toBeInstanceOf(ProcessError);
   });

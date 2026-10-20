@@ -4,6 +4,9 @@ import { z } from 'zod';
 const StatusSchema = z.enum(['pending', 'running', 'done', 'failed', 'waiting_for_quota']);
 export type Status = z.infer<typeof StatusSchema>;
 
+// The pseudo-step a job you cancelled fails with (Retry removes it).
+export const CANCEL_STEP = 'cancel';
+
 const StepStateSchema = z.object({
   status: StatusSchema,
   error: z.string().optional(),

@@ -36,6 +36,10 @@ export type DaemonCalls = {
   readonly jobLog: (jobId: string) => Promise<JobLog>;
   // Queues a failed job again; it resumes at the step that failed.
   readonly retryJob: (jobId: string) => Promise<Job>;
+  // Starts a queued job now, ahead of the queue and the nightly window; a running job pauses for it.
+  readonly startJob: (jobId: string) => Promise<Job>;
+  // Stops a queued, running or waiting job; it ends failed, and Retry brings it back.
+  readonly cancelJob: (jobId: string) => Promise<void>;
   // Deletes a finished job's source video and audio now; returns the bytes freed.
   readonly freeJob: (jobId: string) => Promise<number>;
   // Settings › Storage: what can be freed, and freeing it; returns the bytes freed.

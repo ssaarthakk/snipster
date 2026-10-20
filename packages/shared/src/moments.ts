@@ -68,6 +68,11 @@ export const MergedSchema = z.object({
       reasons: z.array(z.string()),
     }),
   ),
+  // How many moments Claude found and how many each check dropped, so a stream with no Shorts can
+  // say why. Missing in jobs merged before 2026-10-18.
+  checks: z
+    .object({ found: z.number(), context: z.number(), length: z.number(), unclear: z.number() })
+    .optional(),
 });
 
 // Only where each moment starts: what the Review screen shows, readable from any merged.json.

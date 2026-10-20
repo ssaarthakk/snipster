@@ -14,6 +14,8 @@ const deps = (): ApiDeps => ({
   jobsDir: () => '.',
   grabFrame: async () => Buffer.from(''),
   wake: () => {},
+  cancel: () => {},
+  startNow: () => {},
   connect: async (niche) => `https://accounts.google.com/x?niche=${niche}`,
   connectDrive: async () => 'https://accounts.google.com/x?drive',
   settingsSaved: () => {},

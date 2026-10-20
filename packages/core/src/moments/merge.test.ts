@@ -56,6 +56,7 @@ describe('mergeCandidates', () => {
       },
     ]);
     expect(merged.candidates.map((c) => c.ranges)).toEqual([[{ from: 20, to: 22 }]]);
+    expect(merged.checks).toEqual({ found: 5, context: 1, length: 2, unclear: 1 });
   });
 
   it('keeps the 16 best and numbers them by start time', () => {

@@ -23,6 +23,8 @@ afterEach(async () => {
 
 export const deps = () => {
   const woken: string[] = [];
+  const cancelled: string[] = [];
+  const started: string[] = [];
   const saved: boolean[] = [];
   const setupControl: { state: SetupState; retries: number } = {
     state: SETUP_READY,
@@ -37,6 +39,8 @@ export const deps = () => {
     jobsDir: () => root,
     grabFrame: async (url, atS) => Buffer.from(`frame of ${url} at ${atS}`),
     wake: () => woken.push('wake'),
+    cancel: (jobId) => cancelled.push(jobId),
+    startNow: (jobId) => started.push(jobId),
     connect: async (niche) => `https://accounts.google.com/x?niche=${niche}`,
     connectDrive: async () => 'https://accounts.google.com/x?drive',
     settingsSaved: (settings) => saved.push(settings.startAtLogin),
@@ -48,7 +52,7 @@ export const deps = () => {
       },
     },
   };
-  return Object.assign(d, { woken, saved, setupControl });
+  return Object.assign(d, { woken, cancelled, started, saved, setupControl });
 };
 
 export const request = (overrides: Partial<ApiRequest> = {}): ApiRequest => ({
