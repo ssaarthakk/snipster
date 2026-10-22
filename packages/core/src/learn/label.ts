@@ -57,3 +57,24 @@ export function shouldLearn(state: LearnState): boolean {
     state.now.getTime() - Date.parse(state.lastVersionAt) >= WEEK_MS;
   return weekPassed && state.newSince >= MIN_NEW;
 }
+
+// Shorts with final stats a learned version needs before it is judged.
+const MIN_TO_JUDGE = 10;
+
+type Results = {
+  readonly active: boolean;
+  readonly shorts: number;
+  // Of its Shorts with final stats (null: none).
+  readonly avgViewPct: number | null;
+};
+
+// Whether the newest learned version stays, against the version it replaced (null: not yet).
+// ponytail: any drop rolls back; add a margin if rollbacks flip on noise.
+export function judgeVersion(newest: Results, previous: Results): 'keep' | 'rollBack' | null {
+  if (!newest.active || newest.shorts < MIN_TO_JUDGE || newest.avgViewPct === null) {
+    return null;
+  }
+  return previous.avgViewPct !== null && newest.avgViewPct < previous.avgViewPct
+    ? 'rollBack'
+    : 'keep';
+}

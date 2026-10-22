@@ -54,6 +54,17 @@ export async function twitchUserId(http: Http, auth: TwitchAuth, login: string):
   return id;
 }
 
+// The app token gets only the total, which is all discovery needs.
+export async function twitchFollowers(http: Http, auth: TwitchAuth, userId: string) {
+  const followers = await helix(
+    http,
+    auth,
+    `channels/followers?broadcaster_id=${userId}&first=1`,
+    z.object({ total: z.number() }),
+  );
+  return followers.total;
+}
+
 const VideoSchema = z.object({
   url: z.string(),
   title: z.string(),

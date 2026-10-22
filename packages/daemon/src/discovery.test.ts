@@ -1,12 +1,17 @@
 import {
+  insertJob,
+  insertPost,
   jobForUrl,
   listAlerts,
   listJobs,
   nextPendingJob,
   openDb,
   saveChannel,
+  savePostStats,
   saveSource,
+  setJobStatus,
   sourceExternalId,
+  updatePost,
   writeSecret,
   writeSettings,
 } from '@snipster/core';
@@ -15,10 +20,11 @@ import { DEFAULT_SETTINGS } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 import { discoveryTick } from './discovery.ts';
 
-// Twitch (token, users, videos, streams) and YouTube (token, feed, channels, videos).
+// Twitch (token, users, followers, videos, streams) and YouTube (token, feed, channels, videos).
 const routes: [(r: Request) => boolean, () => Response][] = [
   [(r) => r.url.host === 'id.twitch.tv', () => jsonFixture('twitch/token.json')],
   [(r) => r.url.pathname.endsWith('/helix/users'), () => jsonFixture('twitch/users.json')],
+  [(r) => r.url.pathname.endsWith('/followers'), () => jsonFixture('twitch/followers.json')],
   [(r) => r.url.pathname.endsWith('/helix/videos'), () => jsonFixture('twitch/videos.json')],
   [(r) => r.url.pathname.endsWith('/helix/streams'), () => jsonFixture('twitch/streams-live.json')],
   [
@@ -26,6 +32,10 @@ const routes: [(r: Request) => boolean, () => Response][] = [
     () => jsonFixture('youtube/token-refreshed.json'),
   ],
   [(r) => r.url.pathname.startsWith('/feeds/'), () => reply(fixture('feeds/youtube-channel.xml'))],
+  [
+    (r) => r.url.pathname.endsWith('/channels') && r.url.searchParams.get('part') === 'statistics',
+    () => jsonFixture('youtube/channels-statistics.json'),
+  ],
   [(r) => r.url.pathname.endsWith('/channels'), () => jsonFixture('youtube/channels-mine.json')],
   [(r) => r.url.pathname.endsWith('/videos'), () => jsonFixture('youtube/videos-discovery.json')],
 ];
@@ -158,21 +168,57 @@ describe('discoveryTick', () => {
     ]);
   });
 
-  it('queues the newest stream of each creator first within a channel', async () => {
-    const { db, deps } = setup({ perNight: 1 });
+  // A second streamers source on YouTube, whose stream (2026-10-02) is newer than xQc's (10-01).
+  const addPeanut = (db: ReturnType<typeof openDb>) => {
     writeSecret(db, 'google', { clientId: 'c', clientSecret: 's' });
     saveChannel(db, { niche: 'vtubers', channelId: 'UCmine', title: 'Mine', refreshToken: 'r' });
-    saveSource(db, {
-      name: 'xQc on YouTube',
+    return saveSource(db, {
+      name: 'TheBurntPeanut',
       channelUrl: 'https://www.youtube.com/@y',
       niche: 'streamers',
       allowed: true,
       post: true,
       cam: null,
     });
+  };
+
+  // An earlier job of the source with 3 published Shorts, each with these views.
+  const clippedBefore = (db: ReturnType<typeof openDb>, sourceId: string, views: number) => {
+    const jobId = `old-${sourceId}`;
+    insertJob(db, { id: jobId, url: `https://example.com/${jobId}`, sourceId });
+    setJobStatus(db, jobId, 'done');
+    const slotAt = '2026-09-20T12:00:00Z';
+    for (const nn of ['01', '02', '03']) {
+      const post = insertPost(db, { jobId, nn, niche: 'streamers', slotAt, title: nn });
+      updatePost(db, post.id, { state: 'published', videoId: `${jobId}-${nn}` });
+      const numbers = { views, engagedViews: 0, avgViewPct: 50, avgViewS: 10, likes: 0 };
+      savePostStats(db, post.id, { ...numbers, subsGained: 0, final: true, capturedAt: slotAt });
+    }
+  };
+
+  it('tries the most-followed creator first among those never clipped', async () => {
+    const { db, deps } = setup({ perNight: 1 });
+    addPeanut(db);
     await discoveryTick(deps);
-    // The YouTube stream (2026-10-02) is newer than xQc's Twitch one (2026-10-01).
-    expect(listJobs(db).map((j) => j.url)).toEqual(['https://www.youtube.com/watch?v=finished001']);
+    // xQc (12.6M followers) over the fresher stream of a 1.2M channel.
+    expect(listJobs(db).map((j) => j.url)).toEqual(['https://www.twitch.tv/videos/2882100152']);
+  });
+
+  it('queues the creator whose Shorts got more views over a fresher stream', async () => {
+    const { db, deps, twitch } = setup({ perNight: 1 });
+    const peanut = addPeanut(db);
+    clippedBefore(db, twitch.id, 4000);
+    clippedBefore(db, peanut.id, 700);
+    await discoveryTick(deps);
+    expect(jobForUrl(db, 'https://www.twitch.tv/videos/2882100152')).not.toBeNull();
+    expect(jobForUrl(db, 'https://www.youtube.com/watch?v=finished001')).toBeNull();
+  });
+
+  it('looks up followers only for creators never clipped', async () => {
+    const { db, deps, requests, twitch } = setup();
+    clippedBefore(db, twitch.id, 4000);
+    await discoveryTick(deps);
+    expect(requests.some((r) => r.url.pathname.endsWith('/followers'))).toBe(false);
   });
 
   it('checks only the channels that still have room tonight', async () => {

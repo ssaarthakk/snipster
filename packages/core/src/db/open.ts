@@ -92,6 +92,8 @@ const MIGRATIONS: readonly string[] = [
      updated_at TEXT NOT NULL,
      PRIMARY KEY (job_id, nn)
    );`,
+  // A learned style version is judged once against the one it replaced (kept or rolled back).
+  'ALTER TABLE style_versions ADD COLUMN judged INTEGER NOT NULL DEFAULT 0;',
 ];
 
 function migrate(db: DatabaseSync): void {

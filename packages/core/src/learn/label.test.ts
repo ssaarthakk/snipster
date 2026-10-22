@@ -1,6 +1,6 @@
 import { MIN_TO_LEARN } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
-import { labelPosts, shouldLearn } from './label.ts';
+import { judgeVersion, labelPosts, shouldLearn } from './label.ts';
 
 // Post p<i>, published on day i, with i% average view and 100 engaged views.
 const scored = (count: number) =>
@@ -58,5 +58,30 @@ describe('shouldLearn', () => {
     const asked = { ...ready, newSince: 0, lastVersionAt: '2026-10-19T00:00:00Z', force: true };
     expect(shouldLearn(asked)).toBe(true);
     expect(shouldLearn({ ...asked, finals: 19 })).toBe(false);
+  });
+});
+
+describe('judgeVersion', () => {
+  const newest = { active: true, shorts: 10, avgViewPct: 60 };
+  const previous = { active: false, shorts: 30, avgViewPct: 66 };
+
+  it('waits until the newest version has 10 Shorts with final stats', () => {
+    expect(judgeVersion({ ...newest, shorts: 9 }, previous)).toBeNull();
+  });
+
+  it('leaves a version alone when it is not the one in use', () => {
+    expect(judgeVersion({ ...newest, active: false }, previous)).toBeNull();
+  });
+
+  it('rolls back when people watched less of its Shorts than the previous version’s', () => {
+    expect(judgeVersion(newest, previous)).toBe('rollBack');
+  });
+
+  it('keeps it when it did as well or better', () => {
+    expect(judgeVersion({ ...newest, avgViewPct: 66 }, previous)).toBe('keep');
+  });
+
+  it('keeps it when the previous version has no Shorts with final stats', () => {
+    expect(judgeVersion(newest, { ...previous, shorts: 0, avgViewPct: null })).toBe('keep');
   });
 });

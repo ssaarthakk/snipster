@@ -1,0 +1,15 @@
+{
+  "kind": "youtube#channelListResponse",
+  "items": [
+    {
+      "kind": "youtube#channel",
+      "id": "UCtestStreamers0000000000",
+      "statistics": {
+        "viewCount": "512000000",
+        "subscriberCount": "1200000",
+        "hiddenSubscriberCount": false,
+        "videoCount": "1840"
+      }
+    }
+  ]
+}

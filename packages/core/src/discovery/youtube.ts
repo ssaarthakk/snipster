@@ -68,6 +68,18 @@ export async function resolveChannelId(http: Http, token: string, url: string) {
   return { id, units: 1 };
 }
 
+const StatisticsSchema = z.object({
+  // Missing when the channel hides it.
+  statistics: z.object({ subscriberCount: z.string().optional() }),
+});
+
+// A channel's subscribers (0 when hidden), and the units spent.
+export async function youtubeSubscribers(http: Http, token: string, channelId: string) {
+  const params = { part: 'statistics', id: channelId };
+  const found = await getItems(http, token, { path: 'channels', params, item: StatisticsSchema });
+  return { subscribers: Number(found[0]?.statistics.subscriberCount ?? 0), units: 1 };
+}
+
 const DetailsSchema = z.object({
   id: z.string(),
   snippet: z.object({

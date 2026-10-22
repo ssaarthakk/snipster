@@ -43,16 +43,24 @@ export {
   activeStyleVersion,
   addStyleVersion,
   listStyleVersions,
+  markJudged,
   setActiveStyle,
 } from './db/styles.ts';
+export { type Creator, orderFound } from './discovery/order.ts';
 export {
   finishedVods,
   type TwitchAuth,
+  twitchFollowers,
   twitchLogin,
   twitchToken,
   twitchUserId,
 } from './discovery/twitch.ts';
-export { type FoundVideo, finishedVideos, resolveChannelId } from './discovery/youtube.ts';
+export {
+  type FoundVideo,
+  finishedVideos,
+  resolveChannelId,
+  youtubeSubscribers,
+} from './discovery/youtube.ts';
 export { dueUploads, MAX_DRIVE_TRIES } from './drive/due.ts';
 export { driveAuthUrl } from './drive/oauth.ts';
 export { uploadShort } from './drive/upload.ts';
@@ -79,7 +87,7 @@ export { freeSourceFiles } from './jobs/free.ts';
 export type { Step } from './jobs/manifest.ts';
 export { runSteps } from './jobs/run-steps.ts';
 export { readJson } from './json-file.ts';
-export { LEARN_POOL, labelPosts, shouldLearn } from './learn/label.ts';
+export { judgeVersion, LEARN_POOL, labelPosts, shouldLearn } from './learn/label.ts';
 export { type LearnShort, learnStyle } from './learn/learn.ts';
 export { statsWindow } from './learn/window.ts';
 export { runClaudeCli } from './llm/claude-cli.ts';

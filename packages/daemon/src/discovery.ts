@@ -1,10 +1,11 @@
 // Autonomous mode (product-plan §10 Sources): every few hours (Settings), each allowed source is
 // checked for new finished streams; each becomes a job found automatically, which runs in the
-// nightly window.
+// nightly window. The streams most likely to get views go first (core/discovery/order.ts).
 // Sources that are not allowed are never checked, no exceptions.
 import { randomUUID } from 'node:crypto';
 import {
   accessToken,
+  type Creator,
   channelToken,
   type FoundVideo,
   finishedVideos,
@@ -14,7 +15,11 @@ import {
   inWindow,
   jobForUrl,
   listChannels,
+  listJobs,
+  listPostStats,
+  listPosts,
   listSources,
+  orderFound,
   pacificDay,
   pendingAutoJobs,
   readSecret,
@@ -24,9 +29,11 @@ import {
   setSourceExternalId,
   sourceExternalId,
   type TwitchAuth,
+  twitchFollowers,
   twitchLogin,
   twitchToken,
   twitchUserId,
+  youtubeSubscribers,
 } from '@snipster/core';
 import { GoogleClientSchema, type Source, TwitchClientSchema } from '@snipster/shared';
 import { type Notify, raise } from './alerts.ts';
@@ -133,18 +140,61 @@ async function findVideos(
   return youtubeVideos(deps, source, token, since);
 }
 
-type Found = { readonly source: Source; readonly videos: FoundVideo[] };
+// Looked up after the source's videos, so its id is known and its login works.
+async function followersOf(deps: DiscoveryDeps, source: Source, login: Logins): Promise<number> {
+  const id = sourceExternalId(deps.db, source.id) ?? '';
+  if (source.channelUrl?.includes('twitch.tv')) {
+    const auth = await login.twitch();
+    return auth ? twitchFollowers(deps.http, auth, id) : 0;
+  }
+  const token = await login.youtube();
+  if (!token) {
+    return 0;
+  }
+  const { subscribers, units } = await youtubeSubscribers(deps.http, token, id);
+  spend(deps, units);
+  return subscribers;
+}
 
-// Each allowed source's new videos (not queued before). Sources that can't be read are skipped and
-// named in one alert per check (not one each); the others still count.
+// The sources that have had a job, and each source's posted Shorts' latest view counts.
+function history(deps: DiscoveryDeps) {
+  const jobs = listJobs(deps.db);
+  const sourceOf = new Map(jobs.map((job) => [job.id, job.sourceId]));
+  const stats = listPostStats(deps.db);
+  const shorts = listPosts(deps.db).flatMap((post) => {
+    const sourceId = sourceOf.get(post.jobId);
+    const views = stats.get(post.id)?.views;
+    return post.state === 'published' && sourceId && views !== undefined
+      ? [{ sourceId, views }]
+      : [];
+  });
+  const views = Map.groupBy(shorts, (short) => short.sourceId);
+  const clipped = new Set(jobs.map((job) => job.sourceId));
+  return (source: Source) => ({
+    clipped: clipped.has(source.id),
+    views: (views.get(source.id) ?? []).map((short) => short.views),
+  });
+}
+
+type Found = { readonly source: Source; readonly videos: FoundVideo[]; readonly creator: Creator };
+
+// Each allowed source's new videos (not queued before), and followers for a creator never clipped.
+// Sources that can't be read are skipped and named in one alert per check (not one each); the
+// others still count.
 async function findAll(deps: DiscoveryDeps, sources: readonly Source[]): Promise<Found[]> {
   const login = logins(deps);
+  const pastOf = history(deps);
   const found: Found[] = [];
   const unread: string[] = [];
   for (const source of sources) {
     try {
-      const videos = await findVideos(deps, source, login);
-      found.push({ source, videos: videos.filter((v) => !jobForUrl(deps.db, v.url)) });
+      const videos = (await findVideos(deps, source, login)).filter(
+        (v) => !jobForUrl(deps.db, v.url),
+      );
+      const past = pastOf(source);
+      const followers =
+        !past.clipped && videos.length ? await followersOf(deps, source, login) : null;
+      found.push({ source, videos, creator: { ...past, followers } });
     } catch (error) {
       unread.push(`${source.name} (${error instanceof Error ? error.message : String(error)})`);
     }
@@ -154,18 +204,6 @@ async function findAll(deps: DiscoveryDeps, sources: readonly Source[]): Promise
     raise(deps, 'discovery', `Couldn't check ${count} for new streams: ${unread.join('; ')}`);
   }
   return found;
-}
-
-// The newest video of each creator first, then each one's next newest, and so on: one busy
-// creator can't take the whole night.
-function freshestFirst(found: readonly Found[]) {
-  return found
-    .flatMap(({ source, videos }) =>
-      [...videos]
-        .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-        .map((video, rank) => ({ source, video, rank })),
-    )
-    .sort((a, b) => a.rank - b.rank || b.video.publishedAt.localeCompare(a.video.publishedAt));
 }
 
 // At most a night's worth of found streams per channel waits in the queue, and nothing is added
@@ -186,7 +224,7 @@ export async function discoveryTick(deps: DiscoveryDeps): Promise<void> {
     return;
   }
   const found = Map.groupBy(await findAll(deps, sources), (f) => f.source.niche);
-  const chosen = [...found].flatMap(([niche, list]) => freshestFirst(list).slice(0, room(niche)));
+  const chosen = [...found].flatMap(([niche, list]) => orderFound(list).slice(0, room(niche)));
   for (const { source, video } of chosen) {
     const job = insertJob(deps.db, {
       id: randomUUID(),

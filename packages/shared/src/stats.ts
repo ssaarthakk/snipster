@@ -35,6 +35,8 @@ export const StyleVersionSchema = z.object({
   // How many of your posted Shorts (with final stats) it learned from.
   basedOn: z.number().int(),
   active: z.boolean(),
+  // Compared once with the version it replaced, after enough Shorts (kept or rolled back).
+  judged: z.boolean(),
   profile: StyleProfileSchema,
 });
 export type StyleVersion = z.infer<typeof StyleVersionSchema>;

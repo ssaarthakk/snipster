@@ -3,6 +3,32 @@
 ## Current phase
 Phase 12 – standalone Windows app (plan: docs/plans/2026-10-04-phase-12-windows-app.md). Done (2026-10-04): installed on the user's PC and running. Every planned phase is done; what's next is the plan's future list (product-plan) and selling, when the user decides.
 
+**Creator ranking, automatic style rollback, 19 more sources (2026-10-22).** Plan: docs/plans/2026-10-22-creator-ranking-and-auto-rollback.md.
+- **Why:** with 1 stream a night per channel, discovery took whoever streamed last. 22 of 46 sources had never been clipped, while Kai Cenat (3.8k average views) and Mori Calliope (7.9k) did far better than CaseOh (600) or Sinder (400).
+- **Ranking:** `orderFound` (`core/discovery/order.ts`) orders the found streams as follows:
+  - each creator's newest stream before anyone's second;
+  - then creators never clipped, by followers (Twitch `channels/followers` total, YouTube `subscriberCount`, 1 unit; looked up only for them);
+  - then clipped creators by the average latest views of their Shorts (≥ 3 with numbers);
+  - creators whose numbers aren't in yet get the median of the others.
+- **Rollback:** each learner run judges the niche's newest learned version once it has 10 Shorts with final stats. If its average view % is below the version it replaced, it switches back and raises an alert. Either way it's marked `judged` (migration 8), so a version picked by hand later is never overridden. `statsRows`/`versionSummaries` moved to `learn-data.ts`, so Stats and the learner read the same numbers.
+- **Found on the way:**
+  - The streamers channel had been switched back to the checked-in profile on the Stats screen, so its learned version (2026-10-18) was never used. It's active again.
+  - No Short made with a learned style has final stats yet; the first arrive around 2026-10-31.
+- **Sources added through the API:**
+  - Twitch, checked for English 1 h+ VODs in 14 days:
+    - Tyler1, penguinz0, Ludwig, Pokimane, YourRAGE, Agent00, Lacy, PlaqueBoyMax, JasonTheWeen;
+    - Sodapoppin, TimTheTatman, NICKMERCS, Lirik;
+    - VTubers: Shylily, Vei, CodeMiko, Silvervale, Saruei, Michi Mochievee.
+  - No cam boxes yet.
+  - Left out:
+    - Shroud and TenZ (their moments are silent aim plays, which the transcript can't see; TenZ co-streams VCT);
+    - Tfue, Mizkif, Tarik and Filian (no VODs in 14 days).
+- **Known:**
+  - Ranking is greedy after one try per creator (`ponytail:` note in order.ts).
+  - Rollback has no margin.
+  - The style learner still mixes up the creator with the edit.
+  - `product-plan.md` §6 says rejects feed learning; they don't.
+
 **A shared job folder isn't freed under a running job; Drive alert opens Accounts (2026-10-20).** Two jobs of one link (a VOD added to both "Other" sources) share a folder (`jobIdFor(url)`). Rejecting the first job's last Short freed it while the second was in fetch-video, which then failed with "No such file: video/info.json". Cleanup (`folderInUse`, `daemon/src/cleanup.ts`) and the Queue's "Free space" now skip a folder another pending, running or waiting job uses. Known gap: both jobs also write the same `shorts/`. The `drive` alert ("Google Drive's login expired") had no look, so it showed no button; it now opens Settings › Accounts.
 
 **A YouTube 429 waits instead of failing (2026-10-20).** yt-dlp's "HTTP Error 429: Too Many Requests" (YouTube blocking this address for a while) ran two yt-dlp updates and two more downloads, each hitting YouTube again, then failed the job. `runYtDlp` now throws `RateLimitError` at once; `runSteps` treats it like a Claude usage limit (`waiting_for_quota`), so the job goes back in the queue after 30 min and resumes from the step that hit it. The job card shows the waiting step's reason rather than always "Claude usage limit". Fewer page reads too: fetch-video read the YouTube page once per section (3 at a time), so a job with 8 Shorts read it 10+ times in minutes. It now reads it once (`--dump-single-json` to `video/info.json`) and each section downloads with `--load-info-json` (checked on a Twitch VOD; YouTube had this address blocked during the check). If 429s still come often, next is downloading with a spare account's cookies.

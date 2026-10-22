@@ -15,6 +15,7 @@ import {
   saveSource,
   setActiveStyle,
   setJobStatus,
+  setJobStyleVersion,
   updatePost,
 } from '@snipster/core';
 import type { DaemonEvent } from '@snipster/shared';
@@ -207,6 +208,60 @@ describe('the learner', () => {
     const { db, learn } = await world(20, true);
     await expect(learn()).rejects.toThrow();
     expect(listStyleVersions(db)).toEqual([]);
+  });
+});
+
+// A learned version, and a job designed with it whose `count` Shorts were each `pct`% watched.
+async function learnedWith(db: ReturnType<typeof openDb>, pct: number, count = 10) {
+  const base = await readProfile('streamers');
+  const version = addStyleVersion(db, { niche: 'streamers', basedOn: 20, profile: base }, NOW);
+  insertJob(db, { id: 'j2', url: 'https://www.twitch.tv/videos/2', sourceId: null });
+  setJobStyleVersion(db, 'j2', version.id);
+  for (let i = 1; i <= count; i += 1) {
+    const nn = String(i).padStart(2, '0');
+    const slotAt = new Date(Date.UTC(2026, 9, 20 + i)).toISOString();
+    const post = insertPost(db, { jobId: 'j2', nn, niche: 'streamers', slotAt, title: nn });
+    updatePost(db, post.id, { state: 'published', videoId: `v2-${nn}` });
+    const numbers = { views: 100, engagedViews: 50, avgViewPct: pct, avgViewS: 10, likes: 0 };
+    savePostStats(db, post.id, { ...numbers, subsGained: 0, final: true, capturedAt: slotAt });
+  }
+  return version;
+}
+
+describe('judging the newest learned version', () => {
+  // world(20): the checked-in profile's Shorts average 10.5% watched.
+  it('rolls back to the previous style when its Shorts were watched less, with an alert', async () => {
+    const { db, learn, events } = await world(20);
+    await learnedWith(db, 5);
+    await learn();
+    expect(activeStyleVersion(db, 'streamers')).toBeNull();
+    expect(listAlerts(db)[0]?.message).toBe(
+      'Rolled back the streamers style: its Shorts were 5% watched, against 11% before.',
+    );
+    expect(events).toContainEqual({ type: 'changed', what: 'stats' });
+  });
+
+  it('keeps it when its Shorts were watched as much or more', async () => {
+    const { db, learn } = await world(20);
+    const version = await learnedWith(db, 50);
+    await learn();
+    expect(activeStyleVersion(db, 'streamers')?.id).toBe(version.id);
+  });
+
+  it('waits until it has 10 Shorts with final stats', async () => {
+    const { db, learn } = await world(20);
+    const version = await learnedWith(db, 5, 9);
+    await learn();
+    expect(activeStyleVersion(db, 'streamers')?.id).toBe(version.id);
+  });
+
+  it('never overrides picking it again by hand after a rollback', async () => {
+    const { db, learn } = await world(20);
+    const version = await learnedWith(db, 5);
+    await learn();
+    setActiveStyle(db, 'streamers', version.id);
+    await learn();
+    expect(activeStyleVersion(db, 'streamers')?.id).toBe(version.id);
   });
 });
 

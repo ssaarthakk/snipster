@@ -13,6 +13,7 @@ const toVersion = (row: Row): StyleVersion =>
     createdAt: row.created_at,
     basedOn: row.based_on,
     active: row.active === 1,
+    judged: row.judged === 1,
     profile: JSON.parse(String(row.profile)),
   });
 
@@ -27,7 +28,11 @@ export function addStyleVersion(db: DatabaseSync, version: NewVersion, now: Date
      VALUES (?, ?, ?, ?, 0, ?)`,
   ).run(id, version.niche, now.toISOString(), version.basedOn, JSON.stringify(version.profile));
   setActiveStyle(db, version.niche, id);
-  return { ...version, id, createdAt: now.toISOString(), active: true };
+  return { ...version, id, createdAt: now.toISOString(), active: true, judged: false };
+}
+
+export function markJudged(db: DatabaseSync, id: string): void {
+  db.prepare('UPDATE style_versions SET judged = 1 WHERE id = ?').run(id);
 }
 
 // Newest first.
