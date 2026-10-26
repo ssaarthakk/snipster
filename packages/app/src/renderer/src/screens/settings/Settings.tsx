@@ -20,6 +20,7 @@ const formPart = (s: AppSettings) =>
     ...s,
     posting: { ...s.posting, paused: null },
     autonomy: { ...s.autonomy, enabled: null },
+    clippingPaused: null,
   });
 
 const scrollTo = (id: SectionId) =>
@@ -91,6 +92,7 @@ function SettingsForm({ saved }: { readonly saved: AppSettings }) {
           paused: current.posting.paused,
         },
         autonomy: { ...draft.autonomy, enabled: current.autonomy.enabled },
+        clippingPaused: current.clippingPaused,
       }));
       setDraft(result);
       announce('settings');

@@ -114,17 +114,38 @@ async function runQueuedJob(deps: RunnerDeps, job: Job, signal: AbortSignal) {
   }
 }
 
+// What runs next: nothing while clipping is paused; else Start now's pick, else the oldest job due.
+// ponytail: Start now's pick lives in memory; after a restart the job is just one you started.
+function createPicker(deps: RunnerDeps) {
+  let first: string | null = null;
+  return {
+    next(): Job | null {
+      if (readSettings(deps.db).clippingPaused) {
+        return null;
+      }
+      const picked = first ? getJob(deps.db, first) : null;
+      first = null;
+      return picked?.status === 'pending'
+        ? picked
+        : nextPendingJob(deps.db, { allowAuto: deps.allowAuto() });
+    },
+    pick(id: string) {
+      first = id;
+    },
+  };
+}
+
+// A queued or waiting job fails as cancelled at once. Failed and done jobs are left alone.
+function cancelWaiting(deps: RunnerDeps, id: string) {
+  const job = getJob(deps.db, id);
+  if (job.status === 'pending' || job.status === 'waiting_for_quota') {
+    cancelled(deps, job);
+  }
+}
+
 export function createRunner(deps: RunnerDeps) {
   let running: { readonly id: string; readonly controller: AbortController } | null = null;
-  // ponytail: Start now's pick lives in memory; after a restart the job is just one you started.
-  let first: string | null = null;
-  const nextJob = () => {
-    const picked = first ? getJob(deps.db, first) : null;
-    first = null;
-    return picked?.status === 'pending'
-      ? picked
-      : nextPendingJob(deps.db, { allowAuto: deps.allowAuto() });
-  };
+  const picker = createPicker(deps);
   return {
     // After a restart: jobs left running or waiting for quota go back in the queue.
     recover() {
@@ -133,7 +154,7 @@ export function createRunner(deps: RunnerDeps) {
 
     // Runs the next pending job to its end; null when the queue is empty or a job is running.
     async runNext(): Promise<Job | null> {
-      const job = running ? null : nextJob();
+      const job = running ? null : picker.next();
       if (!job) {
         return null;
       }
@@ -156,21 +177,23 @@ export function createRunner(deps: RunnerDeps) {
         return;
       }
       retryNow(deps.db, id);
-      first = id;
+      picker.pick(id);
       running?.controller.abort(STEP_ASIDE);
     },
 
-    // The Queue's Cancel: the running job's processes are killed (it then fails as cancelled); a
-    // queued or waiting one fails as cancelled at once. Failed and done jobs are left alone.
+    // The Queue's Pause (clippingPaused is saved first): the running job makes way, as for Start
+    // now, and nothing starts until clipping is resumed.
+    pause() {
+      running?.controller.abort(STEP_ASIDE);
+    },
+
+    // The Queue's Cancel: the running job's processes are killed (it then fails as cancelled).
     cancel(id: string) {
       if (running?.id === id) {
         running.controller.abort();
         return;
       }
-      const job = getJob(deps.db, id);
-      if (job.status === 'pending' || job.status === 'waiting_for_quota') {
-        cancelled(deps, job);
-      }
+      cancelWaiting(deps, id);
     },
   };
 }

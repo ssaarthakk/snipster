@@ -66,25 +66,36 @@ async function reportingSteps(job: Job, source: Source, { settings, signal }: Ru
   });
 }
 
+function jobChanged(notify: Notify, job: Job) {
+  notify.publish({ type: 'job', job });
+  // You cancelled it yourself: nothing to tell you.
+  if (job.status === 'failed' && !job.stepStates[CANCEL_STEP]) {
+    raise(notify, 'job-failed', failedJobMessage(job));
+  }
+  const loggedOut = claudeLoginMessage(job);
+  if (loggedOut) {
+    raise(notify, 'claude-login', loggedOut);
+  }
+}
+
+function startCleanup(db: Notify['db']) {
+  const cleanup = { db, jobsDir, jobFolder: jobIdFor };
+  setInterval(() => {
+    freeAllReady(cleanup).catch((error: unknown) => {
+      process.stderr.write(`cleanup: ${error instanceof Error ? error.message : String(error)}\n`);
+    });
+  }, CLEANUP_MS).unref();
+}
+
 // `ready`: the installed app's first-run setup is done (jobs need the worker it builds).
 export function startJobs(notify: Notify, ready: () => boolean) {
-  const { db, publish } = notify;
+  const { db } = notify;
   const runner = createRunner({
     db,
     jobDir: (job) => jobDirOf(job.url),
     stepsFor: (job, source, settings, signal) =>
       reportingSteps(job, source, { settings, signal }, notify),
-    notify: (job) => {
-      publish({ type: 'job', job });
-      // You cancelled it yourself: nothing to tell you.
-      if (job.status === 'failed' && !job.stepStates[CANCEL_STEP]) {
-        raise(notify, 'job-failed', failedJobMessage(job));
-      }
-      const loggedOut = claudeLoginMessage(job);
-      if (loggedOut) {
-        raise(notify, 'claude-login', loggedOut);
-      }
-    },
+    notify: (job) => jobChanged(notify, job),
     schedule: (fn, ms) =>
       setTimeout(() => {
         fn();
@@ -117,11 +128,6 @@ export function startJobs(notify: Notify, ready: () => boolean) {
   runner.recover();
   wake();
   setInterval(wake, IDLE_CHECK_MS).unref();
-  const cleanup = { db, jobsDir, jobFolder: jobIdFor };
-  setInterval(() => {
-    freeAllReady(cleanup).catch((error: unknown) => {
-      process.stderr.write(`cleanup: ${error instanceof Error ? error.message : String(error)}\n`);
-    });
-  }, CLEANUP_MS).unref();
-  return { wake, cancel: runner.cancel, startNow: runner.startNow };
+  startCleanup(db);
+  return { wake, cancel: runner.cancel, startNow: runner.startNow, pause: runner.pause };
 }

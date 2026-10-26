@@ -126,7 +126,14 @@ function apiDeps(
     ...jobs,
     connect: async (niche) => (await startConnect(base, niche)).authUrl,
     connectDrive: async () => (await startDriveConnect(base)).authUrl,
-    settingsSaved: (settings) => settingsSaved(base, settings),
+    settingsSaved: (settings) => {
+      if (settings.clippingPaused) {
+        jobs.pause();
+      } else {
+        jobs.wake();
+      }
+      settingsSaved(base, settings);
+    },
     learn: (niche) => {
       learn({ niche, force: true }).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);

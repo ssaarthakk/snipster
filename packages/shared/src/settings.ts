@@ -60,6 +60,9 @@ export const SettingsSchema = z.object({
   // The daemon starts when you sign in to Windows, so posting, source checks and overnight
   // clipping go on after a restart without opening the app.
   startAtLogin: z.boolean().default(false),
+  // The Queue's Pause: no job runs; the running one goes back in the queue and resumes from its
+  // cached steps once clipping is resumed.
+  clippingPaused: z.boolean().default(false),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type ClaudeStep = keyof Settings['models'];
@@ -73,4 +76,5 @@ export const DEFAULT_SETTINGS: Settings = {
   posting: DEFAULT_POSTING,
   autonomy: DEFAULT_AUTONOMY,
   startAtLogin: false,
+  clippingPaused: false,
 };

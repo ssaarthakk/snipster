@@ -1,77 +1,10 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import {
-  getJob,
-  insertJob,
-  openDb,
-  QuotaError,
-  retryNow,
-  type Step,
-  saveSource,
-  setJobStatus,
-} from '@snipster/core';
-import type { Job } from '@snipster/shared';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRunner, type RunnerDeps } from './runner.ts';
+import { writeFile } from 'node:fs/promises';
+import { getJob, QuotaError, setJobStatus } from '@snipster/core';
+import { describe, expect, it } from 'vitest';
+import { createRunner } from './runner.ts';
+import { runnerKit, step } from './runner-test-kit.ts';
 
-let root = '';
-beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'snipster-runner-'));
-});
-afterEach(async () => {
-  await rm(root, { recursive: true, force: true });
-});
-
-const step = (name: string, run: () => Promise<void> = async () => {}): Step => ({
-  name,
-  version: 1,
-  inputs: [],
-  outputs: [],
-  run,
-});
-
-// Stands in for a worker process: it runs until its job's signal stops it.
-const untilStopped = (signal: AbortSignal) =>
-  new Promise<void>((_, reject) => {
-    signal.addEventListener('abort', () => reject(new Error('uv was stopped')));
-  });
-
-// A database with one allowed source; `steps` is what every job runs.
-function setup(steps: () => Step[], allowed = true) {
-  const db = openDb(':memory:');
-  const source = saveSource(db, {
-    name: 'CaseOh',
-    channelUrl: 'https://www.twitch.tv/caseoh_',
-    niche: 'streamers',
-    allowed,
-    post: true,
-    cam: null,
-  });
-  const updates: Job[] = [];
-  const scheduled: { ms: number; fn: () => void }[] = [];
-  const built: string[] = [];
-  const window = { open: true };
-  const awake: string[] = [];
-  const deps: RunnerDeps = {
-    db,
-    jobDir: (job) => join(root, job.id),
-    stepsFor: async (job) => {
-      built.push(job.id);
-      return steps();
-    },
-    notify: (job) => updates.push(job),
-    schedule: (fn, ms) => scheduled.push({ fn, ms }),
-    allowAuto: () => window.open,
-    keepAwake: () => {
-      awake.push('on');
-      return () => awake.push('off');
-    },
-  };
-  const add = (id: string, origin: 'manual' | 'auto' = 'manual') =>
-    insertJob(db, { id, url: `https://v/${id}`, sourceId: source.id, origin });
-  return { db, deps, add, updates, scheduled, built, window, awake };
-}
+const { setup } = runnerKit();
 
 describe('the job runner', () => {
   it('leaves a job found automatically until the nightly window opens', async () => {
@@ -184,7 +117,7 @@ describe('the job runner', () => {
     add('j1');
     add('j2');
     // The job folder can't be created: a file is in the way.
-    await writeFile(join(root, 'j1'), 'not a folder');
+    await writeFile(deps.jobDir(getJob(db, 'j1')), 'not a folder');
     const runner = createRunner(deps);
     await runner.runNext();
     expect(getJob(db, 'j1')).toMatchObject({
@@ -193,95 +126,6 @@ describe('the job runner', () => {
     });
     await runner.runNext();
     expect(getJob(db, 'j2').status).toBe('done');
-  });
-
-  it('stops a running job when it is cancelled, and a restart does not bring it back', async () => {
-    const { db, deps, add, updates } = setup(() => []);
-    add('j1');
-    add('j2');
-    const runner = createRunner({
-      ...deps,
-      stepsFor: async (_job, _source, _settings, signal) => [
-        step('transcribe', () => untilStopped(signal)),
-        step('rank'),
-      ],
-    });
-    const running = runner.runNext();
-    await vi.waitFor(() => expect(getJob(db, 'j1').stepStates.transcribe?.status).toBe('running'));
-    runner.cancel('j1');
-    await running;
-    expect(getJob(db, 'j1')).toMatchObject({
-      status: 'failed',
-      stepStates: { cancel: { error: 'You cancelled this job.' } },
-    });
-    expect(getJob(db, 'j1').stepStates.rank).toBeUndefined();
-    expect(updates.filter((j) => j.status === 'failed').every((j) => j.stepStates.cancel)).toBe(
-      true,
-    );
-    runner.recover();
-    expect(getJob(db, 'j1').status).toBe('failed');
-    expect(getJob(db, 'j2').status).toBe('pending');
-  });
-
-  it('cancels a queued job without running it, and Retry queues it again', async () => {
-    const { db, deps, add, built } = setup(() => [step('fetch')]);
-    add('j1');
-    const runner = createRunner(deps);
-    runner.cancel('j1');
-    expect(getJob(db, 'j1').status).toBe('failed');
-    expect(await runner.runNext()).toBeNull();
-    expect(built).toEqual([]);
-    retryNow(db, 'j1');
-    expect(getJob(db, 'j1').stepStates.cancel).toBeUndefined();
-    expect((await runner.runNext())?.status).toBe('done');
-  });
-
-  it('keeps a job cancelled while it waited for the usage limit out of the queue', async () => {
-    const limited = step('discover', async () => {
-      throw new QuotaError('usage limit reached');
-    });
-    const { db, deps, add, scheduled } = setup(() => [limited]);
-    add('j1');
-    const runner = createRunner(deps);
-    await runner.runNext();
-    runner.cancel('j1');
-    scheduled[0]?.fn();
-    expect(getJob(db, 'j1').status).toBe('failed');
-  });
-
-  it('starts a found job now, outside the nightly window and ahead of older jobs', async () => {
-    const { deps, add, window } = setup(() => [step('fetch')]);
-    add('older');
-    add('found', 'auto');
-    window.open = false;
-    const runner = createRunner(deps);
-    runner.startNow('found');
-    expect((await runner.runNext())?.id).toBe('found');
-    expect((await runner.runNext())?.id).toBe('older');
-  });
-
-  it('pauses a running job for one started now, and resumes it after', async () => {
-    let calls = 0;
-    // The first run of j1 waits until stopped; its rerun finishes.
-    const transcribe = (signal: AbortSignal) =>
-      step('transcribe', () => {
-        calls += 1;
-        return calls > 1 ? Promise.resolve() : untilStopped(signal);
-      });
-    const { db, deps, add } = setup(() => []);
-    add('j1');
-    add('j2');
-    const runner = createRunner({
-      ...deps,
-      stepsFor: async (_job, _source, _settings, signal) => [transcribe(signal)],
-    });
-    const running = runner.runNext();
-    await vi.waitFor(() => expect(getJob(db, 'j1').stepStates.transcribe?.status).toBe('running'));
-    runner.startNow('j2');
-    await running;
-    expect(getJob(db, 'j1').status).toBe('pending');
-    expect((await runner.runNext())?.id).toBe('j2');
-    expect(await runner.runNext()).toMatchObject({ id: 'j1', status: 'done' });
   });
 
   it('has nothing to do when the queue is empty', async () => {
