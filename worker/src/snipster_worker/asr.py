@@ -85,8 +85,8 @@ def save_part(part: Path, language: str | None, words: list[AsrWord]) -> None:
     temp.replace(part)
 
 
-def _duration(path: str) -> float:
-    # _read_chunk reads raw frames as 16-bit mono: any other WAV would decode as noise.
+def wav_duration(path: str) -> float:
+    # read_chunk reads raw frames as 16-bit mono: any other WAV would decode as noise.
     with wave.open(path, "rb") as wav:
         shape = (wav.getframerate(), wav.getnchannels(), wav.getsampwidth())
         if shape != (SAMPLE_RATE, 1, 2):
@@ -94,7 +94,7 @@ def _duration(path: str) -> float:
         return wav.getnframes() / SAMPLE_RATE
 
 
-def _read_chunk(path: str, start_s: float, length_s: float = CHUNK_S):
+def read_chunk(path: str, start_s: float, length_s: float = CHUNK_S):
     import numpy as np
 
     with wave.open(path, "rb") as wav:
@@ -143,9 +143,9 @@ class _Transcriber:
         # WhisperX listens to the first 30 s only: a stream's intro music came out as "ja" and every
         # word after it was aligned as Japanese. Windows over the first chunk weren't enough either:
         # a 3D live's first 30 min of J-pop songs voted "ja" for an English stream (2026-10-20).
-        starts = probe_starts(int(_duration(audio_path) * SAMPLE_RATE))
+        starts = probe_starts(int(wav_duration(audio_path) * SAMPLE_RATE))
         votes = Counter(
-            self.model.detect_language(_read_chunk(audio_path, s / SAMPLE_RATE, PROBE_S))
+            self.model.detect_language(read_chunk(audio_path, s / SAMPLE_RATE, PROBE_S))
             for s in starts
         )
         language = votes.most_common(1)[0][0]
@@ -176,7 +176,7 @@ def transcribe(audio_path: str, out_path: str) -> None:
     import torch
 
     transcriber = _Transcriber("cuda" if torch.cuda.is_available() else "cpu")
-    starts = chunk_starts(_duration(audio_path))
+    starts = chunk_starts(wav_duration(audio_path))
     words: list[AsrWord] = []
     for i, start in enumerate(starts):
         emit("progress", stage="transcribe", pct=round(100 * i / len(starts)))
@@ -184,7 +184,7 @@ def transcribe(audio_path: str, out_path: str) -> None:
         saved = load_part(part)
         if saved is None:
             transcriber.language = transcriber.language or transcriber.detect_language(audio_path)
-            chunk = offset_words(transcriber.words(_read_chunk(audio_path, start)), start)
+            chunk = offset_words(transcriber.words(read_chunk(audio_path, start)), start)
             save_part(part, transcriber.language, chunk)
             gc.collect()
         else:

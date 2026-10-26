@@ -3,6 +3,8 @@
 ## Current phase
 Phase 12 – standalone Windows app (plan: docs/plans/2026-10-04-phase-12-windows-app.md). Done (2026-10-04): installed on the user's PC and running. Every planned phase is done; what's next is the plan's future list (product-plan) and selling, when the user decides.
 
+**Diarize in chunks (2026-10-27).** A 16.6 h Twitch VOD (2908458819) never finished diarize: it timed out at 3 h twice, and the third run went the same way. The worker held 10 GB on a 16 GB PC, so it paged instead of running. Diarize now works like transcribe and reads the WAV in equal chunks of at most 2 h. With several chunks, each speaker label names its chunk (`SPEAKER_00_P2`), because pyannote numbers speakers anew in every chunk. Streams up to 2 h give the same output as before.
+
 **Pause clipping (2026-10-26).** The Queue header has Pause clipping / Resume clipping. It saves `clippingPaused` in settings, so a pause survives a restart. While it's on, the runner picks no job. Pausing aborts the running job with `step-aside` (as Start now does), so it goes back to queued and resumes from its cached steps. The step that was running starts over, except transcribe, which keeps its finished 30-minute chunks. Resuming wakes the runner. The Settings form keeps the current value when it saves, as it does for the other switches. Also found: the YouTube channel logins expire every 7 days (Oct 3, 10, 18), which matches a Google OAuth app left in "Testing". The fix is to publish the app in Google Cloud.
 
 **Creator ranking, automatic style rollback, 19 more sources (2026-10-22).** Plan: docs/plans/2026-10-22-creator-ranking-and-auto-rollback.md.
