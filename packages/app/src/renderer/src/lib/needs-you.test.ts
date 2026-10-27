@@ -13,9 +13,10 @@ const clip = (overrides: Partial<Clip> = {}): Clip => ({
   momentAtS: null,
   streamTitle: null,
   videoDeleted: false,
-  verdict: 'post',
+  gate: 'held',
   failures: [],
   decision: null,
+  healing: false,
   post: null,
   driveLink: null,
   ...overrides,
@@ -60,12 +61,18 @@ const job = (overrides: Partial<Job> = {}): Job => ({
 const none = { clips: [], channels: [], posts: [], jobs: [], sourceName: () => 'CaseOh' };
 
 describe('needsReview', () => {
-  it('is a Short nobody decided on that isn’t already scheduled', () => {
+  it('is a held Short nobody decided on that isn’t already scheduled', () => {
     expect(needsReview(clip())).toBe(true);
+    expect(needsReview(clip({ gate: null }))).toBe(true);
     expect(needsReview(clip({ decision: 'approved' }))).toBe(false);
     expect(
       needsReview(clip({ post: { slotAt: '2026-10-05T16:00:00Z', state: 'scheduled' } })),
     ).toBe(false);
+  });
+
+  it('does not ask about a Short the safety check cleared, even before it has a slot', () => {
+    expect(needsReview(clip({ gate: 'cleared' }))).toBe(false);
+    expect(needsReview(clip({ gate: 'extra' }))).toBe(false);
   });
 });
 
@@ -75,7 +82,12 @@ describe('needsYou', () => {
   });
 
   it('counts Shorts to review, how long they take and how many were held', () => {
-    const clips = [clip(), clip({ nn: '02', verdict: 'hold', durationS: 75 }), clip({ nn: '03' })];
+    const clips = [
+      clip({ gate: null }),
+      clip({ nn: '02', durationS: 75 }),
+      clip({ nn: '03', gate: null }),
+      clip({ nn: '04', gate: 'cleared' }),
+    ];
     expect(needsYou({ ...none, clips })).toEqual([
       {
         kind: 'review',

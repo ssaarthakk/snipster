@@ -15,6 +15,9 @@ const rows: Row[] = Array.from({ length: 20 }, (_, i) => [
   `a${i} b${i} c${i} d${i} e${i}.`,
 ]);
 
+const OPUS = { model: 'opus', effort: 'high' } as const;
+const OPTIONS = { llm: OPUS, maxPosts: 4, heal: null };
+
 // The gate's answer: no failures, or one ending failure.
 const answer = (clean: boolean) => ({
   failures: clean ? [] : [{ kind: 'ending', detail: 'stops mid-sentence' }],
@@ -54,7 +57,7 @@ afterEach(async () => {
 describe('judgeStep', () => {
   it('scores each finished Short and writes the verdicts', async () => {
     const { run } = fakeClaude([answer(true), answer(false)]);
-    await judgeStep(stepContext(run)).run(jobDir);
+    await judgeStep(stepContext(run), OPTIONS).run(jobDir);
     const text = await readFile(join(jobDir, 'shorts', 'judged.json'), 'utf8');
     const judged = ShortsSchema.parse(JSON.parse(text)).shorts;
     expect(judged.map((s) => s.judge?.verdict ?? null)).toEqual(['post', 'hold', null]);
@@ -62,7 +65,7 @@ describe('judgeStep', () => {
 
   it('posts at most as many Shorts per video as the settings allow', async () => {
     const { run } = fakeClaude([answer(true), answer(true)]);
-    await judgeStep(stepContext(run), undefined, 1).run(jobDir);
+    await judgeStep(stepContext(run), { llm: OPUS, maxPosts: 1, heal: null }).run(jobDir);
     const text = await readFile(join(jobDir, 'shorts', 'judged.json'), 'utf8');
     const judged = ShortsSchema.parse(JSON.parse(text)).shorts;
     expect(judged.map((s) => s.judge?.verdict ?? null)).toEqual(['post', 'hold', null]);
@@ -70,7 +73,7 @@ describe('judgeStep', () => {
 
   it('shows the words in playing order but never the design or review reasoning', async () => {
     const { run, prompts } = fakeClaude([answer(true), answer(true)]);
-    await judgeStep(stepContext(run)).run(jobDir);
+    await judgeStep(stepContext(run), OPTIONS).run(jobDir);
     expect(prompts[0]).toContain('c2\na1 b1 c1 d1 e1.');
     expect(prompts[0]).not.toContain('SECRET');
   });

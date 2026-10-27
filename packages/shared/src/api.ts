@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { JobSchema } from './job.ts';
-import { JudgeAnswerSchema } from './judge.ts';
+import { GATES, JudgeAnswerSchema } from './judge.ts';
 import { AlertSchema, ChannelSchema, POST_STATES, PostSchema } from './posting.ts';
 import { SetupStateSchema } from './setup.ts';
 import { SourceSchema } from './source.ts';
@@ -60,9 +60,11 @@ export const ClipSchema = z.object({
   streamTitle: z.string().nullable(),
   // Its video was deleted to free space (it was already public on YouTube); the thumbnail stays.
   videoDeleted: z.boolean(),
-  verdict: z.enum(['post', 'hold']).nullable(),
+  gate: z.enum(GATES).nullable(),
   failures: JudgeAnswerSchema.shape.failures,
   decision: DecisionSchema.nullable(),
+  // Fix & recheck is running on it.
+  healing: z.boolean(),
   // Its post, once scheduled: when it goes public and how far it got.
   post: z.object({ slotAt: z.string(), state: z.enum(POST_STATES) }).nullable(),
   // Temporary (marketing samples): its Google Drive share link, once uploaded.

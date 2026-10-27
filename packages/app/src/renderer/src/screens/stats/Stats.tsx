@@ -1,5 +1,6 @@
 // Stats (Phase 8), per channel: when it learns next, how much of each Short people watched by style
-// version, the versions (switch between them), and the published Shorts' first-week numbers.
+// version, the versions (switch between them), how held Shorts you approved did next to cleared
+// ones, and the published Shorts' first-week numbers.
 import { MIN_TO_LEARN, type StatsResponse, type VersionSummary } from '@snipster/shared';
 import { useState } from 'react';
 import { Segmented } from '../../components/controls.tsx';
@@ -12,6 +13,7 @@ import { capital } from '../../lib/text.ts';
 import { fetches, useLiveLoad } from '../../lib/use-live.ts';
 import { loaded } from '../../lib/use-load.ts';
 import { WatchedChart } from './Chart.tsx';
+import { Gates } from './Gates.tsx';
 import { ShortsTable, Versions } from './Tables.tsx';
 
 function NextRound({ finals, onLearn }: { readonly finals: number; readonly onLearn: () => void }) {
@@ -96,6 +98,8 @@ function NicheStats({
       <Versions versions={versions} onUse={actions.use} />
       {rows.length > 0 && (
         <>
+          <SectionTitle>Safety check vs your call</SectionTitle>
+          <Gates rows={rows} />
           <SectionTitle>Published Shorts</SectionTitle>
           <ShortsTable rows={rows} />
         </>

@@ -13,7 +13,6 @@ export type PanelActions = {
   readonly reject: () => void;
   readonly undo: () => void;
   readonly open: () => void;
-  readonly approveCleared: () => void;
 };
 
 const Fact = ({ label, children }: { readonly label: string; readonly children: ReactNode }) => (
@@ -69,11 +68,9 @@ function Byline({
 }
 
 function MoreActions({
-  cleared,
   canUndo,
   actions,
 }: {
-  readonly cleared: number;
   readonly canUndo: boolean;
   readonly actions: PanelActions;
 }) {
@@ -85,16 +82,6 @@ function MoreActions({
       <Button variant="ghost" small icon="folder" onClick={actions.open}>
         Open folder <Kbd>O</Kbd>
       </Button>
-      {cleared > 0 && (
-        <Button
-          variant="ghost"
-          small
-          className="ml-auto !text-accent-ink"
-          onClick={actions.approveCleared}
-        >
-          Approve {cleared} cleared
-        </Button>
-      )}
     </div>
   );
 }
@@ -104,7 +91,6 @@ export function ClipPanel({
   position,
   channel,
   postsText,
-  cleared,
   canUndo,
   actions,
 }: {
@@ -112,7 +98,6 @@ export function ClipPanel({
   readonly position: string;
   readonly channel: string;
   readonly postsText: string;
-  readonly cleared: number;
   readonly canUndo: boolean;
   readonly actions: PanelActions;
 }) {
@@ -135,7 +120,7 @@ export function ClipPanel({
         {postsText}
       </p>
       <Decide actions={actions} />
-      <MoreActions cleared={cleared} canUndo={canUndo} actions={actions} />
+      <MoreActions canUndo={canUndo} actions={actions} />
     </div>
   );
 }

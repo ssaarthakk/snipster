@@ -27,6 +27,7 @@ const api: Api = {
   freeStorage: call('freeStorage'),
   clips: call('clips'),
   decide: call('decide'),
+  healClip: call('healClip'),
   settings: call('settings'),
   saveSettings: call('saveSettings'),
   channels: call('channels'),

@@ -14,7 +14,6 @@ import json
 import math
 import shutil
 import wave
-from collections import Counter
 from pathlib import Path
 from typing import TypedDict
 
@@ -24,21 +23,15 @@ MODEL = "large-v3-turbo"
 CHUNK_S = 30 * 60
 SAMPLE_RATE = 16_000
 PARTS_DIR = "asr-parts"
-PROBE_S = 30
-PROBES = 10
+# Every source is an English stream for English channels. Detection voted "ja" or "zh" on 4 of 69
+# (J-pop openings, Japanese greetings), and those languages align per character: unreadable
+# captions. ponytail: one fixed language; a per-source setting if a non-English source comes.
+LANGUAGE = "en"
 
 
 def chunk_starts(total_s: float) -> list[float]:
     """Start times of the chunks that cover the whole file."""
     return [i * CHUNK_S for i in range(max(1, math.ceil(total_s / CHUNK_S)))]
-
-
-def probe_starts(samples: int) -> list[int]:
-    """Where the language-detection windows start: spread evenly over the whole stream."""
-    window = PROBE_S * SAMPLE_RATE
-    if samples <= window:
-        return [0]
-    return [round(i * (samples - window) / (PROBES - 1)) for i in range(PROBES)]
 
 
 class AsrWord(TypedDict):
@@ -111,7 +104,6 @@ class _Transcriber:
         self.settings = [("float16", 8), ("int8_float16", 2)] if device == "cuda" else [("int8", 4)]
         self.level = 0
         self.model = self._load()
-        self.language: str | None = None
         self.align = None
 
     def _load(self):
@@ -127,7 +119,7 @@ class _Transcriber:
         while True:
             try:
                 batch = self.settings[self.level][1]
-                return self.model.transcribe(audio, batch_size=batch, language=self.language)
+                return self.model.transcribe(audio, batch_size=batch, language=LANGUAGE)
             except torch.cuda.OutOfMemoryError as error:
                 if self.level + 1 >= len(self.settings):
                     message = "transcription ran out of GPU memory with every setting"
@@ -139,25 +131,12 @@ class _Transcriber:
                 self.level += 1
                 self.model = self._load()
 
-    def detect_language(self, audio_path: str) -> str:
-        # WhisperX listens to the first 30 s only: a stream's intro music came out as "ja" and every
-        # word after it was aligned as Japanese. Windows over the first chunk weren't enough either:
-        # a 3D live's first 30 min of J-pop songs voted "ja" for an English stream (2026-10-20).
-        starts = probe_starts(int(wav_duration(audio_path) * SAMPLE_RATE))
-        votes = Counter(
-            self.model.detect_language(read_chunk(audio_path, s / SAMPLE_RATE, PROBE_S))
-            for s in starts
-        )
-        language = votes.most_common(1)[0][0]
-        emit("log", msg=f"language {language} ({votes[language]} of {len(starts)} windows)")
-        return language
-
     def words(self, audio) -> list[AsrWord]:
         import whisperx
 
         result = self._segments(audio)
         if self.align is None:
-            self.align = whisperx.load_align_model(language_code=self.language, device=self.device)
+            self.align = whisperx.load_align_model(language_code=LANGUAGE, device=self.device)
         model, metadata = self.align
         aligned = whisperx.align(result["segments"], model, metadata, audio, self.device)
         return [
@@ -182,16 +161,15 @@ def transcribe(audio_path: str, out_path: str) -> None:
         emit("progress", stage="transcribe", pct=round(100 * i / len(starts)))
         part = part_file(audio_path, out_path, start)
         saved = load_part(part)
-        if saved is None:
-            transcriber.language = transcriber.language or transcriber.detect_language(audio_path)
+        # A chunk saved before the language was fixed may hold per-character Japanese words.
+        if saved is None or saved["language"] != LANGUAGE:
             chunk = offset_words(transcriber.words(read_chunk(audio_path, start)), start)
-            save_part(part, transcriber.language, chunk)
+            save_part(part, LANGUAGE, chunk)
             gc.collect()
         else:
             emit("log", msg=f"chunk {i + 1} of {len(starts)} kept from an earlier run")
-            transcriber.language = transcriber.language or saved["language"]
             chunk = saved["words"]
         words.extend(chunk)
-    result = {"language": transcriber.language or "en", "words": words}
+    result = {"language": LANGUAGE, "words": words}
     Path(out_path).write_text(json.dumps(result), "utf-8")
     shutil.rmtree(Path(out_path).parent / PARTS_DIR)

@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   activeStyleVersion,
   addStyleVersion,
@@ -31,6 +34,8 @@ const deps = () => {
     connectDrive: async () => 'https://accounts.google.com/x',
     settingsSaved: () => {},
     learn: (niche) => learning.push(niche),
+    heal: () => {},
+    healing: () => false,
     setup: { state: () => SETUP_READY, retry: () => {} },
   };
   return { d, learning };
@@ -84,6 +89,27 @@ describe('stats', () => {
       stats: { avgViewPct: 20 },
     });
     expect(body.rows.find((r) => r.videoId === 'v01')?.label).toBe('loser');
+  });
+
+  it('says where the safety check left each published Short, and what it flagged', async () => {
+    const { d } = deps();
+    const root = await mkdtemp(join(tmpdir(), 'snipster-stats-'));
+    await mkdir(join(root, 'u', 'shorts'), { recursive: true });
+    const entry = (nn: string, verdict: string, kinds: string[]) => ({
+      nn,
+      candidateId: `c${nn}`,
+      error: null,
+      judge: { verdict, summary: 's', failures: kinds.map((kind) => ({ kind, detail: 'd' })) },
+    });
+    const shorts = [entry('01', 'post', []), entry('02', 'hold', ['framing', 'framing', 'title'])];
+    await writeFile(join(root, 'u', 'shorts', 'judged.json'), JSON.stringify({ shorts }));
+    posted({ ...d, jobsDir: () => root }, 3);
+    const body = (await call({ ...d, jobsDir: () => root }, 'GET', '/stats')).body as StatsResponse;
+    expect(body.rows.map((r) => [r.videoId, r.gate, r.heldFor])).toEqual([
+      ['v01', 'cleared', []],
+      ['v02', 'held', ['framing', 'title']],
+      ['v03', null, []],
+    ]);
   });
 
   it('sums up each style version, starting with the checked-in profile', async () => {

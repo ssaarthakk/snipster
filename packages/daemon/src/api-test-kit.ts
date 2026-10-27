@@ -26,6 +26,7 @@ export const deps = () => {
   const cancelled: string[] = [];
   const started: string[] = [];
   const saved: boolean[] = [];
+  const healed: string[] = [];
   const setupControl: { state: SetupState; retries: number } = {
     state: SETUP_READY,
     retries: 0,
@@ -45,6 +46,8 @@ export const deps = () => {
     connectDrive: async () => 'https://accounts.google.com/x?drive',
     settingsSaved: (settings) => saved.push(settings.startAtLogin),
     learn: () => {},
+    heal: (job, nn) => healed.push(`${job.id}/${nn}`),
+    healing: () => false,
     setup: {
       state: () => setupControl.state,
       retry: () => {
@@ -52,7 +55,7 @@ export const deps = () => {
       },
     },
   };
-  return Object.assign(d, { woken, cancelled, started, saved, setupControl });
+  return Object.assign(d, { woken, cancelled, started, saved, healed, setupControl });
 };
 
 export const request = (overrides: Partial<ApiRequest> = {}): ApiRequest => ({

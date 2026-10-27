@@ -1,6 +1,6 @@
 Video: {title}
 Short {nn}: "{shortTitle}", {durationS} s{round}
-
+{feedback}
 Images (open all of them):
 {images}
 

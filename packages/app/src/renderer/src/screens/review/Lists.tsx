@@ -50,7 +50,7 @@ export function Filmstrip({
             className={`relative aspect-[9/16] w-[58px] shrink-0 overflow-hidden rounded-lg transition ${i === index ? RING : 'opacity-60 ring-1 ring-line hover:opacity-100'}`}
           >
             <Thumb clip={clip} />
-            {clip.verdict === 'hold' && (
+            {clip.gate === 'held' && (
               <span className="absolute bottom-1 left-1 inline-flex size-4 items-center justify-center rounded bg-black/60 text-warn">
                 <Icon name="warn" className="size-3" />
               </span>
@@ -95,7 +95,7 @@ function GridCard({
       </div>
       <div className="mt-0.5 text-[12px] text-fg3">
         {clip.sourceName ?? 'Pasted link'}
-        {clip.verdict === 'hold' ? `, ${flags} flag${flags === 1 ? '' : 's'}` : ''}
+        {clip.gate === 'held' ? `, ${flags} flag${flags === 1 ? '' : 's'}` : ''}
       </div>
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">
         <Button small icon="check" className="hover:!text-ok" onClick={() => onDecide(true)}>

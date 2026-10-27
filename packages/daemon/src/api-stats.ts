@@ -1,13 +1,15 @@
-// The Stats screen (product-plan §12, Phase 8): published Shorts with their first-week numbers and
-// winner/loser label, each niche's style versions with how their Shorts did, rollback, Learn now.
+// The Stats screen (product-plan §12, Phase 8): published Shorts with their first-week numbers,
+// winner/loser label and the safety check's call, each niche's style versions with how their Shorts did, rollback, Learn now.
 import { setActiveStyle } from '@snipster/core';
 import { ActiveStyleRequestSchema, MIN_TO_LEARN, type StatsResponse } from '@snipster/shared';
 import { error, type Handler, ok, withBody } from './api-http.ts';
-import { finalPosts, statsRows, versionSummaries } from './learn-data.ts';
+import { jobDirIn } from './cleanup.ts';
+import { finalPosts, postGates, statsRows, versionSummaries } from './learn-data.ts';
 
 export const getStats: Handler = async (deps) => {
   const niches = deps.niches();
-  const rows = statsRows(deps.db, niches);
+  const gates = await postGates(deps.db, (job) => jobDirIn(deps, job));
+  const rows = statsRows(deps.db, niches, gates);
   const body: StatsResponse = {
     rows,
     versions: await versionSummaries(deps.db, niches, rows),

@@ -12,6 +12,7 @@ import {
   jobStyleVersions,
   type LearnShort,
   labelPosts,
+  latestShorts,
   listPostStats,
   listPosts,
   listStyleVersions,
@@ -19,6 +20,9 @@ import {
 } from '@snipster/core';
 import {
   EdlIntentSchema,
+  type Failure,
+  type Gate,
+  gateOf,
   type Job,
   type Label,
   type Post,
@@ -41,7 +45,38 @@ export function finalPosts(db: DatabaseSync, niche: string): Finished[] {
   });
 }
 
-export function statsRows(db: DatabaseSync, niches: readonly string[]): StatsRow[] {
+type PostGate = {
+  readonly gate: Gate | null;
+  readonly heldFor: Failure[];
+  readonly healed: boolean;
+};
+const noGate: PostGate = { gate: null, heldFor: [], healed: false };
+
+// The safety check's call on each published Short ("jobId/nn"), from its job's judged.json (kept
+// when the source files are freed).
+export async function postGates(
+  db: DatabaseSync,
+  jobDir: (job: Job) => string,
+): Promise<Map<string, PostGate>> {
+  const jobIds = new Set(listPosts(db).flatMap((p) => (p.state === 'published' ? [p.jobId] : [])));
+  const gates = new Map<string, PostGate>();
+  for (const jobId of jobIds) {
+    for (const short of (await latestShorts(jobDir(getJob(db, jobId)))) ?? []) {
+      gates.set(`${jobId}/${short.nn}`, {
+        gate: gateOf(short.judge),
+        heldFor: [...new Set(short.judge?.failures.map((f) => f.kind))],
+        healed: short.healed === true,
+      });
+    }
+  }
+  return gates;
+}
+
+export function statsRows(
+  db: DatabaseSync,
+  niches: readonly string[],
+  gates: ReadonlyMap<string, PostGate> = new Map(),
+): StatsRow[] {
   const stats = listPostStats(db);
   const versions = jobStyleVersions(db);
   const labels = new Map(
@@ -59,6 +94,7 @@ export function statsRows(db: DatabaseSync, niches: readonly string[]): StatsRow
             styleVersion: versions.get(post.jobId) ?? null,
             stats: stats.get(post.id) ?? null,
             label: labels.get(post.id) ?? null,
+            ...(gates.get(`${post.jobId}/${post.nn}`) ?? noGate),
           },
         ]
       : [],

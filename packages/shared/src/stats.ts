@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FAILURES, GATES } from './judge.ts';
 import { NicheSchema, StyleProfileSchema } from './style.ts';
 
 // Phase 8, the learning loop (product-plan §6 S13): each posted Short's first 7 days on YouTube,
@@ -52,6 +53,12 @@ const StatsRowSchema = z.object({
   styleVersion: z.string().nullable(),
   stats: PostStatsSchema.nullable(),
   label: LabelSchema.nullable(),
+  // Where the safety check left it (a posted `held` one is one you approved), and what it flagged.
+  // null: its job folder is gone or it was never judged.
+  gate: z.enum(GATES).nullable(),
+  heldFor: z.array(z.enum(FAILURES)),
+  // Held at first, then cleared after its failures went back to the editor (the heal loop).
+  healed: z.boolean(),
 });
 export type StatsRow = z.infer<typeof StatsRowSchema>;
 

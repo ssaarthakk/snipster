@@ -15,6 +15,7 @@ import { youtubeCheck } from './api-channels.ts';
 import { startConnect } from './connect.ts';
 import { startDriveConnect } from './connect-drive.ts';
 import { createEventHub, type EventHub, serveEvents } from './events.ts';
+import { createHealer } from './heal.ts';
 import { startJobs } from './job-runtime.ts';
 import { createLearner } from './learner.ts';
 import { syncLoginItem } from './login-item.ts';
@@ -140,6 +141,7 @@ function apiDeps(
         raise(base, `style-${niche}`, `Couldn't learn a new ${niche} style: ${message}`);
       });
     },
+    ...createHealer(base, tools),
     setup: { state: setup.state, retry: () => void setup.start() },
   };
 }

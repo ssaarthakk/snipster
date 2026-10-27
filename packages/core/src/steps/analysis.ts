@@ -44,7 +44,8 @@ export const transcribeStep = (ctx: WorkerContext): Step => ({
   ...workerStep(ctx, 'transcribe', ['audio.wav'], 'asr.json'),
   // 2: the language is a vote over the first chunk, not its first 30 s (intro music came out "ja").
   // 3: the vote's windows span the whole stream (a 3D live's opening songs still voted "ja").
-  version: 3,
+  // 4: always English; the vote still said "ja"/"zh" for 4 English streams (worker/asr.py).
+  version: 4,
 });
 
 export const diarizeStep = (ctx: WorkerContext) =>

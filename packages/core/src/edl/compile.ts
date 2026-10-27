@@ -13,6 +13,7 @@ import {
 import { EdlError } from '../errors.ts';
 import { censorWord } from './censor.ts';
 import { type Frame, frameFor } from './reframe.ts';
+import { steadyFramings } from './steady.ts';
 import { type Run, tightenRange } from './tighten.ts';
 
 const MIN_S = 12;
@@ -83,29 +84,29 @@ function speakerOf(span: Span, words: readonly Word[]): string | null {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-const shotAt = (shots: Shots, t: number) =>
+export const shotAt = (shots: Shots, t: number) =>
   shots.shots.find((s) => t >= s.start && t < s.end)?.index ?? -1;
 
 function buildPieces({ words, shots, frame }: CompileInput, placed: readonly Placed[]): Piece[] {
   const cuts = shots.shots.map((s) => s.start);
+  const spans = placed.flatMap(({ input, run }) =>
+    splitAt(run, cuts)
+      .flatMap((s) => splitLong(s, run.words))
+      .map((span) => {
+        const shot = shotAt(shots, span.srcStart);
+        const framing = frameFor(frame, { ...span, speaker: speakerOf(span, words), shot });
+        return { input, ...span, shot, framing };
+      }),
+  );
   const pieces: Piece[] = [];
-  for (const { input, run } of placed) {
-    for (const span of splitAt(run, cuts).flatMap((s) => splitLong(s, run.words))) {
-      const framing = frameFor(frame, {
-        ...span,
-        speaker: speakerOf(span, words),
-        shot: shotAt(shots, span.srcStart),
-      });
-      const previous = pieces.at(-1);
-      // Alternate the punch-in within one camera shot and layout; reset it at a camera cut.
-      const sameShot =
-        previous !== undefined &&
-        shotAt(shots, previous.srcStart) === shotAt(shots, span.srcStart) &&
-        previous.layout === framing.layout;
-      const zoom = sameShot && previous.zoom === 1 ? PUNCH_IN : 1;
-      pieces.push({ input, ...span, ...framing, zoom });
-    }
-  }
+  steadyFramings(spans).forEach(({ input, srcStart, srcEnd, shot, framing }, i) => {
+    const previous = pieces.at(-1);
+    // Alternate the punch-in within one camera shot and layout; reset it at a camera cut.
+    const sameShot =
+      previous !== undefined && spans[i - 1]?.shot === shot && previous.layout === framing.layout;
+    const zoom = sameShot && previous.zoom === 1 ? PUNCH_IN : 1;
+    pieces.push({ input, srcStart, srcEnd, ...framing, zoom });
+  });
   return pieces;
 }
 

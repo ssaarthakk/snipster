@@ -3,6 +3,54 @@
 ## Current phase
 Phase 12 – standalone Windows app (plan: docs/plans/2026-10-04-phase-12-windows-app.md). Done (2026-10-04): installed on the user's PC and running. Every planned phase is done; what's next is the plan's future list (product-plan) and selling, when the user decides.
 
+**Single-letter captions: transcribe as English (2026-10-27).** 4 of 69 jobs (all English streams: Bijou's FNaF, Gigi's 3D live, two more) came out as `ja` or `zh` from the language vote, and WhisperX aligns those per character: 34 500 one-letter "words", captions the review dropped as unreadable. The vote had been fixed twice (transcribe versions 2 and 3) and still failed. Every source is an English stream for English channels, so the worker now always transcribes as English (`worker/asr.py`, `LANGUAGE`; transcribe version 4) and the detection code is gone. A chunk saved by an interrupted run in another language is transcribed again. The 4 jobs' audio was already freed: add those videos again to redo them. A non-English source would need a per-source language setting.
+
+**Self-healing framing, part 2: steady framing, framing director, heal loop, learned cam boxes (2026-10-27).** Plan: docs/plans/2026-10-27-self-healing-framing.md (parts A–E; F, the director on every avatar Short, is left for later).
+- **Steady framing (A, render version 18):**
+  - `edl/steady.ts` runs after the per-piece framing. A blurred full-frame piece in a Short that has a cam takes the nearest stream piece's framing, same shot first. Other layouts in a shot that has a stream piece become stream. A layout run under 3 s takes its longer neighbour's framing.
+  - The cam panel is centred on the face, clamped inside a saved box. The face position is one median over the whole Short, so the cam no longer jitters or sits to one side.
+  - Measured read-only on the 365 Shorts on disk:
+    - layout switches went from 190 to 26;
+    - blurred full-frame seconds in stream Shorts went from 454 to 0;
+    - Shorts with 3 or more switches went from 24 to 0.
+- **Framing director (B, ADR-0004 amendment):**
+  - Claude gets one source frame per scene (at most 6), under a labelled A–P × 1–9 grid with the current crops drawn on it. It names cell ranges for the cam or avatar and for the action; code builds the crops.
+  - The answer is saved in `shorts/NN.framing.json`.
+  - It runs when a boxless source's Short would be at least half blurred full frame, and on any framing feedback. It uses the review's model.
+- **Heal loop (C):**
+  - The review has a `reframe` verdict that asks the director again with the review's issues. It runs up to 3 rounds (review version 2).
+  - `drop` is now only for black or frozen screens, or a speaker never on screen.
+  - The judge (version 2) sends a held Short's failures back to the reviewer once. If the Short was rendered anew, it is judged again, and `healed: true` is set when it then passes. A heal never drops a Short; the cap is applied after healing.
+- **Fix & recheck (D):** `POST /clips/:jobId/:nn/heal` heals a held, undecided Short whose video is still on disk, in the background (`daemon/heal.ts`, one run per Short). The Review screen's hold panel has the button, which shows "Fixing…" while it runs. An error raises an alert.
+- **Learned cam boxes (E):** when a job of a source without a cam box finishes, the cam area the director named longest in its cleared Shorts is saved as the source's box, with `avatar: true`, and an alert says so. A drawn box is never replaced.
+- **Stats:** a "Held, then fixed by the editor" group (`StatsRow.healed`).
+- **Not done:**
+  - `pnpm eval` for the review prompt change was not run, because it calls the real Claude.
+  - The real-data checks (re-render 3 held jobs, the director on a boxless VTuber job, Fix & recheck on the 34 framing holds) need the rebuilt app and daemon.
+  - The single-letter caption bug (5 drops) is separate and comes next.
+
+**Self-healing framing, part 1: only held Shorts need you; gate vs your call (2026-10-27).** Plan: docs/plans/2026-10-27-self-healing-framing.md (parts G and H; A–E, the framing work, follow).
+- **Why:**
+  - Over 68 jobs, framing caused 34 of the 57 holds with real failures and 32 of the 37 review drops.
+  - 47 more "holds" had no failure at all: they were over the 4-posts-per-video cap.
+  - To review also listed cleared Shorts waiting for a slot, which the user approves either way.
+- **Gate:** `gateOf(judge)` (shared/judge.ts) returns `cleared`, `extra` (a hold without failures, i.e. over the cap), `held`, or null (not judged). It reads the `judged.json` files already on disk, so no migration is needed. `Clip.verdict` became `Clip.gate`.
+- **Auto-approve:**
+  - The poster posts `cleared` and `extra` Shorts without a decision.
+  - `extra` Shorts are queued after every other Short.
+  - To review lists only `held` or unjudged Shorts. Cleared ones waiting for a slot are under Approved ("Waiting for a slot").
+  - "Approve all cleared" is gone.
+  - Cleanup counts cleared Shorts as decided, so a source is freed once its held Shorts are decided.
+- **Stats › "Safety check vs your call":** average view % and views (final stats only) for each of these groups:
+  - cleared;
+  - over the cap;
+  - held that you approved, also split by the kind of failure.
+
+  A group with fewer than 10 Shorts shows "too few yet". The Shorts table notes "held for …".
+- **Known:**
+  - Shorts you reject never post, so a wrong reject can't be measured.
+  - The ~47 old cap holds enter the posting queue (last) once the daemon runs this build.
+
 **Diarize in chunks (2026-10-27).** A 16.6 h Twitch VOD (2908458819) never finished diarize: it timed out at 3 h twice, and the third run went the same way. The worker held 10 GB on a 16 GB PC, so it paged instead of running. Diarize now works like transcribe and reads the WAV in equal chunks of at most 2 h. With several chunks, each speaker label names its chunk (`SPEAKER_00_P2`), because pyannote numbers speakers anew in every chunk. Streams up to 2 h give the same output as before.
 
 **Pause clipping (2026-10-26).** The Queue header has Pause clipping / Resume clipping. It saves `clippingPaused` in settings, so a pause survives a restart. While it's on, the runner picks no job. Pausing aborts the running job with `step-aside` (as Start now does), so it goes back to queued and resumes from its cached steps. The step that was running starts over, except transcribe, which keeps its finished 30-minute chunks. Resuming wakes the runner. The Settings form keeps the current value when it saves, as it does for the other switches. Also found: the YouTube channel logins expire every 7 days (Oct 3, 10, 18), which matches a Google OAuth app left in "Testing". The fix is to publish the app in Google Cloud.

@@ -145,6 +145,7 @@ function Row({ row }: { readonly row: StatsRow }) {
         <div className="text-[12px] text-fg3">
           {new Date(row.slotAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
           {s && !s.final ? ', first week so far' : ''}
+          {row.gate === 'held' ? `, held for ${row.heldFor.join(', ')}` : ''}
         </div>
       </td>
       <td className="tnum px-3 text-right">{s ? compact(s.views) : '–'}</td>

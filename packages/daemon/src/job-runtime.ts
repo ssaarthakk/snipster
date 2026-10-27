@@ -17,6 +17,7 @@ import { type Notify, raise } from './alerts.ts';
 import { freeAllReady } from './cleanup.ts';
 import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
+import { learnCam } from './learn-cam.ts';
 import { jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
 import { styleFor } from './style.ts';
@@ -72,6 +73,10 @@ function jobChanged(notify: Notify, job: Job) {
   if (job.status === 'failed' && !job.stepStates[CANCEL_STEP]) {
     raise(notify, 'job-failed', failedJobMessage(job));
   }
+  learnCam(notify, job).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    raise(notify, 'learn-cam', `Couldn't learn a cam box from a finished job: ${message}`);
+  });
   const loggedOut = claudeLoginMessage(job);
   if (loggedOut) {
     raise(notify, 'claude-login', loggedOut);

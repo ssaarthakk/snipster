@@ -44,14 +44,33 @@ const facesAt = (samples: CamScan['samples'], place: Norm) =>
 
 // The face that stays in one place through most of the piece's samples, or null. A game character
 // can be tiny and near an edge too, but it comes and goes: the place seen in the most samples wins,
-// and on a tie the one seen through more of the Short (a facecam stays the whole time).
+// and on a tie the one seen through more of the Short (a facecam stays the whole time). Its box is
+// the median over the whole Short, so every piece with this cam gets the same panel (a median per
+// piece made the panel shift every few seconds).
 function steadyFace(inPiece: CamScan['samples'], all: CamScan['samples']): Norm | null {
   const ranked = inPiece
     .flatMap((s) => s.boxes.filter(isCamFace))
-    .map((place) => ({ here: facesAt(inPiece, place), overall: facesAt(all, place).length }))
-    .sort((a, b) => b.here.length - a.here.length || b.overall - a.overall);
-  const best = ranked[0]?.here ?? [];
-  return best.length >= Math.max(MIN_SAMPLES, inPiece.length * MIN_SHARE) ? medianBox(best) : null;
+    .map((place) => ({ place, here: facesAt(inPiece, place).length, overall: facesAt(all, place) }))
+    .sort((a, b) => b.here - a.here || b.overall.length - a.overall.length);
+  const best = ranked[0];
+  return best && best.here >= Math.max(MIN_SAMPLES, inPiece.length * MIN_SHARE)
+    ? medianBox(facesAt(all, medianBox(facesAt(inPiece, best.place))))
+    : null;
+}
+
+const clamp = (n: number, low: number, high: number) => Math.min(Math.max(n, low), high);
+
+// The cam panel inside the box the channel's owner drew, centered on the face: a box drawn wider or
+// taller than the panel used to leave the face off to one side (2026-10-27).
+function panelInside(saved: Box, px: number, py: number): Box {
+  const w = Math.min(saved.w, saved.h * STREAM_CAM_ASPECT);
+  const h = w / STREAM_CAM_ASPECT;
+  return {
+    x: clamp(px - w / 2, saved.x, saved.x + saved.w - w),
+    y: clamp(py - h * PANEL_FACE_Y, saved.y, saved.y + saved.h - h),
+    w,
+    h,
+  };
 }
 
 export function camFor(
@@ -77,7 +96,7 @@ export function camFor(
     py >= saved.y &&
     py <= saved.y + saved.h
   ) {
-    return saved;
+    return panelInside(saved, px, py);
   }
   const h = face.h * size.height * PANEL_FACE_HEIGHTS;
   const w = h * STREAM_CAM_ASPECT;

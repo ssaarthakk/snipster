@@ -1,10 +1,11 @@
-// S11 final judge (product-plan §6): a separate, strict call scores each reviewed Short on a rubric
-// from its frames, words and title only (never the design's or the review's reasoning); code turns
-// the scores into post / hold / reject, with at most 4 posts per video.
+// S11 final judge (product-plan §6), a safety gate: a separate, strict call lists each reviewed
+// Short's failures from its frames, words and title only (never the design's or the review's
+// reasoning); code turns them into post / hold, with at most 4 posts per video. A held Short is
+// healed once: its failures go back to the editor (the review), and a new edit is judged again.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  DEFAULT_SETTINGS,
+  type CamBox,
   type EdlIntent,
   JudgeAnswerSchema,
   type Judgement,
@@ -24,7 +25,7 @@ import { reviewDir } from '../review/images.ts';
 import { capPosts, judgementOf } from '../review/verdict.ts';
 import type { WorkerContext } from '../worker.ts';
 import { freshLog, LLM_SETTINGS, promptParams } from './discover.ts';
-import { finalIntent } from './review.ts';
+import { finalIntent, REVIEW_INPUTS, reviewer } from './review.ts';
 import { SHORTS_LISTS } from './shorts.ts';
 
 // The Short's words in playing order: the hook, then the segments.
@@ -113,36 +114,106 @@ async function judgeShort(ctx: WorkerContext, jobDir: string, source: Source, en
   );
 }
 
-// `llm` and `maxPosts` come from the app's settings: the model, and posts per video.
-export function judgeStep(
-  ctx: WorkerContext,
-  llm: StepModel = LLM_SETTINGS,
-  maxPosts: number = DEFAULT_SETTINGS.postsPerVideo,
-): Step {
+// The editor that heals held Shorts: the channel's cam box and the review's model.
+export type Heal = { readonly cam: CamBox | null; readonly llm: StepModel };
+
+type Judged = { readonly entry: ShortEntry; readonly judge: Judgement };
+// A Short the judge never saw (dropped earlier): capPosts skips it, so this never posts.
+const UNJUDGED: Judgement = { failures: [], summary: '', verdict: 'hold' };
+
+const failureText = (judge: Judgement) =>
+  judge.failures.map((f) => `${f.kind}: ${f.detail}`).join('\n');
+
+// A Short held for failures goes back to the editor once; if it was rendered anew, it is judged
+// again (`healed` when that passes). It stays as it was when the editor changed nothing.
+async function healer(ctx: WorkerContext, jobDir: string, source: Source, heal: Heal) {
+  const review = await reviewer(ctx, jobDir, heal.cam, heal.llm);
+  return async (held: Judged): Promise<Judged> => {
+    const redone = await review(held.entry, failureText(held.judge));
+    // One round: the editor passed it as it was, so there is nothing new to judge.
+    if ((redone.review?.rounds ?? 1) === 1 || redone.error !== null) {
+      return held;
+    }
+    const judge = await judgeShort(ctx, jobDir, source, redone);
+    return { entry: { ...redone, healed: judge.verdict === 'post' }, judge };
+  };
+}
+
+async function readSource(jobDir: string, llm: StepModel): Promise<Source> {
+  const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
+  const { words } = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
+  return { metadata, words, llm };
+}
+
+// Each Short's judgement in ranking order, the cap applied last (a healed Short can post).
+async function writeJudged(jobDir: string, judged: readonly Judged[], maxPosts: number) {
+  const capped = capPosts(
+    judged.map((j) => (j.entry.error === null ? j.judge : null)),
+    maxPosts,
+  );
+  const shorts = judged.map(({ entry }, i) => {
+    const judge = capped[i];
+    return judge ? { ...entry, judge } : entry;
+  });
+  await writeJson(join(jobDir, SHORTS_LISTS.judged), { shorts });
+}
+
+export type JudgeOptions = {
+  // From the app's settings: the judge's model, and posts per video.
+  readonly llm: StepModel;
+  readonly maxPosts: number;
+  // How held Shorts are healed (null: they stay held as judged).
+  readonly heal: Heal | null;
+};
+
+export function judgeStep(ctx: WorkerContext, options: JudgeOptions): Step {
+  const { llm, maxPosts, heal } = options;
   return {
     name: 'judge',
-    version: 1,
-    params: { ...promptParams(['judge-system', 'judge'], llm), maxPosts },
-    inputs: [SHORTS_LISTS.reviewed, 'metadata.json', 'transcript.json'],
+    // 2: held Shorts are healed once.
+    version: 2,
+    params: { ...promptParams(['judge-system', 'judge'], llm), maxPosts, heal },
+    inputs: [SHORTS_LISTS.reviewed, 'transcript.json', ...REVIEW_INPUTS],
     outputs: [SHORTS_LISTS.judged],
     run: async (jobDir) => {
       const { shorts } = await readJson(join(jobDir, SHORTS_LISTS.reviewed), ShortsSchema);
-      const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
-      const { words } = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
-      const judgements: (Judgement | null)[] = [];
+      const source = await readSource(jobDir, llm);
+      const healShort = heal ? await healer(ctx, jobDir, source, heal) : null;
+      const judged: Judged[] = [];
       for (const entry of shorts) {
-        judgements.push(
-          entry.error === null
-            ? await judgeShort(ctx, jobDir, { metadata, words, llm }, entry)
-            : null,
-        );
+        if (entry.error !== null) {
+          judged.push({ entry, judge: UNJUDGED });
+          continue;
+        }
+        const first = { entry, judge: await judgeShort(ctx, jobDir, source, entry) };
+        const held = first.judge.verdict === 'hold' && healShort;
+        judged.push(held ? await healShort(first) : first);
       }
-      const capped = capPosts(judgements, maxPosts);
-      const judged = shorts.map((entry, i) => {
-        const judge = capped[i];
-        return judge ? { ...entry, judge } : entry;
-      });
-      await writeJson(join(jobDir, SHORTS_LISTS.judged), { shorts: judged });
+      await writeJudged(jobDir, judged, maxPosts);
     },
   };
+}
+
+// "Fix & recheck" on a Short the safety check held: heal it once now, and write the job's
+// judged.json again (the cap included). Returns the Short's new judgement.
+export async function healHeld(
+  ctx: WorkerContext,
+  jobDir: string,
+  nn: string,
+  options: JudgeOptions & { readonly heal: Heal },
+): Promise<Judgement> {
+  const { shorts } = await readJson(join(jobDir, SHORTS_LISTS.judged), ShortsSchema);
+  const heal = await healer(ctx, jobDir, await readSource(jobDir, options.llm), options.heal);
+  const judged: Judged[] = [];
+  for (const entry of shorts) {
+    const judge = entry.judge ?? UNJUDGED;
+    const held = entry.nn === nn && entry.error === null && judge.failures.length > 0;
+    judged.push(held ? await heal({ entry, judge }) : { entry, judge });
+  }
+  await writeJudged(jobDir, judged, options.maxPosts);
+  const found = judged.find((j) => j.entry.nn === nn);
+  if (!found) {
+    throw new Error(`Short ${nn} is not in ${SHORTS_LISTS.judged}`);
+  }
+  return found.judge;
 }

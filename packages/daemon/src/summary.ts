@@ -74,7 +74,7 @@ export async function summaryTick(deps: SummaryDeps): Promise<void> {
   const posted = new Set(posts.map((p) => `${p.jobId}/${p.nn}`));
   const shorts = [...(await gatherShorts(deps.db, deps.jobDir)).values()];
   const held = shorts.filter(
-    (s) => s.verdict === 'hold' && s.decision === null && !posted.has(`${s.jobId}/${s.nn}`),
+    (s) => s.gate === 'held' && s.decision === null && !posted.has(`${s.jobId}/${s.nn}`),
   ).length;
   raise(deps, 'summary', summaryText({ posts, held, now }));
 }

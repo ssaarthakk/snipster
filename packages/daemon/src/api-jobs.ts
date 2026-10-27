@@ -22,6 +22,7 @@ import {
   type Clip,
   CreateJobRequestSchema,
   DecisionRequestSchema,
+  gateOf,
   type Job,
   type JobLog,
   MediaSchema,
@@ -103,9 +104,10 @@ async function jobClips(deps: ApiDeps, job: Job, known: Known): Promise<Clip[]> 
     momentAtS: startOf(short.candidateId),
     streamTitle,
     videoDeleted: !existsSync(join(dir, shortFile(short.nn))),
-    verdict: short.judge?.verdict ?? null,
+    gate: gateOf(short.judge),
     failures: short.judge?.failures ?? [],
     decision: known.decisions.get(`${job.id}/${short.nn}`) ?? null,
+    healing: deps.healing(job.id, short.nn),
     post: known.posts.get(`${job.id}/${short.nn}`) ?? null,
     driveLink: known.drive.get(`${job.id}/${short.nn}`)?.link ?? null,
   }));
@@ -122,6 +124,27 @@ export const listClips: Handler = async (deps) => {
   };
   const perJob = await Promise.all(listJobs(deps.db).map((job) => jobClips(deps, job, known)));
   return ok({ clips: perJob.flat() });
+};
+
+// Fix & recheck: only a Short the safety check held for a failure, that you haven't decided on,
+// whose source video is still on disk (the heal renders it again).
+export const healClip: Handler = async (deps, _body, [jobId = '', nn = '']) => {
+  if (!jobExists(deps.db, jobId)) {
+    return error(404, 'unknown job');
+  }
+  const job = getJob(deps.db, jobId);
+  const short = ((await latestShorts(jobDirIn(deps, job))) ?? []).find((s) => s.nn === nn);
+  if (!short || gateOf(short.judge) !== 'held') {
+    return error(409, 'only a Short the safety check held can be fixed');
+  }
+  if (job.freedAt) {
+    return error(409, 'its source video was already deleted to free space');
+  }
+  if (listDecisions(deps.db).has(`${jobId}/${nn}`)) {
+    return error(409, 'you already decided on this Short');
+  }
+  deps.heal(job, nn);
+  return ok(null, 202);
 };
 
 // Cleared or rejected: a post that isn't uploaded yet (or was cancelled) goes, so the Short is back

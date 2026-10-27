@@ -162,6 +162,9 @@ export const ShortsSchema = z.object({
       // Set by the review step (shorts/reviewed.json) and the judge step (shorts/judged.json).
       review: ReviewNoteSchema.optional(),
       judge: JudgementSchema.optional(),
+      // The safety check held it, its failures went back to the editor, and the edit it got then
+      // passed (judge then holds the second judgement).
+      healed: z.boolean().optional(),
     }),
   ),
 });

@@ -1,6 +1,12 @@
 // Types and helpers shared by the API's route files.
 import type { DatabaseSync } from 'node:sqlite';
-import { type CheckResult, parseJson, type Settings, type SetupState } from '@snipster/shared';
+import {
+  type CheckResult,
+  type Job,
+  parseJson,
+  type Settings,
+  type SetupState,
+} from '@snipster/shared';
 
 export type ApiDeps = {
   readonly db: DatabaseSync;
@@ -26,6 +32,10 @@ export type ApiDeps = {
   readonly settingsSaved: (settings: Settings) => void;
   // Learn now (Stats screen): starts learning a niche's style; the result arrives as an alert.
   readonly learn: (niche: string) => void;
+  // Fix & recheck (Review screen): heals a held Short in the background (heal.ts), and whether one
+  // is being healed now.
+  readonly heal: (job: Job, nn: string) => void;
+  readonly healing: (jobId: string, nn: string) => boolean;
   // First-run setup of the installed app (Phase 12): how it's going, and trying it again.
   readonly setup: { readonly state: () => SetupState; readonly retry: () => void };
 };

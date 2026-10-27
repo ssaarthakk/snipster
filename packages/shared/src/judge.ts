@@ -25,3 +25,22 @@ export const ReviewNoteSchema = z.object({
 
 export const JudgementSchema = JudgeAnswerSchema.extend({ verdict: z.enum(VERDICTS) });
 export type Judgement = z.infer<typeof JudgementSchema>;
+
+// Where the gate leaves a Short: cleared (posts on its own), extra (cleared, but past the video's
+// posts cap: it posts on its own after the others; `capPosts` stores it as a hold without
+// failures), or held (a failure: you decide). null: not judged.
+export const GATES = ['cleared', 'extra', 'held'] as const;
+export type Gate = (typeof GATES)[number];
+
+export function gateOf(judge: Judgement | null | undefined): Gate | null {
+  if (!judge) {
+    return null;
+  }
+  if (judge.verdict === 'post') {
+    return 'cleared';
+  }
+  return judge.failures.length ? 'held' : 'extra';
+}
+
+// Posts without your approval.
+export const autoPosts = (gate: Gate | null) => gate === 'cleared' || gate === 'extra';

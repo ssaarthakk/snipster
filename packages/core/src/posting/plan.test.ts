@@ -15,7 +15,7 @@ const short = (overrides: Partial<Candidate> = {}): Candidate => {
     sourceId: 's1',
     allowed: true,
     post: true,
-    verdict: 'post',
+    gate: 'cleared',
     decision: null,
     streamAt: '2026-10-02T00:00:00Z',
     spans: [{ start: n * 100, end: n * 100 + 30 }],
@@ -77,12 +77,18 @@ describe('planPosts', () => {
 
   it('posts only what the gate passed or you approved, never what you rejected', () => {
     const shorts = [
-      short({ verdict: 'hold' }),
-      short({ verdict: 'hold', decision: 'approved', title: 'approved' }),
+      short({ gate: 'held' }),
+      short({ gate: 'held', decision: 'approved', title: 'approved' }),
       short({ decision: 'rejected' }),
-      short({ verdict: null }),
+      short({ gate: null }),
     ];
     expect(plan(shorts).map((p) => p.title)).toEqual(['approved']);
+  });
+
+  it('posts a Short past its video’s cap on its own, after every other Short', () => {
+    const extra = short({ gate: 'extra', title: 'extra', streamAt: '2026-12-01T00:00:00.000Z' });
+    const titles = plan([extra, short({ title: 'older' })]).map((p) => p.title);
+    expect(titles).toEqual(['older', 'extra']);
   });
 
   it('never posts from a source with posting off, even when you approved it', () => {

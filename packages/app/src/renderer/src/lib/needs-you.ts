@@ -1,5 +1,5 @@
 // Home's "Needs you" list: the few things Snipster can't do on its own.
-import type { Channel, Clip, Job, Post } from '@snipster/shared';
+import { autoPosts, type Channel, type Clip, type Job, type Post } from '@snipster/shared';
 import { stepLabel } from './phases.ts';
 
 export type NeedsYouRow = {
@@ -10,10 +10,10 @@ export type NeedsYouRow = {
   readonly detail: string;
 };
 
-// A Short waits for you until you decide on it, unless it was already scheduled (the safety check
-// passed it and autonomous posting took it).
-export const needsReview = (clip: Pick<Clip, 'decision' | 'post'>) =>
-  clip.decision === null && clip.post === null;
+// A Short waits for you until you decide on it, unless the safety check cleared it (it posts on its
+// own) or it was already scheduled.
+export const needsReview = (clip: Pick<Clip, 'decision' | 'post' | 'gate'>) =>
+  clip.decision === null && clip.post === null && !autoPosts(clip.gate);
 
 function reviewRow(clips: readonly Clip[]): NeedsYouRow[] {
   const waiting = clips.filter(needsReview);
@@ -21,7 +21,7 @@ function reviewRow(clips: readonly Clip[]): NeedsYouRow[] {
     return [];
   }
   const minutes = Math.max(1, Math.round(waiting.reduce((s, c) => s + c.durationS, 0) / 60));
-  const held = waiting.filter((c) => c.verdict === 'hold').length;
+  const held = waiting.filter((c) => c.gate === 'held').length;
   const heldText = held ? ` ${held} ${held === 1 ? 'was' : 'were'} held by the safety check.` : '';
   const shorts = waiting.length === 1 ? 'Short' : 'Shorts';
   return [

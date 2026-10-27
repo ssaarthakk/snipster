@@ -20,6 +20,8 @@ const deps = (): ApiDeps => ({
   connectDrive: async () => 'https://accounts.google.com/x?drive',
   settingsSaved: () => {},
   learn: () => {},
+  heal: () => {},
+  healing: () => false,
   setup: { state: () => SETUP_READY, retry: () => {} },
 });
 

@@ -92,9 +92,6 @@ function PlayerView({ clips, index, pick, act, review }: ViewProps) {
   if (!clip) {
     return null;
   }
-  const cleared = clips.filter((c) => c.verdict === 'post');
-  const approveCleared = () =>
-    void review.decide(cleared, 'approved', `Approved ${cleared.length} cleared Shorts`);
   return (
     <>
       <div className="flex items-start gap-10 max-[1100px]:gap-7">
@@ -104,14 +101,12 @@ function PlayerView({ clips, index, pick, act, review }: ViewProps) {
           position={`${index + 1} of ${clips.length}`}
           channel={channelOf(clip)}
           postsText={textFor(clip)}
-          cleared={cleared.length}
           canUndo={review.canUndo}
           actions={{
             approve: () => act('approve'),
             reject: () => act('reject'),
             undo: () => act('undo'),
             open: () => act('open'),
-            approveCleared,
           }}
         />
       </div>

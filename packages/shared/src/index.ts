@@ -79,10 +79,25 @@ export {
   stepCostS,
   timeLeftS,
 } from './estimate.ts';
+export {
+  type Area,
+  type FramingAnswer,
+  type FramingFile,
+  FramingFileSchema,
+  type FramingScene,
+  framingAnswerSchema,
+  GRID_COLUMNS,
+  GRID_ROWS,
+  rangeArea,
+} from './framing.ts';
 export { CANCEL_STEP, type Job, JobSchema, type Status, type StepState } from './job.ts';
 export {
+  autoPosts,
   FAILURES,
   type Failure,
+  GATES,
+  type Gate,
+  gateOf,
   type JudgeAnswer,
   JudgeAnswerSchema,
   type Judgement,

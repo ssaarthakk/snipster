@@ -119,6 +119,9 @@ export function daemonCalls(launch: Launch): DaemonCalls {
     decide: async (jobId, nn, decision) => {
       await call('POST', `/clips/${jobId}/${nn}`, { decision });
     },
+    healClip: async (jobId, nn) => {
+      await call('POST', `/clips/${jobId}/${nn}/heal`);
+    },
     settings: async () => SettingsSchema.parse(await call('GET', '/settings')),
     saveSettings: async (settings) =>
       SettingsSchema.parse(await call('PUT', '/settings', settings)),

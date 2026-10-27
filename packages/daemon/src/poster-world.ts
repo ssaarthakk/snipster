@@ -90,7 +90,12 @@ export async function world(http = youtube({}).http, now = NOW) {
     candidateId: `c${nn}`,
     error: null,
     title: `Short ${nn}`,
-    judge: { failures: [], summary: 's', verdict },
+    // A hold without failures is past the video's cap and posts on its own (gateOf).
+    judge: {
+      failures: verdict === 'hold' ? [{ kind: 'framing', detail: 'cut off' }] : [],
+      summary: 's',
+      verdict,
+    },
   });
   await writeFile(
     join(dir, 'shorts', 'judged.json'),

@@ -164,3 +164,36 @@ describe('frameFor with a facecam scan of the Short', () => {
     expect(frameFor(withScan, piece).layout).toBe('stream');
   });
 });
+
+describe('frameFor with the framing director', () => {
+  // Bottom-left avatar (cells A6:C9) and the action right of the middle (cells H2:K6), for 0–10 s.
+  const scene = {
+    srcStart: 0,
+    srcEnd: 10,
+    cam: { x: 0, y: 5 / 9, w: 3 / 16, h: 4 / 9 },
+    action: { x: 7 / 16, y: 1 / 9, w: 4 / 16, h: 5 / 9 },
+  };
+
+  it('puts the named cam in a panel that holds it, and the content crop on the action', () => {
+    const { layout, crops } = frameFor({ ...frame([]), scenes: [scene] }, piece);
+    expect(layout).toBe('stream');
+    const [content, cam] = crops;
+    // The action's center is x 1080; the content crop is centered there.
+    expect((content?.x ?? 0) + (content?.w ?? 0) / 2).toBeCloseTo(1080, -1);
+    // The cam cells span x 0–360 and y 600–1080; the panel holds them.
+    expect(cam?.x).toBeLessThanOrEqual(2);
+    expect((cam?.w ?? 0) >= 360 && (cam?.y ?? 0) <= 602).toBe(true);
+  });
+
+  it('crops the action full height when no cam is on screen', () => {
+    const noCam = { ...scene, cam: null };
+    const { layout, crops } = frameFor({ ...frame([]), scenes: [noCam] }, piece);
+    expect(layout).toBe('single');
+    expect((crops[0]?.x ?? 0) + (crops[0]?.w ?? 0) / 2).toBeCloseTo(1080, -1);
+  });
+
+  it('keeps the usual framing outside the director’s scenes', () => {
+    const later = { ...scene, srcStart: 20, srcEnd: 30 };
+    expect(frameFor({ ...frame([]), scenes: [later] }, piece).layout).toBe('fallback');
+  });
+});

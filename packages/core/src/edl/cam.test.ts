@@ -76,9 +76,26 @@ describe('camFor', () => {
     expect(camFor(rare, piece, null, SIZE)).toBeNull();
   });
 
-  it('uses the saved cam box as drawn when the face is inside it', () => {
+  it('keeps the panel inside the saved cam box when the face is inside it', () => {
     const saved = { x: 0, y: 180, w: 420, h: 340 };
-    expect(camFor(gta, piece, saved, SIZE)).toEqual(saved);
+    const cam = camFor(gta, piece, saved, SIZE) ?? NO_BOX;
+    expect(cam.x).toBeGreaterThanOrEqual(saved.x);
+    expect(cam.x + cam.w).toBeLessThanOrEqual(saved.x + saved.w + 0.001);
+    expect(cam.y + cam.h).toBeLessThanOrEqual(saved.y + saved.h + 0.001);
+  });
+
+  it('centers the panel on the face in a saved box drawn wider than the panel', () => {
+    // xQc's GTA face is centered at x 0.127 (244 px); the box runs from 0 to 900 px wide.
+    const wide = { x: 0, y: 200, w: 900, h: 340 };
+    const cam = camFor(gta, piece, wide, SIZE) ?? NO_BOX;
+    expect(cam.x + cam.w / 2).toBeCloseTo((GTA_FACE.x + GTA_FACE.w / 2) * SIZE.width, 0);
+  });
+
+  it('gives every piece of the Short the same panel for one cam', () => {
+    // The face drifts a little from sample to sample.
+    const drifting = scan(0, 30, (i) => [{ ...GTA_FACE, x: GTA_FACE.x + (i % 5) * 0.004 }]);
+    const first = camFor(drifting, { srcStart: 2, srcEnd: 5 }, null, SIZE);
+    expect(camFor(drifting, { srcStart: 20, srcEnd: 23 }, null, SIZE)).toEqual(first);
   });
 
   it('follows the face when the cam moved away from the saved box', () => {

@@ -9,6 +9,8 @@ import {
   type EdlIntent,
   EdlIntentSchema,
   FacesSchema,
+  FramingFileSchema,
+  type FramingScene,
   type RenderEdl,
   RenderEdlSchema,
   type ShortEntry,
@@ -17,10 +19,12 @@ import {
   ShotsSchema,
   SourceInfoSchema,
   SpeakerMapSchema,
+  type StepModel,
   TranscriptSchema,
 } from '@snipster/shared';
 import { type CompileInput, compileIntent } from '../edl/compile.ts';
 import { EdlError } from '../errors.ts';
+import { directFraming, framingFile } from '../framing/director.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
 import { locate } from '../media/sections.ts';
@@ -144,32 +148,78 @@ export async function renderShort(ctx: WorkerContext, jobDir: string, nn: string
 
 type Rendered = { readonly durationS: number } | { readonly error: string };
 
-// The first compile gives the Short's source spans; they are scanned for the streamer's facecam,
-// and the Short is compiled again with what the scan found (a VTuber avatar keeps its box).
-async function compileWithCams(
+// With no cam box drawn and the scan finding no cam for this much of the Short, it would mostly be
+// the blurred full frame: the framing director is asked first.
+const MOSTLY_FALLBACK = 0.5;
+const fallbackShare = (edl: RenderEdl) =>
+  edl.pieces
+    .filter((p) => p.layout === 'fallback')
+    .reduce((sum, p) => sum + p.srcEnd - p.srcStart, 0) / Math.max(edl.durationS, 1);
+
+// The director's model (null: never ask it) and what a check found wrong with the framing.
+type Ask = { readonly director: StepModel | null; readonly feedback: string | null };
+
+// Feedback always asks the director again; otherwise an earlier answer is reused (a word fix keeps
+// mostly the same scenes), or it is asked when the Short would be mostly the blurred full frame.
+async function directedScenes(
   ctx: WorkerContext,
   jobDir: string,
-  nn: string,
-  input: CompileInput,
+  input: CompileInput & { readonly nn: string; readonly edl: RenderEdl },
+  { director, feedback }: Ask,
+): Promise<FramingScene[] | null> {
+  const saved = join(jobDir, framingFile(input.nn));
+  if (feedback === null && existsSync(saved)) {
+    return (await readJson(saved, FramingFileSchema)).scenes;
+  }
+  const first = !input.frame.streamCam && fallbackShare(input.edl) >= MOSTLY_FALLBACK;
+  if (!director || (feedback === null && !first)) {
+    return null;
+  }
+  const { nn, edl, shots } = input;
+  return directFraming(ctx, jobDir, { nn, edl, shots, feedback, llm: director });
+}
+
+// The first compile gives the Short's source spans; they are scanned for the streamer's facecam
+// (a VTuber avatar keeps its box), and the Short is compiled again with what the scan found and,
+// when asked, the framing director's scenes.
+async function compileFramed(
+  ctx: WorkerContext,
+  jobDir: string,
+  input: CompileInput & { readonly nn: string },
+  ask: Ask,
 ): Promise<RenderEdl> {
   const draft = compileIntent(input);
-  if (input.frame.streamAvatar) {
-    return draft;
-  }
   const spans = draft.inputs.map((i) => ({ start: i.srcStart, end: i.srcEnd }));
-  const camSamples = await scanCams(ctx, jobDir, nn, spans);
-  return compileIntent({ ...input, frame: { ...input.frame, camSamples } });
+  const camSamples = input.frame.streamAvatar ? [] : await scanCams(ctx, jobDir, input.nn, spans);
+  const scanned = { ...input, frame: { ...input.frame, camSamples } };
+  const edl = camSamples.length ? compileIntent(scanned) : draft;
+  const scenes = await directedScenes(ctx, jobDir, { ...scanned, edl }, ask);
+  return scenes ? compileIntent({ ...scanned, frame: { ...scanned.frame, scenes } }) : edl;
 }
 
 // Compiles and renders one job's Shorts: the render step, and the review step's fixes. A Short
 // that compiles to an unusable edit, or whose VTuber avatar is away from its box, is skipped.
-export async function shortRenderer(ctx: WorkerContext, jobDir: string, cam: CamBox | null) {
+export async function shortRenderer(
+  ctx: WorkerContext,
+  jobDir: string,
+  cam: CamBox | null,
+  director: StepModel | null,
+) {
   await installFont(jobDir);
   const input = await loadFrame(jobDir, cam);
   let avatarAway: Awaited<ReturnType<typeof avatarChecker>> | undefined;
-  return async (nn: string, intent: EdlIntent): Promise<Rendered> => {
+  return async (
+    nn: string,
+    intent: EdlIntent,
+    feedback: string | null = null,
+  ): Promise<Rendered> => {
     try {
-      const edl = await compileWithCams(ctx, jobDir, nn, { ...input, intent });
+      const edl = await compileFramed(
+        ctx,
+        jobDir,
+        { ...input, intent, nn },
+        { director, feedback },
+      );
       if (cam?.avatar) {
         avatarAway ??= await avatarChecker(ctx, jobDir, cam);
         if (await avatarAway(edl.pieces)) {
@@ -187,12 +237,19 @@ export async function shortRenderer(ctx: WorkerContext, jobDir: string, cam: Cam
   };
 }
 
-export function renderStep(ctx: WorkerContext, cam: CamBox | null, mode: VideoMode = 'full'): Step {
+// `director`: the framing director's model (the review's), or null to never ask it.
+export function renderStep(
+  ctx: WorkerContext,
+  cam: CamBox | null,
+  mode: VideoMode = 'full',
+  director: StepModel | null = null,
+): Step {
   return {
     name: 'render',
     // 17: the facecam is found per piece (camfind); the saved box is only a hint.
-    version: 17,
-    params: { font: CAPTION_FONT, cam },
+    // 18: steady layouts (edl/steady.ts) and the cam panel centered on the face.
+    version: 18,
+    params: { font: CAPTION_FONT, cam, director },
     inputs: [
       'shorts/index.json',
       ...videoInputs(mode),
@@ -206,11 +263,12 @@ export function renderStep(ctx: WorkerContext, cam: CamBox | null, mode: VideoMo
     outputs: [SHORTS_LISTS.rendered],
     run: async (jobDir) => {
       const { shorts } = await readJson(join(jobDir, 'shorts', 'index.json'), ShortsSchema);
-      const render = await shortRenderer(ctx, jobDir, cam);
+      const render = await shortRenderer(ctx, jobDir, cam, director);
       const rendered: Shorts['shorts'] = [];
       for (const entry of shorts.filter((s) => s.error === null)) {
         const intent = await readJson(join(jobDir, intentFile(entry.nn)), EdlIntentSchema);
         await rm(join(jobDir, fixFile(entry.nn)), { force: true });
+        await rm(join(jobDir, framingFile(entry.nn)), { force: true });
         rendered.push({ ...entry, ...(await render(entry.nn, intent)) });
       }
       await writeJson(join(jobDir, SHORTS_LISTS.rendered), { shorts: rendered });

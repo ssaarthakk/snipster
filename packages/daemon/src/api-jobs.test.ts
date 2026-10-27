@@ -30,13 +30,13 @@ describe('clips', () => {
         nn: '01',
         title: 'Short 01',
         sourceName: 'CaseOh',
-        verdict: 'post',
+        gate: 'cleared',
         failures: [],
         decision: 'approved',
       }),
       expect.objectContaining({
         nn: '02',
-        verdict: 'hold',
+        gate: 'held',
         failures: [{ kind: 'ending', detail: 'cut off' }],
         decision: null,
       }),
@@ -153,6 +153,22 @@ describe('clips', () => {
     const d = deps();
     const bad = await call(d, 'POST', '/clips/j1/01', { decision: 'maybe' });
     expect(bad.status).toBe(400);
+  });
+});
+
+describe('Fix & recheck', () => {
+  it('heals a held Short in the background and refuses a cleared or decided one', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
+      .body as { id: string };
+    await finishedJob(d, 'https://youtu.be/v1');
+    expect((await call(d, 'POST', `/clips/${job.id}/02/heal`)).status).toBe(202);
+    expect(d.healed).toEqual([`${job.id}/02`]);
+    expect((await call(d, 'POST', `/clips/${job.id}/01/heal`)).status).toBe(409);
+    await call(d, 'POST', `/clips/${job.id}/02`, { decision: 'rejected' });
+    expect((await call(d, 'POST', `/clips/${job.id}/02/heal`)).status).toBe(409);
+    expect(d.healed).toHaveLength(1);
   });
 });
 

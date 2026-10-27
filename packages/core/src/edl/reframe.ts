@@ -1,6 +1,15 @@
 // Default vertical framing per piece (product-plan §9). Pure; face boxes arrive normalized (0..1)
-// and crops leave in source pixels. Claude never picks crops (ADR-0004).
-import type { Box, CamScan, Faces, FaceTrack, Layout, SpeakerMap } from '@snipster/shared';
+// and crops leave in source pixels. Claude never picks crops (ADR-0004); the framing director only
+// names grid cells (the cam, the action), and the crops are built here.
+import type {
+  Box,
+  CamScan,
+  Faces,
+  FaceTrack,
+  FramingScene,
+  Layout,
+  SpeakerMap,
+} from '@snipster/shared';
 import { camFor, medianBox, type Norm, STREAM_CAM_ASPECT } from './cam.ts';
 
 const SPLIT_ASPECT = 1080 / 960;
@@ -31,6 +40,8 @@ export type Frame = {
   // where none was found. Empty for a VTuber avatar (anime faces are not detected) and before the
   // Short's spans are known.
   readonly camSamples: CamScan['samples'];
+  // The framing director's scenes (shorts/NN.framing.json), when it ran: they come first.
+  readonly scenes?: readonly FramingScene[];
 };
 export type Framing = {
   readonly layout: Layout;
@@ -125,9 +136,9 @@ function contentCenterX(frame: Frame, cam: Box): number {
   return cam.x + cam.w / 2 > frame.width / 2 ? cam.x / 2 : (camRight + frame.width) / 2;
 }
 
-function streamFraming(frame: Frame, cam: Box): Framing {
+function streamFraming(frame: Frame, cam: Box, contentX = contentCenterX(frame, cam)): Framing {
   const content = fitCrop(frame, {
-    cx: contentCenterX(frame, cam),
+    cx: contentX,
     cy: frame.height / 2,
     aspect: STREAM_CONTENT_ASPECT,
     maxH: frame.height,
@@ -188,7 +199,30 @@ function nearbyFace(frame: Frame, piece: PieceSpan): Norm | null {
   return boxes.sort((a, b) => b.w * b.h - a.w * a.h)[0] ?? null;
 }
 
+// The director's cam and action for a piece: a cam panel that holds all of the named cells, the
+// content crop centered on the action; with no cam on screen, a full-height crop of the action.
+function directed(frame: Frame, piece: PieceSpan): Framing | null {
+  const middle = (piece.srcStart + piece.srcEnd) / 2;
+  const scene = frame.scenes?.find((s) => middle >= s.srcStart && middle <= s.srcEnd);
+  const actionX = scene?.action ? centerX(frame, scene.action) : undefined;
+  const cam = scene?.cam;
+  if (cam) {
+    const panel = fitCrop(frame, {
+      cx: centerX(frame, cam),
+      cy: (cam.y + cam.h / 2) * frame.height,
+      aspect: STREAM_CAM_ASPECT,
+      maxH: Math.max(cam.h * frame.height, (cam.w * frame.width) / STREAM_CAM_ASPECT),
+    });
+    return streamFraming(frame, panel, actionX);
+  }
+  return actionX === undefined ? null : framing('single', [fullCrop(frame, actionX)]);
+}
+
 export function frameFor(frame: Frame, piece: PieceSpan): Framing {
+  const chosen = directed(frame, piece);
+  if (chosen) {
+    return chosen;
+  }
   const mapped = new Map(frame.speakers.tracks.map((t) => [t.trackId, t.speaker]));
   const visible = frame.faces.tracks
     .flatMap((track) => {

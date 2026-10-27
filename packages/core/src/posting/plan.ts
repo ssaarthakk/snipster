@@ -1,11 +1,12 @@
 // Which Short goes out when (product-plan §6 S12, Phase 7). Pure: the daemon gathers the finished
 // Shorts and the existing posts, this fills each connected channel's free slots for today and
 // tomorrow. Rules:
-// - postable: the gate said post (or you approved it), you didn't reject it, its source is still
+// - postable: the gate cleared it (or you approved it), you didn't reject it, its source is still
 //   allowed and has posting on, and its niche's channel is connected;
 // - never twice, and never a Short overlapping a posted one from the same stream by > 30%;
-// - the freshest stream first, at most 2 from one source in a row when another source has one.
-import type { Decision, PostState } from '@snipster/shared';
+// - the freshest stream first, at most 2 from one source in a row when another source has one;
+//   Shorts past their video's posts cap (gate `extra`) only after every other one.
+import { autoPosts, type Decision, type Gate, type PostState } from '@snipster/shared';
 import { addDays, localDate, localToUtc } from './time.ts';
 
 type Span = { readonly start: number; readonly end: number };
@@ -18,7 +19,7 @@ export type Candidate = {
   readonly allowed: boolean;
   // The source's "Post to YouTube" switch (off: marketing samples).
   readonly post: boolean;
-  readonly verdict: 'post' | 'hold' | null;
+  readonly gate: Gate | null;
   readonly decision: Decision | null;
   // When the stream happened (ISO); fresher streams go first.
   readonly streamAt: string;
@@ -73,7 +74,7 @@ const postable = (c: Candidate, input: PlanInput) =>
   c.post &&
   input.channels.has(c.niche) &&
   c.decision !== 'rejected' &&
-  (c.decision === 'approved' || c.verdict === 'post');
+  (c.decision === 'approved' || autoPosts(c.gate));
 
 type SlotInput = Pick<PlanInput, 'slots' | 'now' | 'tz' | 'days'>;
 
@@ -117,7 +118,12 @@ export function planPosts(input: PlanInput): Planned[] {
   const queue = input.candidates
     .filter((c) => postable(c, input))
     .filter((c) => !input.existing.some((p) => p.jobId === c.jobId && p.nn === c.nn))
-    .sort((a, b) => b.streamAt.localeCompare(a.streamAt) || a.nn.localeCompare(b.nn));
+    .sort(
+      (a, b) =>
+        Number(a.gate === 'extra') - Number(b.gate === 'extra') ||
+        b.streamAt.localeCompare(a.streamAt) ||
+        a.nn.localeCompare(b.nn),
+    );
   const planned: Planned[] = [];
   for (const slotAt of upcomingSlots(input)) {
     for (const niche of input.channels) {

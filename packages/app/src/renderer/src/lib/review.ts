@@ -1,17 +1,20 @@
 // The Review screen's pure parts: which tab a Short is in, and when it would post if approved.
-import type { Clip, Post } from '@snipster/shared';
+import { autoPosts, type Clip, type Post } from '@snipster/shared';
 import { dayLabel, timeOf } from './dates.ts';
 import { needsReview } from './needs-you.ts';
 
 export type Tab = 'review' | 'approved' | 'rejected';
 
-// Approved: by you, or by the safety check (already scheduled).
-export function inTab(clip: Pick<Clip, 'decision' | 'post'>, tab: Tab): boolean {
+// Approved: by you, or by the safety check (scheduled, or waiting for a slot).
+export function inTab(clip: Pick<Clip, 'decision' | 'post' | 'gate'>, tab: Tab): boolean {
   if (tab === 'review') {
     return needsReview(clip);
   }
   if (tab === 'approved') {
-    return clip.decision === 'approved' || (clip.decision === null && clip.post !== null);
+    return (
+      clip.decision === 'approved' ||
+      (clip.decision === null && (clip.post !== null || autoPosts(clip.gate)))
+    );
   }
   return clip.decision === 'rejected';
 }

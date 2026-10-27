@@ -1,5 +1,7 @@
 // S10 visual review (product-plan §6): Claude looks at frames of each finished Short and passes it,
-// fixes the edit (a revised intent: word indices, re-rendered and reviewed once more) or drops it.
+// fixes the edit (a revised intent: word indices), has it reframed (the framing director, from its
+// issues) or drops it. A fixed or reframed Short is re-rendered and reviewed again. The same editor
+// heals a Short the safety check held, from the check's failures (judge.ts).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -31,7 +33,7 @@ import {
 } from './discover.ts';
 import { edlFile, fixFile, SHORTS_LISTS, shortRenderer } from './shorts.ts';
 
-const MAX_ROUNDS = 2;
+const MAX_ROUNDS = 3;
 
 // The edit a finished Short was rendered from: the review's fix, or the design.
 export async function finalIntent(jobDir: string, nn: string): Promise<EdlIntent> {
@@ -45,7 +47,11 @@ async function reviewAsker(ctx: WorkerContext, jobDir: string, llm: StepModel) {
   const { title } = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
   const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
   const { words, around } = await momentWords(jobDir);
-  return async (entry: ShortEntry, intent: EdlIntent, round: number, logPath: string) => {
+  return async (
+    entry: ShortEntry,
+    intent: EdlIntent,
+    { round, logPath, feedback }: { round: number; logPath: string; feedback: string | null },
+  ) => {
     const candidate = candidates.find((c) => c.id === entry.candidateId);
     if (!candidate) {
       throw new Error(`Short ${entry.nn}: candidate ${entry.candidateId} is not in merged.json`);
@@ -62,7 +68,8 @@ async function reviewAsker(ctx: WorkerContext, jobDir: string, llm: StepModel) {
           nn: entry.nn,
           shortTitle: intent.meta.title,
           durationS: edl.durationS.toFixed(1),
-          round: round > 1 ? ' (second review, after your fix)' : '',
+          round: round > 1 ? ' (reviewed again, after your fix)' : '',
+          feedback: feedback ? `\nA final check found this wrong:\n${feedback}\n` : '',
           images: images.map((path) => `- ${path}`).join('\n'),
           intent: JSON.stringify(intent, null, 2),
           firstWord: moment.first,
@@ -78,36 +85,76 @@ async function reviewAsker(ctx: WorkerContext, jobDir: string, llm: StepModel) {
   };
 }
 
-// Round 1 reviews the render; a fix is rendered and reviewed once more; a second fix drops it.
-async function reviewer(ctx: WorkerContext, jobDir: string, cam: CamBox | null, llm: StepModel) {
+// What a reframe tells the framing director: the review's issues, else its reason.
+const framingFeedback = (issues: readonly { atS: number; problem: string }[], reason: string) =>
+  issues.length ? issues.map((i) => `${i.atS} s: ${i.problem}`).join('\n') : reason;
+
+type Answer = Awaited<ReturnType<Awaited<ReturnType<typeof reviewAsker>>>>;
+type Render = Awaited<ReturnType<typeof shortRenderer>>;
+
+// Renders the Short again as the answer asks: reframed (same words), or from the fixed intent.
+type Redo = { jobDir: string; nn: string; intent: EdlIntent; answer: Answer };
+
+async function rerender(render: Render, { jobDir, nn, intent, answer }: Redo) {
+  if (answer.verdict === 'reframe') {
+    const feedback = framingFeedback(answer.issues, answer.reason);
+    return { intent, rendered: await render(nn, intent, feedback) };
+  }
+  const fixed = answer.intent ?? intent;
+  await writeJson(join(jobDir, fixFile(nn)), fixed);
+  return { intent: fixed, rendered: await render(nn, fixed) };
+}
+
+// The answer ends the review: a pass, a drop, or no rounds left (a heal keeps the Short).
+const finished = (answer: Answer, round: number) =>
+  answer.verdict === 'pass' || answer.verdict === 'drop' || round === MAX_ROUNDS;
+const ending = (answer: Answer, healing: boolean) =>
+  answer.verdict === 'pass' || healing ? {} : { error: `dropped in review: ${answer.reason}` };
+
+// Round 1 reviews the render; a fix or reframe is rendered and reviewed again; a Short still not
+// passing after the last round is dropped. With `feedback` (a heal), it is never dropped: the
+// latest render stays for the safety check to judge again.
+export async function reviewer(
+  ctx: WorkerContext,
+  jobDir: string,
+  cam: CamBox | null,
+  llm: StepModel,
+) {
   const ask = await reviewAsker(ctx, jobDir, llm);
-  let render: Awaited<ReturnType<typeof shortRenderer>> | undefined;
-  return async (entry: ShortEntry): Promise<ShortEntry> => {
-    const logPath = await freshLog(jobDir, `review-${entry.nn}`);
+  let render: Render | undefined;
+  return async (entry: ShortEntry, feedback: string | null = null): Promise<ShortEntry> => {
+    const healing = feedback !== null;
+    const logPath = await freshLog(jobDir, `review-${entry.nn}${healing ? '-heal' : ''}`);
     let intent = await finalIntent(jobDir, entry.nn);
     let current = entry;
-    const issues: string[] = [];
+    const issues: string[] = [...(entry.review?.issues ?? [])];
     for (let round = 1; ; round++) {
-      const answer = await ask(current, intent, round, logPath);
+      // The check's feedback is for the first look; later rounds review the new render.
+      const said = round === 1 ? feedback : null;
+      const answer = await ask(current, intent, { round, logPath, feedback: said });
       issues.push(...answer.issues.map((i) => `round ${round}, ${i.atS} s: ${i.problem}`));
       const review = { rounds: round, issues };
-      if (answer.verdict === 'pass') {
-        return { ...current, review };
+      if (finished(answer, round)) {
+        return { ...current, ...ending(answer, healing), review };
       }
-      if (answer.verdict === 'drop' || !answer.intent || round === MAX_ROUNDS) {
-        return { ...current, error: `dropped in review: ${answer.reason}`, review };
-      }
-      intent = answer.intent;
-      await writeJson(join(jobDir, fixFile(entry.nn)), intent);
-      render ??= await shortRenderer(ctx, jobDir, cam);
-      const rendered = await render(entry.nn, intent);
-      current = { ...current, ...rendered, title: intent.meta.title, review };
-      if ('error' in rendered) {
+      render ??= await shortRenderer(ctx, jobDir, cam, llm);
+      const next = await rerender(render, { jobDir, nn: entry.nn, intent, answer });
+      intent = next.intent;
+      current = { ...current, ...next.rendered, title: intent.meta.title, review };
+      if ('error' in next.rendered) {
         return current;
       }
     }
   };
 }
+
+// What the review reads besides the Shorts list (the judge's heal reviews too).
+export const REVIEW_INPUTS = [
+  'metadata.json',
+  'merged.json',
+  candidatesFile('story'),
+  ...TAG_INPUT_FILES,
+];
 
 export function reviewStep(
   ctx: WorkerContext,
@@ -116,15 +163,10 @@ export function reviewStep(
 ): Step {
   return {
     name: 'review',
-    version: 1,
+    // 2: the reframe verdict (the framing director), 3 rounds.
+    version: 2,
     params: { ...promptParams(['review-system', 'review'], llm), rounds: MAX_ROUNDS, cam },
-    inputs: [
-      SHORTS_LISTS.rendered,
-      'metadata.json',
-      'merged.json',
-      candidatesFile('story'),
-      ...TAG_INPUT_FILES,
-    ],
+    inputs: [SHORTS_LISTS.rendered, ...REVIEW_INPUTS],
     outputs: [SHORTS_LISTS.reviewed],
     run: async (jobDir) => {
       const { shorts } = await readJson(join(jobDir, SHORTS_LISTS.rendered), ShortsSchema);

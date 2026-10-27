@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeJson } from '../json-file.ts';
 import type { Runner } from '../proc.ts';
 import type { Row } from '../test-transcript.ts';
+import { healHeld } from './judge.ts';
 import { finalIntent, reviewStep } from './review.ts';
 import { fakeClaude, jobWithAnalysis, stepContext } from './test-job.ts';
 
@@ -28,7 +29,7 @@ const intent = (to = 264) => ({
   why: 'Strong hook.',
 });
 
-const answer = (verdict: 'pass' | 'fix' | 'drop', fix: object | null = null) => ({
+const answer = (verdict: 'pass' | 'fix' | 'reframe' | 'drop', fix: object | null = null) => ({
   verdict,
   issues: verdict === 'pass' ? [] : [{ atS: 4.5, problem: 'the cam panel is empty' }],
   reason: `${verdict} reason`,
@@ -64,6 +65,10 @@ function runner(answers: unknown[]) {
   };
   return { run, prompts: claude.prompts, ffmpeg };
 }
+
+// A channel with its cam box drawn: the scan finds no face here, and a drawn box means the framing
+// director is only asked for a reframe.
+const CAM = { x: 0, y: 0.6, w: 0.2, h: 0.4 };
 
 let jobDir = '';
 beforeEach(async () => {
@@ -115,7 +120,7 @@ const reviewed = async () => {
 describe('reviewStep', () => {
   it('keeps a Short that passes and shows Claude its frames', async () => {
     const { run, prompts } = runner([answer('pass')]);
-    await reviewStep(stepContext(run), null).run(jobDir);
+    await reviewStep(stepContext(run), CAM).run(jobDir);
     expect(await reviewed()).toMatchObject({ error: null, review: { rounds: 1, issues: [] } });
     expect(prompts[0]).toContain(join(jobDir, 'shorts', 'review', '01', 'sheet.jpg'));
     expect(prompts[0]).toContain('a50{250}');
@@ -123,7 +128,7 @@ describe('reviewStep', () => {
 
   it('renders a fix and reviews it once more', async () => {
     const { run, ffmpeg } = runner([answer('fix', intent(259)), answer('pass')]);
-    await reviewStep(stepContext(run), null).run(jobDir);
+    await reviewStep(stepContext(run), CAM).run(jobDir);
     expect(await reviewed()).toMatchObject({ error: null, review: { rounds: 2 } });
     expect((await finalIntent(jobDir, '01')).segments).toEqual([{ from: 250, to: 259 }]);
     expect(ffmpeg.some((args) => args.includes('shorts/01.mp4'))).toBe(true);
@@ -132,29 +137,82 @@ describe('reviewStep', () => {
   it('asks again when a fix breaks the edit rules', async () => {
     const tooShort = intent(252);
     const { run, prompts } = runner([answer('fix', tooShort), answer('pass')]);
-    await reviewStep(stepContext(run), null).run(jobDir);
+    await reviewStep(stepContext(run), CAM).run(jobDir);
     expect(prompts[1]).toContain('keep them between 15 and 60 s');
     expect((await reviewed())?.error).toBeNull();
   });
 
   it('drops a Short whose problem no edit can fix', async () => {
     const { run } = runner([answer('drop')]);
-    await reviewStep(stepContext(run), null).run(jobDir);
+    await reviewStep(stepContext(run), CAM).run(jobDir);
     expect((await reviewed())?.error).toBe('dropped in review: drop reason');
   });
 
-  it('drops a Short that still needs a fix after the second round', async () => {
-    const { run } = runner([answer('fix', intent(259)), answer('fix', intent(264))]);
-    await reviewStep(stepContext(run), null).run(jobDir);
+  it('drops a Short that still needs a fix after the third round', async () => {
+    const fixes = [intent(259), intent(264), intent(269)].map((i) => answer('fix', i));
+    const { run } = runner(fixes);
+    await reviewStep(stepContext(run), CAM).run(jobDir);
     expect(await reviewed()).toMatchObject({ error: 'dropped in review: fix reason' });
-    expect((await reviewed())?.review?.issues).toHaveLength(2);
+    expect((await reviewed())?.review?.issues).toHaveLength(3);
+  });
+
+  it('has a Short reframed from its issues and reviews the new framing', async () => {
+    const reframe = { ...answer('reframe'), issues: [{ atS: 3, problem: 'avatar cut off' }] };
+    const directed = { scenes: [{ scene: 1, cam: 'A6:C9', action: null, note: 'avatar' }] };
+    const { run, prompts } = runner([reframe, directed, answer('pass')]);
+    await reviewStep(stepContext(run), CAM).run(jobDir);
+    expect(prompts[1]).toContain('3 s: avatar cut off');
+    expect(await reviewed()).toMatchObject({ error: null, review: { rounds: 2 } });
+    expect(existsSync(join(jobDir, 'shorts', '01.framing.json'))).toBe(true);
   });
 
   it('reviews the fixed edit again on a rerun, since the video on disk was rendered from it', async () => {
     const { run, prompts } = runner([answer('fix', intent(259)), answer('pass'), answer('pass')]);
-    await reviewStep(stepContext(run), null).run(jobDir);
-    await reviewStep(stepContext(run), null).run(jobDir);
+    await reviewStep(stepContext(run), CAM).run(jobDir);
+    await reviewStep(stepContext(run), CAM).run(jobDir);
     expect(prompts[2]).toContain('"to": 259');
     expect(existsSync(join(jobDir, 'shorts', '01.fix.json'))).toBe(true);
+  });
+});
+
+describe('healHeld (Fix & recheck)', () => {
+  const OPUS = { model: 'opus', effort: 'high' } as const;
+  const held = { failures: [{ kind: 'framing', detail: 'avatar cut off at 3 s' }], summary: 's' };
+  const options = { llm: OPUS, maxPosts: 4, heal: { cam: CAM, llm: OPUS } };
+  const judged = async () =>
+    ShortsSchema.parse(JSON.parse(await readFile(join(jobDir, 'shorts', 'judged.json'), 'utf8')))
+      .shorts[0];
+
+  beforeEach(async () => {
+    await mkdir(join(jobDir, 'shorts', 'review', '01'), { recursive: true });
+    await writeJson(join(jobDir, 'shorts', 'judged.json'), {
+      shorts: [
+        {
+          nn: '01',
+          candidateId: 'c01',
+          error: null,
+          durationS: 30,
+          title: 'The twist',
+          judge: { ...held, verdict: 'hold' },
+        },
+      ],
+    });
+  });
+
+  it('gives the check’s failures to the editor, reframes, and posts when the recheck passes', async () => {
+    const directed = { scenes: [{ scene: 1, cam: 'A6:C9', action: null, note: 'avatar' }] };
+    const clean = { failures: [], summary: 's' };
+    const { run, prompts } = runner([answer('reframe'), directed, answer('pass'), clean]);
+    const judge = await healHeld(stepContext(run), jobDir, '01', options);
+    expect(prompts[0]).toContain('A final check found this wrong:\nframing: avatar cut off at 3 s');
+    expect(judge.verdict).toBe('post');
+    expect(await judged()).toMatchObject({ error: null, healed: true, judge: { verdict: 'post' } });
+  });
+
+  it('keeps the Short held, never dropped, when the editor can’t fix it', async () => {
+    const { run } = runner([answer('drop')]);
+    const judge = await healHeld(stepContext(run), jobDir, '01', options);
+    expect(judge.verdict).toBe('hold');
+    expect(await judged()).toMatchObject({ error: null, judge: { verdict: 'hold' } });
   });
 });

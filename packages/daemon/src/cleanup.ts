@@ -1,6 +1,7 @@
 // Frees a finished job's source video and audio (15–20 GB for a long stream) once they are no longer
-// needed: when you have decided every one of its Shorts, or 7 days after it finished. Undecided
-// Shorts keep the source until then, so a held Short can still be fixed and re-rendered.
+// needed: when every one of its Shorts is decided (by you, or cleared by the gate, which posts it on
+// its own), or 7 days after it finished. Undecided Shorts keep the source until then, so a held
+// Short can still be fixed and re-rendered.
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
@@ -11,7 +12,7 @@ import {
   listJobs,
   setJobFreed,
 } from '@snipster/core';
-import type { Job } from '@snipster/shared';
+import { autoPosts, gateOf, type Job } from '@snipster/shared';
 
 const KEEP_UNDECIDED_MS = 7 * 24 * 60 * 60_000;
 
@@ -69,7 +70,11 @@ export async function freeIfReady(deps: CleanupDeps, jobId: string): Promise<voi
   }
   const shorts = ((await latestShorts(jobDirIn(deps, job))) ?? []).filter((s) => s.error === null);
   const decisions = listDecisions(deps.db);
-  const decided = new Set(shorts.map((s) => s.nn).filter((nn) => decisions.has(`${jobId}/${nn}`)));
+  const decided = new Set(
+    shorts
+      .filter((s) => decisions.has(`${jobId}/${s.nn}`) || autoPosts(gateOf(s.judge)))
+      .map((s) => s.nn),
+  );
   if (
     readyToFree(
       job,

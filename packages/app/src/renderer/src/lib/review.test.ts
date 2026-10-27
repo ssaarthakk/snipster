@@ -58,7 +58,11 @@ describe('clock', () => {
 });
 
 describe('inTab', () => {
-  const clip = (decision: Clip['decision'], post: Clip['post']) => ({ decision, post });
+  const clip = (decision: Clip['decision'], post: Clip['post'], gate: Clip['gate'] = 'held') => ({
+    decision,
+    post,
+    gate,
+  });
   const scheduled = { slotAt: '2026-10-05T16:00:00Z', state: 'scheduled' as const };
 
   it('counts a Short the safety check let through as approved', () => {
@@ -67,5 +71,10 @@ describe('inTab', () => {
     expect(inTab(clip(null, null), 'review')).toBe(true);
     expect(inTab(clip('rejected', null), 'rejected')).toBe(true);
     expect(inTab(clip('approved', null), 'approved')).toBe(true);
+  });
+
+  it('puts a cleared Short waiting for a slot under Approved, not To review', () => {
+    expect(inTab(clip(null, null, 'cleared'), 'approved')).toBe(true);
+    expect(inTab(clip(null, null, 'extra'), 'review')).toBe(false);
   });
 });

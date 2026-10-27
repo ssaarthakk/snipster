@@ -36,3 +36,14 @@ The Phase 2 eval showed that straight 40–60 s cuts don't work as Shorts (docs/
 - **Replaced by code:** `filler_cuts`, `shot_overrides`, `zooms` and `sfx` are gone for now. Instead, a punch-in (1.0 ↔ 1.1 scale) alternates at each cut within a shot, and pieces are split at least every 4 s, so something changes on screen every 2–4 s.
 - **Reframe adds `stream`:** a small facecam that stays in the same corner in most shots gives content on top and the facecam below.
 - **Render EDL:** it carries one seek per intent range (`inputs`), and pieces are trims inside them. That keeps ffmpeg to at most 6 decoders per render, even with dozens of jump cuts.
+
+## Amendment (2026-10-27): the framing director names grid cells
+Framing caused 34 of 57 real holds and 32 of 37 review drops. The causes were a wrong cam, a mis-aimed VTuber avatar, and boxless VTubers left in the blurred full frame. Detection can't tell which small face is the streamer, and it doesn't see anime avatars at all. Plan: docs/plans/2026-10-27-self-healing-framing.md.
+- **What Claude does:** it looks at one source frame per scene under a labelled 16×9 grid (columns A–P, rows 1–9) and names **cell ranges**: the cam (the face or the avatar's head) and the action. It never gives pixels or crop sizes.
+- **What code does:** `edl/reframe.ts` builds the cam panel, which holds all of the named cells at the panel's aspect, and the content crop, centred on the action. Ranges are validated with Zod (`rangeArea`).
+- **When:**
+  - before the first render, when no cam box is drawn and the Short would be at least half blurred full frame;
+  - when a check flags the framing (review `reframe`, safety-check feedback).
+
+  The answer is kept in `shorts/NN.framing.json` and reused by later renders of that Short.
+- **Why cells and not coordinates:** a labelled choice is a discrete answer Claude reads off the image. Free coordinates drift, and they would put geometry back in Claude's hands, which this ADR keeps with code.

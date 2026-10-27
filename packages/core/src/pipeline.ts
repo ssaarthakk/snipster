@@ -76,9 +76,13 @@ export async function pipelineSteps(
     shotsStep(ctx, mode),
     facesStep(ctx, mode),
     speakersStep,
-    renderStep(ctx, cam, mode),
+    renderStep(ctx, cam, mode, settings.models.review),
     reviewStep(ctx, cam, settings.models.review),
-    judgeStep(ctx, settings.models.judge, settings.postsPerVideo),
+    judgeStep(ctx, {
+      llm: settings.models.judge,
+      maxPosts: settings.postsPerVideo,
+      heal: { cam, llm: settings.models.review },
+    }),
   ];
 }
 

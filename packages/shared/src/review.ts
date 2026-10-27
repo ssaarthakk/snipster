@@ -11,7 +11,8 @@ type Range = { readonly from: number; readonly to: number };
 export function reviewSchema(words: readonly Word[], window: Range) {
   return z
     .object({
-      verdict: z.enum(['pass', 'fix', 'drop']),
+      // reframe: the framing is wrong but fixable; code asks the framing director with the issues.
+      verdict: z.enum(['pass', 'fix', 'reframe', 'drop']),
       // What is wrong, each with the output time it is seen at (for the log and the next round).
       issues: z.array(z.object({ atS: z.number(), problem: z.string() })),
       reason: z.string(),

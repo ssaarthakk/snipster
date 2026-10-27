@@ -1,11 +1,13 @@
 // The safety check's verdict on a Short: a badge, and the panel with its reasons.
-import type { Clip } from '@snipster/shared';
+import { autoPosts, type Clip } from '@snipster/shared';
 import { Icon } from '../../components/icons.tsx';
-import { Badge } from '../../components/ui.tsx';
+import { useRun } from '../../components/toast.tsx';
+import { Badge, Button } from '../../components/ui.tsx';
 
 const BADGE = {
-  hold: ['Hold', 'warn', 'warn'],
-  post: ['Post', 'ok', 'okc'],
+  held: ['Hold', 'warn', 'warn'],
+  cleared: ['Post', 'ok', 'okc'],
+  extra: ['Post later', 'ok', 'okc'],
   none: ['Not judged', 'neutral', 'clock'],
 } as const;
 
@@ -17,7 +19,7 @@ export function VerdictBadge({
   readonly clip: Clip;
   readonly onVideo?: boolean;
 }) {
-  const [label, tone, icon] = BADGE[clip.verdict ?? 'none'];
+  const [label, tone, icon] = BADGE[clip.gate ?? 'none'];
   const badge = (
     <Badge tone={tone} icon={icon}>
       {label}
@@ -30,8 +32,34 @@ export function VerdictBadge({
   );
 }
 
+// Sends the check's failures back to the editor; the Short is reframed or re-cut and judged again.
+// Only while you haven't decided and its source video is still on disk.
+function FixButton({ clip }: { readonly clip: Clip }) {
+  const run = useRun();
+  if (clip.decision !== null || clip.videoDeleted) {
+    return null;
+  }
+  return (
+    <Button
+      small
+      icon="refresh"
+      className="mt-3"
+      disabled={clip.healing}
+      onClick={() =>
+        void run(
+          () => window.api.healClip(clip.jobId, clip.nn),
+          'Fixing. The Short comes back with a new verdict.',
+          'clips',
+        )
+      }
+    >
+      {clip.healing ? 'Fixing…' : 'Fix & recheck'}
+    </Button>
+  );
+}
+
 export function VerdictBlock({ clip }: { readonly clip: Clip }) {
-  if (clip.verdict === 'hold') {
+  if (clip.gate === 'held') {
     return (
       <div className="rounded-xl border border-warn/25 bg-warn/6 p-4">
         <div className="flex items-center gap-2 font-medium text-warn">
@@ -48,17 +76,22 @@ export function VerdictBlock({ clip }: { readonly clip: Clip }) {
             </li>
           ))}
         </ul>
+        <FixButton clip={clip} />
       </div>
     );
   }
-  if (clip.verdict === 'post') {
+  if (autoPosts(clip.gate)) {
     return (
       <div className="flex items-center gap-2 rounded-xl border border-ok/20 bg-ok/5 p-4 text-[13.5px]">
         <span className="inline-flex items-center gap-2 font-medium text-ok">
           <Icon name="okc" />
           Cleared by the safety check
         </span>
-        <span className="text-fg2">Nothing flagged.</span>
+        <span className="text-fg2">
+          {clip.gate === 'extra'
+            ? 'Past this stream’s posts cap: posts after the others.'
+            : 'Nothing flagged.'}
+        </span>
       </div>
     );
   }

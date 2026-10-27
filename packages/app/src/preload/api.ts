@@ -47,6 +47,8 @@ export type DaemonCalls = {
   readonly freeStorage: (what: Freeable) => Promise<number>;
   readonly clips: () => Promise<Clip[]>;
   readonly decide: (jobId: string, nn: string, decision: Decision | null) => Promise<void>;
+  // Fix & recheck: the daemon heals a held Short in the background.
+  readonly healClip: (jobId: string, nn: string) => Promise<void>;
   readonly settings: () => Promise<Settings>;
   readonly saveSettings: (settings: Settings) => Promise<Settings>;
   // Phase 7: YouTube channels, credentials, the posting schedule and alerts.
