@@ -3,6 +3,8 @@
 ## Current phase
 Phase 12 – standalone Windows app (plan: docs/plans/2026-10-04-phase-12-windows-app.md). Done (2026-10-04): installed on the user's PC and running. Every planned phase is done; what's next is the plan's future list (product-plan) and selling, when the user decides.
 
+**One app at a time (2026-11-01).** Opening Snipster while it ran (Start menu, taskbar, desktop shortcut) started a second app with its own window and tray icon. The app now takes Electron's single-instance lock (`app/src/main/index.ts`): a second start quits and brings up the running window, even when it is hidden in the tray or minimized. The `--daemon` sign-in start takes no lock, so it never shows the window or stops the app from opening.
+
 **Single-letter captions: transcribe as English (2026-10-27).** 4 of 69 jobs (all English streams: Bijou's FNaF, Gigi's 3D live, two more) came out as `ja` or `zh` from the language vote, and WhisperX aligns those per character: 34 500 one-letter "words", captions the review dropped as unreadable. The vote had been fixed twice (transcribe versions 2 and 3) and still failed. Every source is an English stream for English channels, so the worker now always transcribes as English (`worker/asr.py`, `LANGUAGE`; transcribe version 4) and the detection code is gone. A chunk saved by an interrupted run in another language is transcribed again. The 4 jobs' audio was already freed: add those videos again to redo them. A non-English source would need a per-source language setting.
 
 **Self-healing framing, part 2: steady framing, framing director, heal loop, learned cam boxes (2026-10-27).** Plan: docs/plans/2026-10-27-self-healing-framing.md (parts A–E; F, the director on every avatar Short, is left for later).

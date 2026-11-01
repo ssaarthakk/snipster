@@ -33,6 +33,12 @@ const launch = (): Launch =>
 // Windows starts the installed app with --daemon at sign-in (the login item): it starts the daemon
 // in the background and quits, without a window or tray icon.
 const daemonOnly = process.argv.includes('--daemon');
+// One app, like Discord: opening it again shows the running window (second-instance) and quits.
+// The --daemon start takes no lock, so it never blocks the app or brings its window up.
+const primary = daemonOnly || app.requestSingleInstanceLock();
+if (!primary) {
+  app.quit();
+}
 const jobsDir = () => join(dataDir(), 'jobs');
 
 // Before `ready`: the scheme must stream (video seeking) and work with fetch.
@@ -130,6 +136,9 @@ function createWindow(): BrowserWindow {
 
 function showWindow(): void {
   mainWindow ??= createWindow();
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
   mainWindow.show();
   mainWindow.focus();
 }
@@ -154,6 +163,9 @@ registerAppInfo();
 app.on('ready', () => void ready());
 
 async function ready(): Promise<void> {
+  if (!primary) {
+    return;
+  }
   // Installed, the first start takes over from a dev setup (switch-over.ts) before any daemon runs.
   if (app.isPackaged) {
     await switchOver({ dataDir: dataDir(), now: new Date(), stop: stopTree });
@@ -169,6 +181,8 @@ async function ready(): Promise<void> {
   app.setAppUserModelId('dev.snipster.app');
   protocol.handle('snipster-media', serveMedia);
   mainWindow = createWindow();
+  // Only once the window exists: a second start during switch-over must not create one early.
+  app.on('second-instance', showWindow);
   createTray({
     calls,
     show: showWindow,
