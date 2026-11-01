@@ -4,25 +4,15 @@
 import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Media } from '@snipster/shared';
-import { z } from 'zod';
 import type { Step } from '../jobs/manifest.ts';
 import { writeJson } from '../json-file.ts';
-import { runChecked } from '../proc.ts';
 import { AUDIO_SOURCE } from '../render/audio.ts';
 import type { WorkerContext } from '../worker.ts';
-import { download } from './fetch.ts';
+import { download, durationOf } from './fetch.ts';
 
 // m4a without dynamic range compression first (YouTube), else the best audio (Twitch's Audio_Only),
 // else the smallest format that has sound, even with video (wa*: plain wa is audio-only too).
 const AUDIO_FORMAT = 'ba[ext=m4a][format_id!*=drc]/ba/wa*';
-
-const DurationSchema = z.object({ format: z.object({ duration: z.string() }) });
-
-async function durationOf(ctx: WorkerContext, path: string): Promise<number> {
-  const args = ['-v', 'error', '-of', 'json', '-show_entries', 'format=duration', path];
-  const { stdout } = await runChecked(ctx.run, 'ffprobe', args, { timeoutMs: 60_000 });
-  return Number(DurationSchema.parse(JSON.parse(stdout)).format.duration);
-}
 
 export function fetchAudioStep(url: string, ctx: WorkerContext): Step {
   return {

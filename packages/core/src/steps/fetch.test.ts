@@ -164,6 +164,26 @@ describe('fetchStep', () => {
     expect(existsSync(join(dir, 'download.mp4'))).toBe(false);
   });
 
+  it('downloads again when a resumed download comes out longer than the stream', async () => {
+    const dir = tempDir();
+    let downloads = 0;
+    const ctx = scripted((command, args) => {
+      if (command === 'yt-dlp') {
+        downloads += 1;
+        writeFileSync(join(dir, 'download.mp4'), `video ${downloads}`);
+        return ok('26632\ndownload.mp4\n');
+      }
+      // The first file holds 5.3 h saved before an interruption plus the whole 7.4 h again.
+      if (args.includes('format=duration') && downloads === 1) {
+        return ok(JSON.stringify({ format: { duration: '45562.261333' } }));
+      }
+      return ok(probe('30/1'));
+    });
+    await (await fetchStep('https://www.twitch.tv/videos/1', ctx)).run(dir);
+    expect(downloads).toBe(2);
+    expect(readFileSync(join(dir, 'source.mp4'), 'utf8')).toBe('video 2');
+  });
+
   it('reports the download’s progress from yt-dlp’s progress lines', async () => {
     const dir = tempDir();
     writeFileSync(join(dir, 'download.mp4'), 'video');

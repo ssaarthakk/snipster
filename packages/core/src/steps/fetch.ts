@@ -39,8 +39,14 @@ const ytDlpArgs = (url: string, { format, output }: DownloadRequest) => [
   ...['--progress', '--newline', '--progress-template', PROGRESS_TEMPLATE],
   // A stream that is still live would be downloaded half-finished (and grows for hours).
   ...['--match-filter', '!is_live'],
-  ...['--print', 'after_move:filepath', url],
+  ...['--print', 'after_move:duration', '--print', 'after_move:filepath', url],
 ];
+
+// yt-dlp resumes an HLS .part whose .ytdl record is lost or corrupt from the first fragment and
+// appends the whole stream to what was saved: a 7.4 h VOD came out as 12.7 h of audio, and Shorts
+// past 7.4 h pointed at video that doesn't exist (2026-10-31). Twitch segments are 10 s; this is
+// well above any honest difference between yt-dlp's duration and the file's.
+const DOUBLED_SLACK_S = 60;
 
 const field = (value = 'NA') => (value === 'NA' ? null : Number(value));
 const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
@@ -61,12 +67,16 @@ export function parseDownloadProgress(line: string): { fraction: number; detail:
   };
 }
 
-export async function download(
-  ctx: WorkerContext,
-  url: string,
-  jobDir: string,
-  request: DownloadRequest = WHOLE_VIDEO,
-): Promise<string> {
+const DurationSchema = z.object({ format: z.object({ duration: z.string() }) });
+
+export async function durationOf(ctx: WorkerContext, path: string): Promise<number> {
+  const args = ['-v', 'error', '-of', 'json', '-show_entries', 'format=duration', path];
+  const { stdout } = await runChecked(ctx.run, 'ffprobe', args, { timeoutMs: MINUTE });
+  return Number(DurationSchema.parse(JSON.parse(stdout)).format.duration);
+}
+
+// The saved file, or null (deleted) when it is longer than the stream (DOUBLED_SLACK_S).
+async function saveOnce(ctx: WorkerContext, url: string, jobDir: string, request: DownloadRequest) {
   const onLine = (line: string) => {
     const progress = parseDownloadProgress(line);
     if (progress) {
@@ -76,14 +86,40 @@ export async function download(
   // A long 1080p60 stream is 20+ GB; an hour cut slower connections off mid-download.
   const options = { cwd: jobDir, timeoutMs: 240 * MINUTE, onLine };
   const result = await runYtDlp(ctx, ytDlpArgs(url, request), options);
-  const path = lastLine(result.stdout);
-  if (!path) {
+  const name = lastLine(result.stdout);
+  if (!name) {
     // yt-dlp skips a live stream quietly (--match-filter), so no file is the usual reason.
     throw new ProcessError(
       'Nothing was downloaded: the stream may still be live. Try again when it ends.',
     );
   }
-  return resolve(jobDir, path);
+  const path = resolve(jobDir, name);
+  // NA (unknown duration) gives NaN: nothing to compare with.
+  const expectedS = Number(result.stdout.trim().split('\n').at(-2));
+  const savedS = await durationOf(ctx, path);
+  if (!Number.isFinite(expectedS) || savedS <= expectedS + DOUBLED_SLACK_S) {
+    return path;
+  }
+  ctx.log(
+    `yt-dlp saved ${formatDuration(savedS)} of a ${formatDuration(expectedS)} stream (a resumed download started over): deleting it`,
+  );
+  await rm(path);
+  return null;
+}
+
+export async function download(
+  ctx: WorkerContext,
+  url: string,
+  jobDir: string,
+  request: DownloadRequest = WHOLE_VIDEO,
+): Promise<string> {
+  // The deleted file leaves no .part behind, so the second try starts clean.
+  const path =
+    (await saveOnce(ctx, url, jobDir, request)) ?? (await saveOnce(ctx, url, jobDir, request));
+  if (!path) {
+    throw new ProcessError('The download came out longer than the stream twice; retry the job');
+  }
+  return path;
 }
 
 const FfprobeSchema = z.object({
