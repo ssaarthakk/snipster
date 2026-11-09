@@ -26,28 +26,33 @@ function median(values: readonly number[]): number {
 
 const average = (c: Creator) => (c.views.length >= MIN_SHORTS ? mean(c.views) : null);
 
-type Found = { readonly creator: Creator; readonly videos: readonly FoundVideo[] };
+// Focus: of the focus game (focus.ts), so it goes before every other stream.
+export type FoundStream = FoundVideo & { readonly focus: boolean };
+type Found = { readonly creator: Creator; readonly videos: readonly FoundStream[] };
 
-// Each creator's newest stream before anyone's second, so one busy creator can't take the night.
-// Then never clipped (by followers) above clipped (by average views); a clipped creator whose
-// numbers aren't in yet gets the median of the others.
-export function orderFound<T extends Found>(found: readonly T[]): (T & { video: FoundVideo })[] {
+const newestFirst = (a: FoundVideo, b: FoundVideo) => b.publishedAt.localeCompare(a.publishedAt);
+
+// Focus streams before all others. Within each group, each creator's newest stream before anyone's
+// second, so one busy creator can't take the night. Then never clipped (by followers) above clipped
+// (by average views); a clipped creator whose numbers aren't in yet gets the median of the others.
+export function orderFound<T extends Found>(found: readonly T[]): (T & { video: FoundStream })[] {
   const fallback = median(found.map((f) => average(f.creator)).filter((v) => v !== null));
   return found
     .flatMap((item) => {
       const c = item.creator;
       const tier = c.clipped ? 0 : 1;
       const value = c.clipped ? (average(c) ?? fallback) : (c.followers ?? 0);
-      return item.videos
-        .toSorted((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-        .map((video, rank) => ({ item, video, rank, tier, value }));
+      return [...Map.groupBy(item.videos, (v) => v.focus).values()].flatMap((videos) =>
+        videos.toSorted(newestFirst).map((video, rank) => ({ item, video, rank, tier, value })),
+      );
     })
     .sort(
       (a, b) =>
+        Number(b.video.focus) - Number(a.video.focus) ||
         a.rank - b.rank ||
         b.tier - a.tier ||
         b.value - a.value ||
-        b.video.publishedAt.localeCompare(a.video.publishedAt),
+        newestFirst(a.video, b.video),
     )
     .map(({ item, video }) => ({ ...item, video }));
 }

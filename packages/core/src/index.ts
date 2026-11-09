@@ -46,14 +46,19 @@ export {
   markJudged,
   setActiveStyle,
 } from './db/styles.ts';
-export { type Creator, orderFound } from './discovery/order.ts';
+export { type Focus, isFocus } from './discovery/focus.ts';
+export { type Creator, type FoundStream, orderFound } from './discovery/order.ts';
 export {
   finishedVods,
+  gameStreams,
   type TwitchAuth,
   twitchFollowers,
+  twitchGameId,
   twitchLogin,
   twitchToken,
   twitchUserId,
+  twitchVodId,
+  vodClips,
 } from './discovery/twitch.ts';
 export {
   type FoundVideo,

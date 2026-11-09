@@ -19,6 +19,17 @@ const PostingSchema = z.object({
   // until its slot, so nothing waits on this PC. Once uploaded, it's cancelled in Studio only.
   uploadEarly: z.boolean().default(false),
 });
+// Streams of this game are clipped before any other (Phase 13: a big launch). Empty: off.
+const FocusGameSchema = z.object({
+  // The Twitch category name, as `games?name=` knows it.
+  twitchName: z.string().trim(),
+  // A title with one of these is focus too (the only test for YouTube sources). The form sends
+  // them as typed, split on commas, so blanks are dropped here.
+  titleWords: z.array(z.string().trim()).transform((words) => words.filter(Boolean)),
+});
+export type FocusGame = z.infer<typeof FocusGameSchema>;
+const NO_FOCUS: FocusGame = { twitchName: '', titleWords: [] };
+
 // New videos from allowed sources become jobs; those run only in the nightly window (a job you
 // start yourself runs at once).
 const AutonomySchema = z.object({
@@ -31,6 +42,7 @@ const AutonomySchema = z.object({
   // Found streams clipped per night at most for each channel (niche), so every channel gets new
   // Shorts (about 2 h each on this PC); the newest of each creator go first.
   jobsPerNight: z.number().int().min(1).max(10).default(3),
+  focusGame: FocusGameSchema.default(NO_FOCUS),
 });
 const DEFAULT_POSTING = { slots: ['12:00', '19:00'], paused: false, uploadEarly: false };
 const DEFAULT_AUTONOMY = {
@@ -39,6 +51,7 @@ const DEFAULT_AUTONOMY = {
   windowEnd: '08:00',
   checkEveryHours: 6,
   jobsPerNight: 3,
+  focusGame: NO_FOCUS,
 };
 
 export const SettingsSchema = z.object({

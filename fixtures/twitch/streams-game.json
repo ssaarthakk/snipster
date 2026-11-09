@@ -1,0 +1,31 @@
+{
+  "data": [
+    {
+      "id": "40001",
+      "user_id": "71092938",
+      "user_login": "xqc",
+      "user_name": "xQc",
+      "game_id": "1546803045",
+      "game_name": "Grand Theft Auto VI",
+      "type": "live",
+      "title": "GTA 6 DAY ONE",
+      "viewer_count": 98000,
+      "started_at": "2026-11-19T15:00:00Z",
+      "language": "en"
+    },
+    {
+      "id": "40002",
+      "user_id": "500000001",
+      "user_login": "newstreamer",
+      "user_name": "NewStreamer",
+      "game_id": "1546803045",
+      "game_name": "Grand Theft Auto VI",
+      "type": "live",
+      "title": "first look at vice city",
+      "viewer_count": 12000,
+      "started_at": "2026-11-19T16:00:00Z",
+      "language": "en"
+    }
+  ],
+  "pagination": { "cursor": "eyJiIjp7fX0" }
+}

@@ -1,6 +1,23 @@
 # Progress
 
 ## Current phase
+Phase 13 – GTA 6 launch: gaming moments and framing (plan: docs/plans/2026-11-09-phase-13-gta-launch.md). Started 2026-11-09; installer 1.1.0 in use from 2026-11-19. Features 13a–13f, built in order, one commit each. Next: 13c, game sounds, and keeping the cause before the reaction.
+
+**13b. GTA first in discovery, plus the launch-day lookup (2026-11-09).**
+- Setting `autonomy.focusGame` `{ twitchName, titleWords }` (empty: off), in Settings › Automation › Focus game. Title words are split on commas and tidied on save.
+- `isFocus` (`core/discovery/focus.ts`): a title has one of the words (whole words, any case, so "gta vi" doesn't match "gta vice city"), or at least 30% of the VOD's clips are of the focus game. YouTube sources go by title only.
+- `orderFound` puts focus streams before all others; the one-per-creator rotation runs within each group.
+- Discovery looks up the game id once per check (`games?name=`, exact name; an alert when Twitch doesn't know it) and reads `vodClips` only for found Twitch VODs while a game is set.
+- `pnpm snip focus-streams`: English streams live in the focus game (`streams?game_id=&language=en&first=50`), minus existing sources, with viewers, followers and channel link.
+- Not checked yet: the real `games?name=Grand Theft Auto VI` name, and the command against live Twitch (launch day, 13f).
+
+**13a. Twitch clips as a moment signal (2026-11-09).**
+- `vodClips` (`core/discovery/twitch.ts`) reads the VOD (`videos?id=`), then the broadcaster's clips made during it (`clips?broadcaster_id=&started_at=&ended_at=&first=100`, at most 5 pages). It keeps the clips of this VOD that have a `vod_offset`. The field names were checked against the Helix docs: `video_id` is `""` (not null) for a clip without a VOD.
+- A new `clips` step (after audio-events) writes `clips.json`. The daemon injects the Helix call (`job-runtime.ts`, `twitchAuth` from `discovery.ts`). YouTube, local files, the CLI and the eval get `[]`.
+- The tagger adds `[CLIPPED ×n, 52K views]` to each sentence a clip overlaps. Only clips at or above the VOD's median views count. `TAGGER_VERSION` 3 re-runs discover, rank, design and review on jobs that run again.
+- The legends in `discover-system.md` and `design-system.md` explain the tag. The output schema didn't change, so the fixtures stay as they are. The eval is not run yet: 13d runs it on the gaming entries after its prompt change.
+- Not checked yet: one real Twitch VOD through `pnpm snip inspect` (needs the rebuilt daemon).
+
 Phase 12 – standalone Windows app (plan: docs/plans/2026-10-04-phase-12-windows-app.md). Done (2026-10-04): installed on the user's PC and running. Every planned phase is done; what's next is the plan's future list (product-plan) and selling, when the user decides.
 
 **One app at a time (2026-11-01).** Opening Snipster while it ran (Start menu, taskbar, desktop shortcut) started a second app with its own window and tray icon. The app now takes Electron's single-instance lock (`app/src/main/index.ts`): a second start quits and brings up the running window, even when it is hidden in the tray or minimized. The `--daemon` sign-in start takes no lock, so it never shows the window or stops the app from opening.

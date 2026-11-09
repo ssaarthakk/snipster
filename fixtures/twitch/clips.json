@@ -1,0 +1,27 @@
+{
+  "data": [
+    {
+      "id": "BigCrashClip",
+      "broadcaster_id": "71092938",
+      "video_id": "2900000001",
+      "game_id": "32982",
+      "title": "THE CRASH",
+      "view_count": 52000,
+      "created_at": "2026-10-03T07:01:00Z",
+      "duration": 29.9,
+      "vod_offset": 3630
+    },
+    {
+      "id": "NoVodYet",
+      "broadcaster_id": "71092938",
+      "video_id": "",
+      "game_id": "32982",
+      "title": "still processing",
+      "view_count": 900,
+      "created_at": "2026-10-03T08:00:00Z",
+      "duration": 30,
+      "vod_offset": null
+    }
+  ],
+  "pagination": { "cursor": "page-2-cursor" }
+}

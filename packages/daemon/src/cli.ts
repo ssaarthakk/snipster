@@ -12,6 +12,7 @@ import {
 } from '@snipster/core';
 import { type CheckResult, ShortsSchema } from '@snipster/shared';
 import { runBenchmark } from './benchmark.ts';
+import { focusStreams } from './focus-streams.ts';
 import { inspect } from './inspect.ts';
 import { print, runJob, stepContext } from './job-console.ts';
 import { workerDir, ytDlp } from './paths.ts';
@@ -103,6 +104,7 @@ async function runPipeline(): Promise<number> {
 const commands: Record<string, () => Promise<number>> = {
   benchmark: runBenchmark,
   checks,
+  'focus-streams': focusStreams,
   inspect,
   'probe-llm': probeLlm,
   run: runPipeline,

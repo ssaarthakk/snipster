@@ -20,6 +20,7 @@ import {
   transcriptStep,
 } from './steps/analysis.ts';
 import { audioStep } from './steps/audio.ts';
+import { type ClipsOfVod, clipsStep } from './steps/clips.ts';
 import { designStep } from './steps/design.ts';
 import { discoverStep, mergeStep } from './steps/discover.ts';
 import { fetchStep, isUrl } from './steps/fetch.ts';
@@ -49,6 +50,8 @@ type PipelineOptions = {
   readonly settings?: Settings;
   // Download the whole video first, as before Phase 9 (the eval: its previews cut every moment).
   readonly full?: boolean;
+  // Twitch clips of a VOD (the daemon's Helix call); without it a job has no clips.
+  readonly clipsOfVod?: ClipsOfVod;
 };
 
 // A link (Phase 9): the audio first, the Shorts designed from it, then only the video they can use.
@@ -56,7 +59,13 @@ type PipelineOptions = {
 export async function pipelineSteps(
   source: string,
   ctx: WorkerContext,
-  { cam = null, style = null, settings = DEFAULT_SETTINGS, full = false }: PipelineOptions = {},
+  {
+    cam = null,
+    style = null,
+    settings = DEFAULT_SETTINGS,
+    full = false,
+    clipsOfVod,
+  }: PipelineOptions = {},
 ): Promise<Step[]> {
   const mode: VideoMode = full || !isUrl(source) ? 'full' : 'sections';
   return [
@@ -66,6 +75,7 @@ export async function pipelineSteps(
     diarizeStep(ctx),
     transcriptStep,
     audioEventsStep(ctx),
+    clipsStep(source, clipsOfVod),
     signalsStep(ctx, mode),
     metadataStep(source, ctx),
     ...LENSES.map((lens) => discoverStep(lens, ctx, style, settings.models.discover)),

@@ -29,7 +29,7 @@ const events: AudioEvents = {
     { label: 'cheering', start: 18, end: 22, confidence: 0.5 },
   ],
 };
-const inputs: TagInputs = { transcript, signals, events };
+const inputs: TagInputs = { transcript, signals, events, clips: [] };
 
 describe('tagger', () => {
   const lines = tagger(inputs).full().split('\n');
@@ -60,6 +60,30 @@ describe('tagger', () => {
 
   it('renders only the requested range', () => {
     expect(tagger(inputs).range({ from: 1, to: 2 }).split('\n')).toHaveLength(2);
+  });
+});
+
+describe('tagger with Twitch clips', () => {
+  const clip = (offsetS: number, durationS: number, views: number) => ({
+    offsetS,
+    durationS,
+    views,
+    gameId: '32982',
+  });
+  const clipped = tagger({
+    ...inputs,
+    clips: [clip(8, 6, 52_000), clip(10, 2, 900), clip(26, 2, 12)],
+  });
+
+  it('tags each sentence a clip overlaps, summing clips and views', () => {
+    expect(clipped.range({ from: 0, to: 0 })).toBe(
+      '[0] (0:05–0:09) SPEAKER_00: Nobody tells you this. [CLIPPED ×1, 52K views]',
+    );
+    expect(clipped.range({ from: 1, to: 1 })).toContain('[CLIPPED ×2, 53K views]');
+  });
+
+  it('ignores clips below the VOD’s median views', () => {
+    expect(clipped.range({ from: 3, to: 3 })).not.toContain('CLIPPED');
   });
 });
 

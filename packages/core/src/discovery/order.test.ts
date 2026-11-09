@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { type Creator, orderFound } from './order.ts';
 
-// A creator with its found streams, published on the given days of October 2026.
-const found = (id: string, creator: Partial<Creator>, ...days: number[]) => ({
-  creator: { clipped: true, followers: null, views: [], ...creator },
-  videos: days.map((day) => ({
-    url: `${id}-${day}`,
-    title: '',
-    publishedAt: new Date(Date.UTC(2026, 9, day)).toISOString(),
-  })),
+// A creator's stream published on that day of October 2026.
+const video = (id: string, day: number, focus = false) => ({
+  url: `${id}-${day}`,
+  title: '',
+  publishedAt: new Date(Date.UTC(2026, 9, day)).toISOString(),
+  focus,
+});
+
+const creator = (c: Partial<Creator>): Creator => ({
+  clipped: true,
+  followers: null,
+  views: [],
+  ...c,
+});
+
+// A creator with its found streams (none of the focus game), published on the given days.
+const found = (id: string, c: Partial<Creator>, ...days: number[]) => ({
+  creator: creator(c),
+  videos: days.map((day) => video(id, day)),
 });
 
 const urls = (list: ReturnType<typeof found>[]) => orderFound(list).map(({ video }) => video.url);
@@ -53,5 +64,22 @@ describe('orderFound', () => {
   it('puts the newest stream first between equal creators', () => {
     const list = [found('a', {}, 1), found('b', {}, 2)];
     expect(urls(list)).toEqual(['b-2', 'a-1']);
+  });
+
+  it('puts a focus stream of a weak creator before any other stream of Kai', () => {
+    const list = [
+      found('kai', { views: [4000, 4000, 4000] }, 3),
+      { creator: creator({ views: [100, 100, 100] }), videos: [video('weak', 1, true)] },
+    ];
+    expect(urls(list)).toEqual(['weak-1', 'kai-3']);
+  });
+
+  it('still takes each creator’s newest focus stream before anyone’s second', () => {
+    const kai = creator({ views: [4000, 4000, 4000] });
+    const list = [
+      { creator: kai, videos: [video('kai', 4), video('kai', 2, true), video('kai', 1, true)] },
+      { creator: creator({ views: [600, 600, 600] }), videos: [video('caseoh', 3, true)] },
+    ];
+    expect(urls(list)).toEqual(['kai-2', 'caseoh-3', 'kai-1', 'kai-4']);
   });
 });

@@ -18,6 +18,7 @@ export const STEP_COSTS: readonly StepCost[] = [
   cost('diarize', 300),
   cost('transcript', 0, 1),
   cost('audio-events', 120),
+  cost('clips', 0, 2),
   cost('signals', 10),
   cost('metadata', 0, 5),
   ...LENSES.map((lens) => cost(`discover-${lens}`, 20, 60)),

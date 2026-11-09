@@ -16,7 +16,7 @@ import {
   writeSettings,
 } from '@snipster/core';
 import { fakeHttp, fixture, jsonFixture, type Request, reply } from '@snipster/core/fake-http';
-import { DEFAULT_SETTINGS } from '@snipster/shared';
+import { DEFAULT_SETTINGS, type FocusGame } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 import { discoveryTick } from './discovery.ts';
 
@@ -27,6 +27,26 @@ const routes: [(r: Request) => boolean, () => Response][] = [
   [(r) => r.url.pathname.endsWith('/followers'), () => jsonFixture('twitch/followers.json')],
   [(r) => r.url.pathname.endsWith('/helix/videos'), () => jsonFixture('twitch/videos.json')],
   [(r) => r.url.pathname.endsWith('/helix/streams'), () => jsonFixture('twitch/streams-live.json')],
+  [(r) => r.url.pathname.endsWith('/helix/games'), () => jsonFixture('twitch/games.json')],
+  // Chat clipped xQc's finished VOD while it played the game in games.json.
+  [
+    (r) => r.url.pathname.endsWith('/helix/clips'),
+    () =>
+      reply(
+        JSON.stringify({
+          data: [
+            {
+              video_id: '2882100152',
+              vod_offset: 600,
+              view_count: 800,
+              game_id: '1546803045',
+              duration: 30,
+            },
+          ],
+          pagination: {},
+        }),
+      ),
+  ],
   [
     (r) => r.url.host === 'oauth2.googleapis.com',
     () => jsonFixture('youtube/token-refreshed.json'),
@@ -41,7 +61,13 @@ const routes: [(r: Request) => boolean, () => Response][] = [
 ];
 
 // 2026-10-03 12:00: the 3-day lookback reaches back to 2026-09-30 12:00.
-type Options = { autonomous?: boolean; allowed?: boolean; twitchApp?: boolean; perNight?: number };
+type Options = {
+  autonomous?: boolean;
+  allowed?: boolean;
+  twitchApp?: boolean;
+  perNight?: number;
+  focus?: FocusGame;
+};
 
 function setup(options: Options = {}) {
   const db = openDb(':memory:');
@@ -51,6 +77,7 @@ function setup(options: Options = {}) {
       ...DEFAULT_SETTINGS.autonomy,
       enabled: options.autonomous ?? true,
       jobsPerNight: options.perNight ?? 3,
+      focusGame: options.focus ?? DEFAULT_SETTINGS.autonomy.focusGame,
     },
   });
   if (options.twitchApp ?? true) {
@@ -212,6 +239,53 @@ describe('discoveryTick', () => {
     await discoveryTick(deps);
     expect(jobForUrl(db, 'https://www.twitch.tv/videos/2882100152')).not.toBeNull();
     expect(jobForUrl(db, 'https://www.youtube.com/watch?v=finished001')).toBeNull();
+  });
+
+  // Peanut's Shorts did better, so without a focus game its stream goes first.
+  const peanutAhead = (options: Options) => {
+    const setUp = setup({ perNight: 1, ...options });
+    clippedBefore(setUp.db, setUp.twitch.id, 700);
+    clippedBefore(setUp.db, addPeanut(setUp.db).id, 4000);
+    return setUp;
+  };
+  const XQC_VOD = 'https://www.twitch.tv/videos/2882100152';
+  const PEANUT_STREAM = 'https://www.youtube.com/watch?v=finished001';
+  // The one stream queued tonight (the earlier jobs aren't streams found by discovery).
+  const queued = (db: ReturnType<typeof openDb>) =>
+    [XQC_VOD, PEANUT_STREAM].filter((url) => jobForUrl(db, url));
+
+  it('queues a stream whose title names the focus game before a better creator’s', async () => {
+    const { db, deps, requests } = peanutAhead({ focus: { twitchName: '', titleWords: ['gta'] } });
+    await discoveryTick(deps);
+    expect(queued(db)).toEqual([XQC_VOD]);
+    expect(requests.some((r) => r.url.pathname.endsWith('/clips'))).toBe(false);
+  });
+
+  it('queues a VOD chat clipped in the focus game before a better creator’s', async () => {
+    const focus = { twitchName: 'Grand Theft Auto VI', titleWords: [] };
+    const { db, deps, requests } = peanutAhead({ focus });
+    await discoveryTick(deps);
+    expect(queued(db)).toEqual([XQC_VOD]);
+    expect(requests.filter((r) => r.url.pathname.endsWith('/games'))).toHaveLength(1);
+  });
+
+  it('reads no clips and keeps the usual order without a focus game', async () => {
+    const { db, deps, requests } = peanutAhead({});
+    await discoveryTick(deps);
+    expect(queued(db)).toEqual([PEANUT_STREAM]);
+    expect(requests.some((r) => r.url.pathname.endsWith('/clips'))).toBe(false);
+  });
+
+  it('says so when Twitch has no game by the focus name', async () => {
+    const { db, deps } = setup({ focus: { twitchName: 'GTA6', titleWords: [] } });
+    const { http } = fakeHttp((r) =>
+      r.url.pathname.endsWith('/games')
+        ? reply(JSON.stringify({ data: [] }))
+        : routes.find(([matches]) => matches(r))?.[1](),
+    );
+    await discoveryTick({ ...deps, http });
+    expect(listAlerts(db).some((a) => a.message.includes('no game named "GTA6"'))).toBe(true);
+    expect(listJobs(db).map((j) => j.url)).toEqual([XQC_VOD]);
   });
 
   it('looks up followers only for creators never clipped', async () => {

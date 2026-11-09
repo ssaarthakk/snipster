@@ -14,6 +14,7 @@ import {
   type StepModel,
   type StyleProfile,
   TranscriptSchema,
+  TwitchClipsSchema,
 } from '@snipster/shared';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
@@ -31,16 +32,22 @@ export const LLM_SETTINGS: StepModel = DEFAULT_SETTINGS.models.discover;
 // Long channel descriptions are mostly links and sponsors.
 const MAX_DESCRIPTION = 2000;
 
-// Text and audio only (Phase 9): moments are found before any video is downloaded.
-export const TAG_INPUT_FILES = ['transcript.json', 'signals.json', 'audio_events.json'];
+// Text, audio and Twitch clips (Phase 9, 13): moments are found before any video is downloaded.
+export const TAG_INPUT_FILES = [
+  'transcript.json',
+  'signals.json',
+  'audio_events.json',
+  'clips.json',
+];
 
 export async function loadTagInputs(jobDir: string): Promise<TagInputs> {
-  const [transcript, signals, events] = await Promise.all([
+  const [transcript, signals, events, clips] = await Promise.all([
     readJson(join(jobDir, 'transcript.json'), TranscriptSchema),
     readJson(join(jobDir, 'signals.json'), SignalsSchema),
     readJson(join(jobDir, 'audio_events.json'), AudioEventsSchema),
+    readJson(join(jobDir, 'clips.json'), TwitchClipsSchema),
   ]);
-  return { transcript, signals, events };
+  return { transcript, signals, events, clips };
 }
 
 // Everything that shapes a Claude step's prompt, so changing any of it re-runs only that step.

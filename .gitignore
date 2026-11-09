@@ -26,3 +26,6 @@ packages/app/dist-installer/
 # Private plans, not part of the repo
 docs/plans/business-message.md
 docs/plans/clipper-plan.md
+# Personal tutor sessions and study notes
+.tutor/
+docs/study/

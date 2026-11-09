@@ -79,6 +79,18 @@ export const AudioEventsSchema = z.object({
 });
 export type AudioEvents = z.infer<typeof AudioEventsSchema>;
 
+// clips.json: the Twitch clips viewers made of this VOD (empty for other sources). Offsets are
+// VOD seconds, which equal audio seconds: the audio is the whole VOD from 0.
+export const TwitchClipsSchema = z.array(
+  z.object({
+    offsetS: z.number(),
+    durationS: z.number(),
+    views: z.number().int(),
+    gameId: z.string(),
+  }),
+);
+export type TwitchClips = z.infer<typeof TwitchClipsSchema>;
+
 export const SignalsSchema = z.object({
   sentences: z.array(
     z.object({

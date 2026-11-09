@@ -1,18 +1,22 @@
 // Autonomous mode (product-plan §10 Sources): every few hours (Settings), each allowed source is
 // checked for new finished streams; each becomes a job found automatically, which runs in the
-// nightly window. The streams most likely to get views go first (core/discovery/order.ts).
+// nightly window. Streams of the focus game go first, then those most likely to get views
+// (core/discovery/order.ts).
 // Sources that are not allowed are never checked, no exceptions.
 import { randomUUID } from 'node:crypto';
 import {
   accessToken,
   type Creator,
   channelToken,
+  type Focus,
+  type FoundStream,
   type FoundVideo,
   finishedVideos,
   finishedVods,
   type Http,
   insertJob,
   inWindow,
+  isFocus,
   jobForUrl,
   listChannels,
   listJobs,
@@ -30,13 +34,21 @@ import {
   sourceExternalId,
   type TwitchAuth,
   twitchFollowers,
+  twitchGameId,
   twitchLogin,
   twitchToken,
   twitchUserId,
+  twitchVodId,
+  vodClips,
   youtubeSubscribers,
 } from '@snipster/core';
-import { GoogleClientSchema, type Source, TwitchClientSchema } from '@snipster/shared';
-import { type Notify, raise } from './alerts.ts';
+import {
+  type FocusGame,
+  GoogleClientSchema,
+  type Source,
+  TwitchClientSchema,
+} from '@snipster/shared';
+import { type Notify, raise, type WebDeps } from './alerts.ts';
 
 // Streams older than this are left alone (a new source doesn't clip its whole back catalog).
 const LOOKBACK_MS = 3 * 24 * 60 * 60_000;
@@ -50,6 +62,12 @@ export type DiscoveryDeps = Notify & {
 
 type Logins = { youtube: () => Promise<string | null>; twitch: () => Promise<TwitchAuth | null> };
 
+// Twitch is read with the app saved in Channels (client credentials); null when there is none.
+export async function twitchAuth(deps: Pick<WebDeps, 'db' | 'http'>): Promise<TwitchAuth | null> {
+  const client = readSecret(deps.db, 'twitch', TwitchClientSchema);
+  return client ? { clientId: client.clientId, token: await twitchToken(deps.http, client) } : null;
+}
+
 // YouTube is read with a connected channel's login (videos.list needs one); Twitch with the app.
 function logins(deps: DiscoveryDeps): Logins {
   let youtube: Promise<string | null> | undefined;
@@ -60,15 +78,9 @@ function logins(deps: DiscoveryDeps): Logins {
     const refresh = channel ? channelToken(deps.db, channel.niche) : null;
     return client && refresh ? accessToken(deps.http, client, refresh) : null;
   };
-  const readTwitch = async () => {
-    const client = readSecret(deps.db, 'twitch', TwitchClientSchema);
-    return client
-      ? { clientId: client.clientId, token: await twitchToken(deps.http, client) }
-      : null;
-  };
   return {
     youtube: () => (youtube ??= readYouTube()),
-    twitch: () => (twitch ??= readTwitch()),
+    twitch: () => (twitch ??= twitchAuth(deps)),
   };
 }
 
@@ -156,6 +168,37 @@ async function followersOf(deps: DiscoveryDeps, source: Source, login: Logins): 
   return subscribers;
 }
 
+// The focus game's Twitch id, looked up once per check.
+async function focusOf(deps: DiscoveryDeps, login: Logins, game: FocusGame): Promise<Focus> {
+  const auth = game.twitchName ? await login.twitch() : null;
+  const gameId = auth ? await twitchGameId(deps.http, auth, game.twitchName) : null;
+  if (auth && !gameId) {
+    raise(
+      deps,
+      'discovery',
+      `Twitch has no game named "${game.twitchName}". Check the focus game in Settings › Automation.`,
+    );
+  }
+  return { titleWords: game.titleWords, gameId };
+}
+
+// A Twitch VOD's clips say which game chat saw; they're read only while a focus game is set.
+async function withFocus(
+  deps: DiscoveryDeps,
+  videos: readonly FoundVideo[],
+  focus: Focus,
+  login: Logins,
+): Promise<FoundStream[]> {
+  const marked: FoundStream[] = [];
+  for (const video of videos) {
+    const vodId = twitchVodId(video.url);
+    const auth = focus.gameId && vodId ? await login.twitch() : null;
+    const clips = auth && vodId ? await vodClips(deps.http, auth, vodId) : [];
+    marked.push({ ...video, focus: isFocus(video.title, clips, focus) });
+  }
+  return marked;
+}
+
 // The sources that have had a job, and each source's posted Shorts' latest view counts.
 function history(deps: DiscoveryDeps) {
   const jobs = listJobs(deps.db);
@@ -176,21 +219,27 @@ function history(deps: DiscoveryDeps) {
   });
 }
 
-type Found = { readonly source: Source; readonly videos: FoundVideo[]; readonly creator: Creator };
+type Found = { readonly source: Source; readonly videos: FoundStream[]; readonly creator: Creator };
 
 // Each allowed source's new videos (not queued before), and followers for a creator never clipped.
 // Sources that can't be read are skipped and named in one alert per check (not one each); the
 // others still count.
-async function findAll(deps: DiscoveryDeps, sources: readonly Source[]): Promise<Found[]> {
+async function findAll(
+  deps: DiscoveryDeps,
+  sources: readonly Source[],
+  game: FocusGame,
+): Promise<Found[]> {
   const login = logins(deps);
+  const focus = await focusOf(deps, login, game);
   const pastOf = history(deps);
   const found: Found[] = [];
   const unread: string[] = [];
   for (const source of sources) {
     try {
-      const videos = (await findVideos(deps, source, login)).filter(
+      const fresh = (await findVideos(deps, source, login)).filter(
         (v) => !jobForUrl(deps.db, v.url),
       );
+      const videos = await withFocus(deps, fresh, focus, login);
       const past = pastOf(source);
       const followers =
         !past.clipped && videos.length ? await followersOf(deps, source, login) : null;
@@ -223,7 +272,10 @@ export async function discoveryTick(deps: DiscoveryDeps): Promise<void> {
   if (!sources.length) {
     return;
   }
-  const found = Map.groupBy(await findAll(deps, sources), (f) => f.source.niche);
+  const found = Map.groupBy(
+    await findAll(deps, sources, autonomy.focusGame),
+    (f) => f.source.niche,
+  );
   const chosen = [...found].flatMap(([niche, list]) => orderFound(list).slice(0, room(niche)));
   for (const { source, video } of chosen) {
     const job = insertJob(deps.db, {

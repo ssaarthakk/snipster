@@ -11,10 +11,12 @@ import {
   readSettings,
   runProcess,
   setJobStyleVersion,
+  vodClips,
 } from '@snipster/core';
 import { CANCEL_STEP, type Job, type Settings, type Source } from '@snipster/shared';
-import { type Notify, raise } from './alerts.ts';
+import { type Notify, raise, type WebDeps } from './alerts.ts';
 import { freeAllReady } from './cleanup.ts';
+import { twitchAuth } from './discovery.ts';
 import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
 import { learnCam } from './learn-cam.ts';
@@ -43,10 +45,16 @@ function logTo(job: Job, publish: Notify['publish']) {
 
 type Run = { readonly settings: Settings; readonly signal: AbortSignal };
 
+// A Twitch VOD's clips, or none when no Twitch app is saved.
+const clipsOfVod = (deps: WebDeps) => async (vodId: string) => {
+  const auth = await twitchAuth(deps);
+  return auth ? vodClips(deps.http, auth, vodId) : [];
+};
+
 // The job's pipeline, with each step's start, end and progress reported to the app. Its processes
 // stop when the job is cancelled.
-async function reportingSteps(job: Job, source: Source, { settings, signal }: Run, notify: Notify) {
-  const { db, publish } = notify;
+async function reportingSteps(job: Job, source: Source, { settings, signal }: Run, deps: WebDeps) {
+  const { db, publish } = deps;
   const log = logTo(job, publish);
   let current = '';
   const progress = throttle((fraction: number | null, detail: string) => {
@@ -58,7 +66,12 @@ async function reportingSteps(job: Job, source: Source, { settings, signal }: Ru
   // The niche's active style version; the job remembers it for the Stats screen.
   const { profile: style, versionId } = await styleFor(db, source.niche);
   setJobStyleVersion(db, job.id, versionId);
-  const steps = await pipelineSteps(job.url, ctx, { cam: source.cam, style, settings });
+  const steps = await pipelineSteps(job.url, ctx, {
+    cam: source.cam,
+    style,
+    settings,
+    clipsOfVod: clipsOfVod(deps),
+  });
   return logSteps(steps, {
     log,
     onStart: (step) => {
@@ -93,7 +106,7 @@ function startCleanup(db: Notify['db']) {
 }
 
 // `ready`: the installed app's first-run setup is done (jobs need the worker it builds).
-export function startJobs(notify: Notify, ready: () => boolean) {
+export function startJobs(notify: WebDeps, ready: () => boolean) {
   const { db } = notify;
   const runner = createRunner({
     db,

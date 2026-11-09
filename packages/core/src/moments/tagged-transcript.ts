@@ -2,18 +2,27 @@
 //   [143] (12:09–12:15) SPEAKER_01: The first ten investors all said no. [LOUD]
 //   [—] (12:15–12:22) no speech: cheering
 // Non-speech lines keep action-driven videos (stunts, reveals) visible to a text-only reader. Tags come
-// from the audio only (Phase 9): moments are found before any video is downloaded.
-import type { AudioEvents, Sentence, SentenceRange, Signals, Transcript } from '@snipster/shared';
+// from the audio and the VOD's Twitch clips (Phase 9, 13): moments are found before any video is
+// downloaded.
+import type {
+  AudioEvents,
+  Sentence,
+  SentenceRange,
+  Signals,
+  Transcript,
+  TwitchClips,
+} from '@snipster/shared';
 
 export type TagInputs = {
   readonly transcript: Transcript;
   readonly signals: Signals;
   readonly events: AudioEvents;
+  readonly clips: TwitchClips;
 };
 
 // Bump when the line format or a threshold changes: the Claude steps that read it then re-run.
-// 2: no expression or cut tags (Phase 9).
-export const TAGGER_VERSION = 2;
+// 2: no expression or cut tags (Phase 9). 3: [CLIPPED] tags (Phase 13).
+export const TAGGER_VERSION = 3;
 
 const LOUD_LU = 6;
 const EVENT_AFTER_S = 1.5;
@@ -48,6 +57,23 @@ function eventTagsBySentence(inputs: TagInputs): Map<number, string[]> {
   return tags;
 }
 
+const compact = new Intl.NumberFormat('en', { notation: 'compact' });
+
+// Only clips at or above the VOD's median views count, so a pile of one-view clips tags nothing.
+function clipTagsBySentence({ clips, transcript }: TagInputs): Map<number, string[]> {
+  const least = median(clips.map((c) => c.views)) ?? 0;
+  const counted = clips.filter((c) => c.views >= least);
+  const tags = new Map<number, string[]>();
+  for (const s of transcript.sentences) {
+    const hits = counted.filter((c) => c.offsetS < s.end && c.offsetS + c.durationS > s.start);
+    const views = hits.reduce((sum, c) => sum + c.views, 0);
+    if (hits.length) {
+      tags.set(s.index, [`[CLIPPED ×${hits.length}, ${compact.format(views)} views]`]);
+    }
+  }
+  return tags;
+}
+
 function gapLine(inputs: TagInputs, start: number, end: number): string {
   const labels = new Set(
     inputs.events.events.filter((e) => e.start < end && e.end > start).map((e) => e.label),
@@ -62,6 +88,7 @@ type Context = {
   readonly signals: ReadonlyMap<number, Signals['sentences'][number]>;
   readonly loudAt: number;
   readonly events: ReadonlyMap<number, string[]>;
+  readonly clips: ReadonlyMap<number, string[]>;
 };
 
 function tags(ctx: Context, s: Sentence): string[] {
@@ -70,6 +97,7 @@ function tags(ctx: Context, s: Sentence): string[] {
   return [
     ...(loud ? ['[LOUD]'] : []),
     ...(ctx.events.get(s.index) ?? []),
+    ...(ctx.clips.get(s.index) ?? []),
     ...(s.lowConfidence ? ['[LOW-CONF]'] : []),
   ];
 }
@@ -117,6 +145,7 @@ export function tagger(inputs: TagInputs, names: ReadonlyMap<string, string> = n
     signals: new Map(inputs.signals.sentences.map((s) => [s.index, s])),
     loudAt: (median(loudness) ?? Number.POSITIVE_INFINITY) + LOUD_LU,
     events: eventTagsBySentence(inputs),
+    clips: clipTagsBySentence(inputs),
   };
   return {
     range: (range: SentenceRange) => rangeLines(ctx, range).join('\n'),

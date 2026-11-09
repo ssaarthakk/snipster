@@ -7,7 +7,7 @@ export const PHASES = [
   {
     label: 'Understand',
     // metadata (the stream's title and description) runs after the transcript since Phase 9.
-    steps: ['transcribe', 'diarize', 'transcript', 'audio-events', 'signals', 'metadata'],
+    steps: ['transcribe', 'diarize', 'transcript', 'audio-events', 'clips', 'signals', 'metadata'],
   },
   { label: 'Find moments', steps: ['discover', 'merge', 'rank'] },
   { label: 'Edit', steps: ['design', 'fetch-video', 'shots', 'faces', 'speakers', 'render'] },

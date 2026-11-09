@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { fakeHttp, fixture, jsonFixture, reply } from '../fake-http.ts';
-import { finishedVods, twitchLogin, twitchToken, twitchUserId } from './twitch.ts';
+import {
+  finishedVods,
+  gameStreams,
+  twitchGameId,
+  twitchLogin,
+  twitchToken,
+  twitchUserId,
+  vodClips,
+} from './twitch.ts';
 import {
   channelHandle,
   finishedVideos,
@@ -126,5 +134,70 @@ describe('Twitch sources', () => {
       'https://www.twitch.tv/videos/2900000001',
       'https://www.twitch.tv/videos/2882100152',
     ]);
+  });
+});
+
+describe('Twitch clips of a VOD', () => {
+  const auth = { clientId: 'cid', token: 't' };
+
+  it('places the VOD’s own clips in it, across pages, and drops clips without a VOD offset', async () => {
+    const { http, requests } = fakeHttp((request) => {
+      if (request.url.pathname.endsWith('/videos')) {
+        return jsonFixture('twitch/videos.json');
+      }
+      return request.url.searchParams.get('after') === 'page-2-cursor'
+        ? jsonFixture('twitch/clips-page2.json')
+        : jsonFixture('twitch/clips.json');
+    });
+    expect(await vodClips(http, auth, '2900000001')).toEqual([
+      { offsetS: 3630, durationS: 29.9, views: 52000, gameId: '32982' },
+      { offsetS: 9000, durationS: 15.5, views: 12, gameId: '509658' },
+    ]);
+    const clips = requests.filter((r) => r.url.pathname.endsWith('/clips'));
+    expect(clips).toHaveLength(2);
+    expect(Object.fromEntries(clips[0]?.url.searchParams ?? [])).toEqual({
+      broadcaster_id: '71092938',
+      started_at: '2026-10-03T06:00:00.000Z',
+      ended_at: '2026-10-03T09:02:00.000Z',
+      first: '100',
+    });
+  });
+
+  it('stops after 5 pages', async () => {
+    const { http, requests } = fakeHttp((request) =>
+      request.url.pathname.endsWith('/videos')
+        ? jsonFixture('twitch/videos.json')
+        : jsonFixture('twitch/clips.json'),
+    );
+    await vodClips(http, auth, '2900000001');
+    expect(requests.filter((r) => r.url.pathname.endsWith('/clips'))).toHaveLength(5);
+  });
+});
+
+describe('Twitch focus game', () => {
+  const auth = { clientId: 'cid', token: 't' };
+
+  it('finds the game id by its exact name', async () => {
+    const { http, requests } = fakeHttp(() => jsonFixture('twitch/games.json'));
+    expect(await twitchGameId(http, auth, 'Grand Theft Auto VI')).toBe('1546803045');
+    expect(requests[0]?.url.searchParams.get('name')).toBe('Grand Theft Auto VI');
+  });
+
+  it('gives null for a name Twitch does not know', async () => {
+    const { http } = fakeHttp(() => reply(JSON.stringify({ data: [] })));
+    expect(await twitchGameId(http, auth, 'GTA6')).toBeNull();
+  });
+
+  it('lists the English streams live in the game, most viewers first', async () => {
+    const { http, requests } = fakeHttp(() => jsonFixture('twitch/streams-game.json'));
+    expect(await gameStreams(http, auth, '1546803045')).toEqual([
+      { userId: '71092938', login: 'xqc', viewers: 98000 },
+      { userId: '500000001', login: 'newstreamer', viewers: 12000 },
+    ]);
+    expect(Object.fromEntries(requests[0]?.url.searchParams ?? [])).toEqual({
+      game_id: '1546803045',
+      language: 'en',
+      first: '50',
+    });
   });
 });
