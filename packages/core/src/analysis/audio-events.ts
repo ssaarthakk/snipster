@@ -1,5 +1,5 @@
 // Window scores from the worker → merged event ranges (laughter, applause, cheering, music,
-// screaming, gasp, explosion, crowd, crying).
+// screaming, gasp, explosion, crowd, crying, siren, crash).
 import type { AudioEvents, AudioScores } from '@snipster/shared';
 
 // AST sigmoid scores are conservative for short sounds like laughter; tuned on the eval set later.

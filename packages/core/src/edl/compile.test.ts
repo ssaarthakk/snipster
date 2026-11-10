@@ -29,6 +29,7 @@ const intent = (overrides: Partial<EdlIntent> = {}): EdlIntent => ({
 const input = (i: EdlIntent, cuts: number[] = []): CompileInput => ({
   intent: i,
   words,
+  events: [],
   shots: {
     shots: [0, ...cuts].map((start, index, all) => ({ index, start, end: all[index + 1] ?? 50 })),
   },

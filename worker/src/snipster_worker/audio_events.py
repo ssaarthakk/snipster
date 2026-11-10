@@ -24,6 +24,8 @@ GROUPS = {
     "explosion": ["Explosion", "Boom", "Burst, pop", "Gunshot, gunfire"],
     "crowd": ["Crowd"],
     "crying": ["Crying, sobbing"],
+    "siren": ["Siren", "Police car (siren)", "Emergency vehicle"],
+    "crash": ["Smash, crash", "Skidding", "Tire squeal", "Shatter", "Glass"],
 }
 
 

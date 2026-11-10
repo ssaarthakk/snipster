@@ -10,6 +10,8 @@ export {
   type Faces,
   FacesSchema,
   type FaceTrack,
+  GAME_EVENT_LEAD_S,
+  GAME_EVENTS,
   type Media,
   MediaSchema,
   type Shots,

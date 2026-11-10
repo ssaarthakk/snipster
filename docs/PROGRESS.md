@@ -1,7 +1,14 @@
 # Progress
 
 ## Current phase
-Phase 13 – GTA 6 launch: gaming moments and framing (plan: docs/plans/2026-11-09-phase-13-gta-launch.md). Started 2026-11-09; installer 1.1.0 in use from 2026-11-19. Features 13a–13f, built in order, one commit each. Next: 13c, game sounds, and keeping the cause before the reaction.
+Phase 13 – GTA 6 launch: gaming moments and framing (plan: docs/plans/2026-11-09-phase-13-gta-launch.md). Started 2026-11-09; installer 1.1.0 in use from 2026-11-19. Features 13a–13f, built in order, one commit each. Next: 13d, gaming guidance in the discovery prompt.
+
+**13c. Game sounds, and keeping the cause before the reaction (2026-11-10).**
+- The worker's audio events add `siren` (Siren, Police car, Emergency vehicle) and `crash` (Smash/crash, Skidding, Tire squeal, Shatter, Glass); audio-events version 3. The first worker test checks every class name against the AST model's labels (config only; skipped where the ML group isn't installed).
+- `GAME_EVENTS` (explosion, crash, siren) and `GAME_EVENT_LEAD_S = 3` live in `shared/analysis.ts`.
+- Tagger: a game sound that doesn't start inside a sentence and ends up to 3 s before the next one is tagged on that next sentence as `[CRASH 1.2s just before]`. Laughter and other sounds still go on the sentence they follow. Covered by the 13a `TAGGER_VERSION` 3 bump.
+- Compile (`edl/tighten.ts`, code only, ADR-0004 holds): a range's cut starts on a game sound ending up to 3 s before its first word (lead at most 3 s, never into the previous word). A pause holding a game sound is kept up to the sound's end, then jump-cut as usual. Render version 19, with `audio_events.json` as an input.
+- Not checked yet: crash and siren events on a real GTA VOD, and a Short that starts on the crash (needs the rebuilt daemon).
 
 **13b. GTA first in discovery, plus the launch-day lookup (2026-11-09).**
 - Setting `autonomy.focusGame` `{ twitchName, titleWords }` (empty: off), in Settings › Automation › Focus game. Title words are split on commas and tidied on save.

@@ -4,13 +4,15 @@
 // Non-speech lines keep action-driven videos (stunts, reveals) visible to a text-only reader. Tags come
 // from the audio and the VOD's Twitch clips (Phase 9, 13): moments are found before any video is
 // downloaded.
-import type {
-  AudioEvents,
-  Sentence,
-  SentenceRange,
-  Signals,
-  Transcript,
-  TwitchClips,
+import {
+  type AudioEvents,
+  GAME_EVENT_LEAD_S,
+  GAME_EVENTS,
+  type Sentence,
+  type SentenceRange,
+  type Signals,
+  type Transcript,
+  type TwitchClips,
 } from '@snipster/shared';
 
 export type TagInputs = {
@@ -21,7 +23,8 @@ export type TagInputs = {
 };
 
 // Bump when the line format or a threshold changes: the Claude steps that read it then re-run.
-// 2: no expression or cut tags (Phase 9). 3: [CLIPPED] tags (Phase 13).
+// 2: no expression or cut tags (Phase 9). 3: [CLIPPED] tags, and game sounds on the sentence after
+// them (Phase 13).
 export const TAGGER_VERSION = 3;
 
 const LOUD_LU = 6;
@@ -40,17 +43,31 @@ function median(values: readonly number[]): number | null {
   return sorted[Math.floor(sorted.length / 2)] ?? null;
 }
 
-// Each event is tagged once: on the sentence it starts in, or the one it follows closely
-// (laughter comes right after the joke).
+type Event = AudioEvents['events'][number];
+
+// A game sound causes the reaction after it, so one ending up to 3 s before a sentence is that
+// sentence's; null for any other event.
+function causedSentence(sentences: readonly Sentence[], event: Event): Sentence | null {
+  const next = sentences.find((s) => s.start > event.start);
+  const near = next !== undefined && next.start - event.end <= GAME_EVENT_LEAD_S;
+  return near && GAME_EVENTS.includes(event.label) ? next : null;
+}
+
+// Each event is tagged once: on the sentence it starts in, the one a game sound comes just before,
+// or the one it follows closely (laughter comes right after the joke).
 function eventTagsBySentence(inputs: TagInputs): Map<number, string[]> {
   const tags = new Map<number, string[]>();
+  const { sentences } = inputs.transcript;
   for (const event of inputs.events.events) {
-    const { sentences } = inputs.transcript;
+    const inside = sentences.find((s) => event.start >= s.start && event.start <= s.end);
+    const caused = inside ? null : causedSentence(sentences, event);
     const sentence =
-      sentences.find((s) => event.start >= s.start && event.start <= s.end) ??
+      inside ??
+      caused ??
       sentences.findLast((s) => event.start > s.end && event.start <= s.end + EVENT_AFTER_S);
     if (sentence) {
-      const tag = `[${event.label.toUpperCase()} ${(event.end - event.start).toFixed(1)}s]`;
+      const length = `${(event.end - event.start).toFixed(1)}s${caused ? ' just before' : ''}`;
+      const tag = `[${event.label.toUpperCase()} ${length}]`;
       tags.set(sentence.index, [...(tags.get(sentence.index) ?? []), tag]);
     }
   }

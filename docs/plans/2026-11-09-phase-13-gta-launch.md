@@ -74,7 +74,7 @@ around the game.
   - Prints login, viewers, followers (`twitchFollowers`) and channel URL, for the user to add in Sources.
   - It runs from the repo; the CLI stays dev-only, as in Phase 12.
 
-### [ ] 13c. Game sounds, and keeping the cause before the reaction
+### [x] 13c. Game sounds, and keeping the cause before the reaction
 - **Worker (`audio_events.py` GROUPS):**
   - `siren`: Siren, Police car (siren), Emergency vehicle.
   - `crash`: "Smash, crash", Skidding, Tire squeal, Shatter, Glass.

@@ -1,7 +1,14 @@
 // A word range → tight source runs (product-plan §5 compile): pauses over 0.3 s become jump
 // cuts, and "um"/"uh" standing alone between pauses are dropped. Cuts fall in the gap between
-// words and snap to the 30 fps grid.
-import type { Word } from '@snipster/shared';
+// words and snap to the 30 fps grid. A game sound (crash, explosion, siren) is the cause of the
+// reaction, so the cut starts on one just before the range and never jump-cuts one in a pause.
+import {
+  type AudioEvents,
+  GAME_EVENT_LEAD_S,
+  GAME_EVENTS,
+  type SentenceRange,
+  type Word,
+} from '@snipster/shared';
 
 const MAX_GAP_S = 0.3;
 const PAD_S = 0.05;
@@ -14,6 +21,7 @@ const FPS = 30;
 const SNAP_SLACK_S = 0.5 / FPS;
 
 export type Run = { readonly srcStart: number; readonly srcEnd: number; readonly words: Word[] };
+type Events = AudioEvents['events'];
 
 const normalize = (text: string) => text.toLowerCase().replace(/[^a-z]/g, '');
 
@@ -45,29 +53,61 @@ function toRun(all: readonly Word[], group: Word[], lead: number, tail: number):
   return { srcStart: Math.max(0, start), srcEnd: end, words: group };
 }
 
-// `all` is the whole transcript (indexed by word index); `from`/`to` are word indices.
+// The padding, or a lead that starts the cut on a game sound ending up to 3 s before the first word.
+function leadIn(events: Events, first: Word): number {
+  const starts = events
+    .filter((e) => e.start < first.start && e.end >= first.start - GAME_EVENT_LEAD_S)
+    .map((e) => e.start);
+  if (!starts.length) {
+    return PAD_S;
+  }
+  return Math.max(
+    PAD_S,
+    first.start - Math.max(Math.min(...starts), first.start - GAME_EVENT_LEAD_S),
+  );
+}
+
+// Where a game sound in the pause between two words ends, or null when none sounds in it.
+function heldUntil(events: Events, word: Word, next: Word): number | null {
+  const ends = events.filter((e) => e.start < next.start && e.end > word.end).map((e) => e.end);
+  return ends.length ? Math.min(next.start, Math.max(...ends)) : null;
+}
+
+// The pause between two kept words as a cut, or null when it stays in. A game sound plays out
+// before the cut; a kept pause is split evenly across it; any other pause keeps only the padding.
+function cutBetween(word: Word, next: Word, game: Events, keepPauses: ReadonlySet<number>) {
+  const held = heldUntil(game, word, next);
+  if (held !== null) {
+    return next.start - held > MAX_GAP_S ? { tail: held - word.end, lead: PAD_S } : null;
+  }
+  if (keepPauses.has(next.index)) {
+    const half = KEPT_PAUSE_S / 2;
+    return next.start - word.end > KEPT_PAUSE_S ? { tail: half, lead: half } : null;
+  }
+  return next.start - word.end > MAX_GAP_S ? { tail: PAD_S, lead: PAD_S } : null;
+}
+
+// `all` is the whole transcript (indexed by word index); the range holds word indices.
 export function tightenRange(
   all: readonly Word[],
-  from: number,
-  to: number,
+  { from, to }: SentenceRange,
   keepPauses: ReadonlySet<number>,
+  events: Events,
 ): Run[] {
   const range = all.slice(from, to + 1);
   const kept = range.filter((_, i) => !isLoneFiller(range, i));
+  const game = events.filter((e) => GAME_EVENTS.includes(e.label));
   const runs: Run[] = [];
   let group: Word[] = [];
-  let lead = PAD_S;
+  let lead = kept[0] ? leadIn(game, kept[0]) : PAD_S;
   kept.forEach((word, i) => {
     group.push(word);
     const next = kept[i + 1];
-    const gap = next ? next.start - word.end : 0;
-    const keep = next !== undefined && keepPauses.has(next.index);
-    if (next && (keep ? gap > KEPT_PAUSE_S : gap > MAX_GAP_S)) {
-      // A kept pause is split evenly across the cut; any other pause keeps only the padding.
-      const tail = keep ? KEPT_PAUSE_S / 2 : PAD_S;
-      runs.push(toRun(all, group, lead, tail));
+    const cut = next ? cutBetween(word, next, game, keepPauses) : null;
+    if (cut) {
+      runs.push(toRun(all, group, lead, cut.tail));
       group = [];
-      lead = tail;
+      lead = cut.lead;
     }
   });
   if (group.length) {

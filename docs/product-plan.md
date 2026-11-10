@@ -295,7 +295,7 @@ Rules:
   1. For each diarization turn, score each on-screen face track by its mouth-blendshape activity during the turn.
   2. Map `SPEAKER_n` to the track that wins most often. Record a confidence.
   - If the eval shows a wrong-person rate above 5%, vendor LR-ASD behind the same output schema.
-- **Audio events:** AST scores on 2 s windows (1 s hop) → laughter, applause, cheering, music, screaming, gasp, explosion, crowd and crying ranges with confidence.
+- **Audio events:** AST scores on 2 s windows (1 s hop) → laughter, applause, cheering, music, screaming, gasp, explosion, crowd, crying, siren and crash ranges with confidence. A game sound (explosion, crash, siren) up to 3 s before speech is tagged on the next sentence, and the cut starts on it.
 - **Signals:** momentary loudness (ffmpeg `ebur128`), words per second, speaker-switch density, expression peaks.
 
 ### S5 Discover: three independent passes

@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  AudioEventsSchema,
   AudioInfoSchema,
   type CamBox,
   type EdlIntent,
@@ -90,19 +91,20 @@ export async function renderedShorts(jobDir: string) {
 }
 
 async function loadFrame(jobDir: string, cam: CamBox | null) {
-  const [probe, faces, speakers, shots, transcript] = await Promise.all([
+  const [probe, faces, speakers, shots, transcript, { events }] = await Promise.all([
     readJson(join(jobDir, 'probe.json'), SourceInfoSchema),
     readJson(join(jobDir, 'faces.json'), FacesSchema),
     readJson(join(jobDir, 'speakers.json'), SpeakerMapSchema),
     readJson(join(jobDir, 'shots.json'), ShotsSchema),
     readJson(join(jobDir, 'transcript.json'), TranscriptSchema),
+    readJson(join(jobDir, 'audio_events.json'), AudioEventsSchema),
   ]);
   const [W, H] = [probe.width, probe.height];
   const streamCam = cam ? { x: cam.x * W, y: cam.y * H, w: cam.w * W, h: cam.h * H } : null;
   const streamAvatar = cam?.avatar === true;
   // Each Short's facecam scan is added once its source spans are known (shortRenderer).
   const frame = { width: W, height: H, faces, speakers, streamCam, streamAvatar, camSamples: [] };
-  const input: Omit<CompileInput, 'intent'> = { frame, words: transcript.words, shots };
+  const input: Omit<CompileInput, 'intent'> = { frame, words: transcript.words, events, shots };
   return input;
 }
 
@@ -248,13 +250,15 @@ export function renderStep(
     name: 'render',
     // 17: the facecam is found per piece (camfind); the saved box is only a hint.
     // 18: steady layouts (edl/steady.ts) and the cam panel centered on the face.
-    version: 18,
+    // 19: the cut starts on a game sound just before a range and keeps one in a pause (Phase 13).
+    version: 19,
     params: { font: CAPTION_FONT, cam, director },
     inputs: [
       'shorts/index.json',
       ...videoInputs(mode),
       ...(mode === 'full' ? [WAV_48K.file] : [AUDIO_SOURCE, 'audio.json']),
       'transcript.json',
+      'audio_events.json',
       'shots.json',
       'faces.json',
       'speakers.json',

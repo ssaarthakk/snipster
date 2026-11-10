@@ -87,6 +87,39 @@ describe('tagger with Twitch clips', () => {
   });
 });
 
+describe('tagger with game sounds', () => {
+  const event = (label: string, start: number, end: number) => ({
+    label,
+    start,
+    end,
+    confidence: 0.5,
+  });
+  const line = (...list: ReturnType<typeof event>[]) =>
+    tagger({ ...inputs, events: { events: list } }).range({ from: 2, to: 3 });
+
+  it('does tag a crash on the next sentence when it ends up to 3 s before it', () => {
+    expect(line(event('crash', 21, 23.8))).toContain(
+      'We did it anyway. [CRASH 2.8s just before] [LOW-CONF]',
+    );
+  });
+
+  it('does tag a siren still sounding when the next sentence starts', () => {
+    expect(line(event('siren', 23, 26))).toContain('anyway. [SIREN 3.0s just before]');
+  });
+
+  it('does keep laughter on the sentence it follows', () => {
+    expect(line(event('laughter', 15.5, 17.3), event('laughter', 22, 24))).toBe(
+      '[2] (0:13–0:15) SPEAKER_01: No way. [LAUGHTER 1.8s]\n' +
+        '[—] (0:15–0:25) no speech: laughter\n' +
+        '[3] (0:25–0:28) SPEAKER_00: We did it anyway. [LOW-CONF]',
+    );
+  });
+
+  it('does tag a game sound on the sentence it follows when the next is over 3 s away', () => {
+    expect(line(event('explosion', 15.2, 17))).toContain('No way. [EXPLOSION 1.8s]');
+  });
+});
+
 describe('clock', () => {
   it('formats minutes and hours', () => {
     expect(clock(65.9)).toBe('1:05');

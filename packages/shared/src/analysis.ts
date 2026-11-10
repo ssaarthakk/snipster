@@ -79,6 +79,11 @@ export const AudioEventsSchema = z.object({
 });
 export type AudioEvents = z.infer<typeof AudioEventsSchema>;
 
+// Game sounds that cause the streamer's reaction (Phase 13). One this close before speech belongs
+// to it: the tagger puts it on the next sentence, and the cut starts on it.
+export const GAME_EVENTS: readonly string[] = ['explosion', 'crash', 'siren'];
+export const GAME_EVENT_LEAD_S = 3;
+
 // clips.json: the Twitch clips viewers made of this VOD (empty for other sources). Offsets are
 // VOD seconds, which equal audio seconds: the audio is the whole VOD from 0.
 export const TwitchClipsSchema = z.array(

@@ -2,6 +2,7 @@
 // runs, runs become pieces (split at camera cuts and every few seconds for a punch-in), each piece
 // gets its framing, and captions move to output time.
 import {
+  type AudioEvents,
   type CaptionWord,
   type EdlIntent,
   type Piece,
@@ -32,6 +33,7 @@ const MIN_CAPTION_CONFIDENCE = 0.45;
 export type CompileInput = {
   readonly intent: EdlIntent;
   readonly words: readonly Word[];
+  readonly events: AudioEvents['events'];
   readonly shots: Shots;
   readonly frame: Frame;
 };
@@ -39,12 +41,12 @@ export type CompileInput = {
 type Span = { srcStart: number; srcEnd: number };
 type Placed = { input: number; run: Run };
 
-function placedRuns(intent: EdlIntent, words: readonly Word[]): Placed[] {
+function placedRuns({ intent, words, events }: CompileInput): Placed[] {
   const keep = new Set(intent.keepPauses);
   const ranges = [...(intent.hook ? [intent.hook] : []), ...intent.segments];
   // Inputs are numbered after dropping ranges that were only filler.
   return ranges
-    .map((range) => tightenRange(words, range.from, range.to, keep))
+    .map((range) => tightenRange(words, range, keep, events))
     .filter((runs) => runs.length > 0)
     .flatMap((runs, input) => runs.map((run) => ({ input, run })));
 }
@@ -149,7 +151,7 @@ function holdEnding(placed: Placed[], words: readonly Word[]): Placed[] {
 }
 
 export function compileIntent(input: CompileInput): RenderEdl {
-  const placed = holdEnding(placedRuns(input.intent, input.words), input.words);
+  const placed = holdEnding(placedRuns(input), input.words);
   const { captions, thumbnailS, durationS } = captionsOf(input.intent, placed);
   if (durationS < MIN_S || durationS > MAX_S) {
     throw new EdlError(

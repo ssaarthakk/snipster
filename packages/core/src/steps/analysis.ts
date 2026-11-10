@@ -121,7 +121,8 @@ export function audioEventsStep(ctx: WorkerContext): Step {
   return {
     ...scores,
     // 2: screaming, gasp, explosion, crowd and crying classes (action and reaction videos).
-    version: 2,
+    // 3: siren and crash classes (game streams, Phase 13).
+    version: 3,
     outputs: ['audio_scores.json', 'audio_events.json'],
     run: async (jobDir) => {
       await scores.run(jobDir);
