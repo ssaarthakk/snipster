@@ -1,6 +1,6 @@
-# huggingface_hub's signatures have untyped dicts, so this file is checked in basic mode, like the
-# ML wrappers.
-# pyright: basic
+# huggingface_hub's signatures have untyped dicts, and the ML group isn't installed in CI, so this
+# file is checked like the ML wrappers.
+# pyright: basic, reportMissingImports=false, reportMissingModuleSource=false
 import json
 from pathlib import Path
 
