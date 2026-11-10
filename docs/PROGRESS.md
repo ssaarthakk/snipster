@@ -1,7 +1,14 @@
 # Progress
 
 ## Current phase
-Phase 13 – GTA 6 launch: gaming moments and framing (plan: docs/plans/2026-11-09-phase-13-gta-launch.md). Started 2026-11-09; installer 1.1.0 in use from 2026-11-19. Features 13a–13f, built in order, one commit each. Next: 13d, gaming guidance in the discovery prompt.
+Phase 13 – GTA 6 launch: gaming moments and framing (plan: docs/plans/2026-11-09-phase-13-gta-launch.md). Started 2026-11-09; installer 1.1.0 in use from 2026-11-19. Features 13a–13f, built in order, one commit each. Next: 13e, game-first framing for action Shorts.
+
+**13d. Gaming guidance in the discovery prompt (2026-11-10).**
+- `discover-system.md` has a "Game streams" block for all lenses and both niches. It lists the good game moments (escalating chaos, fails, cops and NPCs, glitches and physics, rage, a first look). It says to start the range on the cause (the sentence before the scream, or a `just before` sentence), and to check every [CLIPPED] stretch.
+- The legend now lists the 13c tags `[CRASH …]`, `[SIREN …]` and the `just before` suffix. The output schema didn't change, so the fixtures stay as they are. The prompt text is part of discover's cache key, so discover re-runs by itself.
+- Eval (`caseoh-stream` only, report `eval/reports/2026-11-10T0929.md`): 6 Shorts, of which 2 match earlier ratings: 75% (2) all and top 3, against 88% (4) on 2026-10-04. The safety gate agrees on both (100%, up from 50%). Too few rated to call a drop; the 4 new Shorts and 16 raw moments wait for `pnpm eval judge`. This VOD is not GTA and has no clips data, so the new guidance barely applies; the launch-day jobs are the real check (13f). `xqc-gta-react` was skipped: it has no baseline, and the cleared eval cache means each VOD is downloaded whole and fully re-processed (the eval's previews need `source.mp4`), about 2 h each.
+- The user rated the new Shorts: all good.
+- Noted for later (user, from the eval review): the punch-in alternates zoom every few seconds (`edl/compile.ts:106-110`, `render/graph.ts` `zoomed`), which works. On the facecam panel, though, the zoomed-out piece (zoom 1) shows a sliver of the screen around the cam. Fix: tighten the unzoomed cam crop to the cam box, or punch in on the cam panel only. Minor; not fixed. `kaicenat-short-stream`, named in the plan, is no longer in `eval/set.json`. The only scored gaming baseline is `caseoh-stream` on 2026-10-04 (88% of rated Shorts, top 3 100%).
 
 **13c. Game sounds, and keeping the cause before the reaction (2026-11-10).**
 - The worker's audio events add `siren` (Siren, Police car, Emergency vehicle) and `crash` (Smash/crash, Skidding, Tire squeal, Shatter, Glass); audio-events version 3. The first worker test checks every class name against the AST model's labels (config only; skipped where the ML group isn't installed).

@@ -96,7 +96,7 @@ around the game.
   - Tests: a crash at −2 s gives a 2 s lead; laughter at −2 s gives none; an event at −5 s gives none.
 - **Product-plan:** update the label list in `docs/product-plan.md:298`.
 
-### [ ] 13d. Gaming guidance in the discovery prompt
+### [x] 13d. Gaming guidance in the discovery prompt
 - The niche profile can't carry this: an active learned style overrides `styles/streamers.profile.json`
   (`daemon/src/style.ts` `styleFor`), and learning caps moment types at 8.
 - Add a short "Game streams" block to `discover-system.md` (all lenses, both niches, since VTubers play
