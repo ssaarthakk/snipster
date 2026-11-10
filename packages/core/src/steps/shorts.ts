@@ -23,6 +23,7 @@ import {
   type StepModel,
   TranscriptSchema,
 } from '@snipster/shared';
+import { isAction } from '../edl/action.ts';
 import { type CompileInput, compileIntent } from '../edl/compile.ts';
 import { EdlError } from '../errors.ts';
 import { directFraming, framingFile } from '../framing/director.ts';
@@ -160,30 +161,41 @@ const fallbackShare = (edl: RenderEdl) =>
 
 // The director's model (null: never ask it) and what a check found wrong with the framing.
 type Ask = { readonly director: StepModel | null; readonly feedback: string | null };
+type Directed = { readonly scenes: FramingScene[]; readonly actionOnly: boolean };
 
 // Feedback always asks the director again; otherwise an earlier answer is reused (a word fix keeps
-// mostly the same scenes), or it is asked when the Short would be mostly the blurred full frame.
+// mostly the same scenes), or it is asked when the Short would be mostly the blurred full frame,
+// or where the action is in an action Short. Its cam answer is used only when asked about the cam.
 async function directedScenes(
   ctx: WorkerContext,
   jobDir: string,
   input: CompileInput & { readonly nn: string; readonly edl: RenderEdl },
-  { director, feedback }: Ask,
-): Promise<FramingScene[] | null> {
+  ask: Ask,
+): Promise<Directed | null> {
+  const { director, feedback } = ask;
+  const noCam = !input.frame.streamCam && fallbackShare(input.edl) >= MOSTLY_FALLBACK;
   const saved = join(jobDir, framingFile(input.nn));
   if (feedback === null && existsSync(saved)) {
-    return (await readJson(saved, FramingFileSchema)).scenes;
+    const file = await readJson(saved, FramingFileSchema);
+    return { scenes: file.scenes, actionOnly: file.feedback === null && !noCam };
   }
-  const first = !input.frame.streamCam && fallbackShare(input.edl) >= MOSTLY_FALLBACK;
-  if (!director || (feedback === null && !first)) {
+  if (!director || (feedback === null && !noCam && !input.frame.gameFirst)) {
     return null;
   }
-  const { nn, edl, shots } = input;
-  return directFraming(ctx, jobDir, { nn, edl, shots, feedback, llm: director });
+  const actionOnly = feedback === null && !noCam;
+  const scenes = await directFraming(ctx, jobDir, {
+    ...input,
+    feedback,
+    actionOnly,
+    llm: director,
+  });
+  return { scenes, actionOnly };
 }
 
 // The first compile gives the Short's source spans; they are scanned for the streamer's facecam
 // (a VTuber avatar keeps its box), and the Short is compiled again with what the scan found and,
-// when asked, the framing director's scenes.
+// when asked, the framing director's scenes. An action Short is game-first only with a director to
+// follow the action: the taller game panel shows less of the game's width.
 async function compileFramed(
   ctx: WorkerContext,
   jobDir: string,
@@ -192,11 +204,12 @@ async function compileFramed(
 ): Promise<RenderEdl> {
   const draft = compileIntent(input);
   const spans = draft.inputs.map((i) => ({ start: i.srcStart, end: i.srcEnd }));
+  const gameFirst = ask.director !== null && isAction(draft.pieces, input.words, input.events);
   const camSamples = input.frame.streamAvatar ? [] : await scanCams(ctx, jobDir, input.nn, spans);
-  const scanned = { ...input, frame: { ...input.frame, camSamples } };
-  const edl = camSamples.length ? compileIntent(scanned) : draft;
-  const scenes = await directedScenes(ctx, jobDir, { ...scanned, edl }, ask);
-  return scenes ? compileIntent({ ...scanned, frame: { ...scanned.frame, scenes } }) : edl;
+  const scanned = { ...input, frame: { ...input.frame, camSamples, gameFirst } };
+  const edl = compileIntent(scanned);
+  const directed = await directedScenes(ctx, jobDir, { ...scanned, edl }, ask);
+  return directed ? compileIntent({ ...scanned, frame: { ...scanned.frame, ...directed } }) : edl;
 }
 
 // Compiles and renders one job's Shorts: the render step, and the review step's fixes. A Short
@@ -251,7 +264,8 @@ export function renderStep(
     // 17: the facecam is found per piece (camfind); the saved box is only a hint.
     // 18: steady layouts (edl/steady.ts) and the cam panel centered on the face.
     // 19: the cut starts on a game sound just before a range and keeps one in a pause (Phase 13).
-    version: 19,
+    // 20: action Shorts are game-first, with the crop on the director's action (Phase 13).
+    version: 20,
     params: { font: CAPTION_FONT, cam, director },
     inputs: [
       'shorts/index.json',

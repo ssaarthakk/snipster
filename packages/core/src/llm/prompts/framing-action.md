@@ -1,0 +1,1 @@
+This is an action Short: the game carries it (chases, crashes, fights), and the game gets the taller top panel, which shows less of its width. Name where the action is in every scene, so the crop follows it. The facecam scan already found the cam; a `cam` answer is not used.

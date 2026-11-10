@@ -57,7 +57,17 @@ const edl: RenderEdl = {
       ],
       captionY: 1152,
     }),
-    piece(4, 5, { input: 1, layout: 'fallback', crops: [], captionY: 1450 }),
+    piece(4, 4.5, { input: 1, layout: 'fallback', crops: [], captionY: 1450 }),
+    // Game-first (an action Short): a 1080×1344 game panel over a 1080×576 cam strip.
+    piece(4.5, 5, {
+      input: 1,
+      layout: 'stream',
+      crops: [
+        { x: 527, y: 0, w: 866, h: 1080 },
+        { x: 1500, y: 800, w: 400, h: 214 },
+      ],
+      captionY: 1344,
+    }),
   ],
   captions: [
     { text: 'Nobody', start: 0.2, end: 0.6, lineStart: true },

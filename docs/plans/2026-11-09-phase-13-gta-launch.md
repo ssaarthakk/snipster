@@ -109,7 +109,7 @@ around the game.
 - Follow `/llm-prompt`: re-record `fixtures/llm` if needed, then `pnpm eval` on the gaming eval entries
   (`caseoh-stream`, `xqc-gta-react`, `kaicenat-short-stream`) and note the result in PROGRESS.
 
-### [ ] 13e. Game-first framing for action Shorts
+### [x] 13e. Game-first framing for action Shorts
 - A taller game panel **zooms in and shows less of the game's width**, so game-first only ships together
   with the crop following the action.
 - **Predicate** (pure, `core/src/edl/action.ts`): a Short is action when game events plus speechless
@@ -134,8 +134,8 @@ around the game.
   - `director.test.ts`: asked for an action Short even with a cam box.
   - `shorts.test.ts`: a real ffmpeg render of a game-first piece.
 
-### [ ] 13f. Installer and launch-day checklist
-- Bump the app version to 1.1.0, run `pnpm check`, `pnpm build:win`, then install over 1.0.0 (data
+### [x] 13f. Installer and launch-day checklist
+- Bump the app version to 1.6.0, run `pnpm check`, `pnpm build:win`, then install over 1.5.0 (data
   stays in `%LOCALAPPDATA%\Snipster`). Aim for Nov 17–18.
 - **On Nov 19:**
   1. Settings › Automation › Focus game: `Grand Theft Auto VI` (check the name with `games?name=`) and
@@ -161,4 +161,4 @@ around the game.
   follows a crash starts on the crash (watch the render).
 - 13d: `pnpm eval` on the gaming entries, no drop against the last run.
 - 13e: render one action Short and one talking Short from the same GTA job and compare in Review.
-- 13f: the installed 1.1.0 starts, the daemon runs, and Settings shows the focus game.
+- 13f: the installed 1.6.0 starts, the daemon runs, and Settings shows the focus game.

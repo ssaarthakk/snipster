@@ -525,6 +525,7 @@ The rules are an algorithm, so code computes the default shot plan from shots, f
   - A channel's saved box is used as drawn when the cam face is inside it; it is otherwise a hint.
   - A piece with no cam face doesn't use this layout.
   - A VTuber avatar always uses its saved box, because anime faces aren't detected.
+  - **Game-first (Phase 13):** an action Short (game sounds and speechless stretches over 1 s cover at least 25% of it) gets a 1080×1344 game panel over a 1080×576 cam strip. The taller panel shows less of the game's width, so the framing director is asked where the action is, and the content crop follows it. The scan's cam stays.
 - **Fallback layout:** no face, slides/screen share, or (for now) a VTuber avatar → the full frame scaled to width over a blurred background.
 - **Punch-in:** within one camera shot, the crop alternates between 1.0 and 1.1 scale at each jump cut, and pieces are split at least every 4 s.
 - **Stable camera:** within a shot the crop stays fixed unless the face drifts out of the central 60%. Then it repositions hard at the next word boundary (no slow pans).

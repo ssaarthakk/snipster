@@ -13,7 +13,8 @@ import type {
 import { camFor, medianBox, type Norm, STREAM_CAM_ASPECT } from './cam.ts';
 
 const SPLIT_ASPECT = 1080 / 960;
-const STREAM_CONTENT_ASPECT = 1080 / 1152;
+// Game-first (an action Short): a 1080×1344 game panel over a 1080×576 cam strip (a 16:9 webcam).
+const GAME_FIRST_SEAM = 1344;
 const FULL_ASPECT = 1080 / 1920;
 // Output y of the caption line, kept away from where this layout puts faces.
 const CAPTION_Y: Record<Layout, number> = {
@@ -42,6 +43,10 @@ export type Frame = {
   readonly camSamples: CamScan['samples'];
   // The framing director's scenes (shorts/NN.framing.json), when it ran: they come first.
   readonly scenes?: readonly FramingScene[];
+  // The director was asked only where the action is (an action Short): the scan's cam stays.
+  readonly actionOnly?: boolean;
+  // An action Short (edl/action.ts): the game gets the taller panel.
+  readonly gameFirst?: boolean;
 };
 export type Framing = {
   readonly layout: Layout;
@@ -137,22 +142,24 @@ function contentCenterX(frame: Frame, cam: Box): number {
 }
 
 function streamFraming(frame: Frame, cam: Box, contentX = contentCenterX(frame, cam)): Framing {
+  const seam = frame.gameFirst ? GAME_FIRST_SEAM : CAPTION_Y.stream;
+  const camAspect = 1080 / (OUT_H - seam);
   const content = fitCrop(frame, {
     cx: contentX,
     cy: frame.height / 2,
-    aspect: STREAM_CONTENT_ASPECT,
+    aspect: 1080 / seam,
     maxH: frame.height,
   });
   // The cam crop stays inside the box (a tall avatar would otherwise pull in the game beside it).
-  const w = Math.min(cam.w, cam.h * STREAM_CAM_ASPECT);
-  const h = w / STREAM_CAM_ASPECT;
+  const w = Math.min(cam.w, cam.h * camAspect);
+  const h = w / camAspect;
   const camCrop = fitCrop(frame, {
     cx: cam.x + cam.w / 2,
     cy: cam.y + Math.max(h / 2, cam.h * CAM_FACE_Y),
-    aspect: STREAM_CAM_ASPECT,
+    aspect: camAspect,
     maxH: h,
   });
-  return framing('stream', [content, camCrop]);
+  return { ...framing('stream', [content, camCrop]), captionY: seam };
 }
 
 type Visible = { box: Norm; speaker: string | null; times: ReadonlySet<number> };
@@ -199,21 +206,35 @@ function nearbyFace(frame: Frame, piece: PieceSpan): Norm | null {
   return boxes.sort((a, b) => b.w * b.h - a.w * a.h)[0] ?? null;
 }
 
-// The director's cam and action for a piece: a cam panel that holds all of the named cells, the
-// content crop centered on the action; with no cam on screen, a full-height crop of the action.
+// A cam panel that holds all of the director's cells.
+const camPanel = (frame: Frame, cam: Norm) =>
+  fitCrop(frame, {
+    cx: centerX(frame, cam),
+    cy: (cam.y + cam.h / 2) * frame.height,
+    aspect: STREAM_CAM_ASPECT,
+    maxH: Math.max(cam.h * frame.height, (cam.w * frame.width) / STREAM_CAM_ASPECT),
+  });
+
+// A VTuber avatar always sits in its box. A streamer's facecam is where the scan found it in this
+// piece, or null (a full-screen cam, a scene without a cam).
+const scannedCam = (frame: Frame, piece: PieceSpan) =>
+  frame.streamAvatar && frame.streamCam
+    ? frame.streamCam
+    : camFor(frame.camSamples, piece, frame.streamCam, frame);
+
+// The director's framing for a piece: the cam it named (or the scan's, when it was asked only about
+// the action) in the cam panel, the content crop centered on the action; with no cam on screen, a
+// full-height crop of the action.
 function directed(frame: Frame, piece: PieceSpan): Framing | null {
   const middle = (piece.srcStart + piece.srcEnd) / 2;
   const scene = frame.scenes?.find((s) => middle >= s.srcStart && middle <= s.srcEnd);
-  const actionX = scene?.action ? centerX(frame, scene.action) : undefined;
-  const cam = scene?.cam;
+  if (!scene) {
+    return null;
+  }
+  const actionX = scene.action ? centerX(frame, scene.action) : undefined;
+  const cam = frame.actionOnly ? scannedCam(frame, piece) : scene.cam && camPanel(frame, scene.cam);
   if (cam) {
-    const panel = fitCrop(frame, {
-      cx: centerX(frame, cam),
-      cy: (cam.y + cam.h / 2) * frame.height,
-      aspect: STREAM_CAM_ASPECT,
-      maxH: Math.max(cam.h * frame.height, (cam.w * frame.width) / STREAM_CAM_ASPECT),
-    });
-    return streamFraming(frame, panel, actionX);
+    return streamFraming(frame, cam, actionX);
   }
   return actionX === undefined ? null : framing('single', [fullCrop(frame, actionX)]);
 }
@@ -236,12 +257,8 @@ export function frameFor(frame: Frame, piece: PieceSpan): Framing {
         Number(b.speaker === piece.speaker) - Number(a.speaker === piece.speaker) ||
         b.box.w * b.box.h - a.box.w * a.box.h,
     );
-  // A VTuber avatar always sits in its box. A streamer's facecam is where the scan found it in this
-  // piece; with none there (a full-screen cam, a scene without a cam) the usual rules apply.
-  if (frame.streamAvatar && frame.streamCam) {
-    return streamFraming(frame, frame.streamCam);
-  }
-  const cam = camFor(frame.camSamples, piece, frame.streamCam, frame);
+  // With no cam in this piece the usual rules apply.
+  const cam = scannedCam(frame, piece);
   if (cam) {
     return streamFraming(frame, cam);
   }

@@ -1,7 +1,8 @@
 // The framing director: when the scan finds no cam (a VTuber avatar, a cam it can't tell apart),
-// or a check flagged the framing, Claude looks at one source frame per scene under a labelled grid
-// and names the cells of the cam and of the action (product-plan §9; ADR-0004 amendment). The
-// answer is saved in shorts/NN.framing.json and the crops are built from it (edl/reframe.ts).
+// a check flagged the framing, or the Short is action (where the action is), Claude looks at one
+// source frame per scene under a labelled grid and names the cells of the cam and of the action
+// (product-plan §9; ADR-0004 amendment). The answer is saved in shorts/NN.framing.json and the
+// crops are built from it (edl/reframe.ts).
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -33,6 +34,8 @@ type DirectInput = {
   readonly shots: Shots;
   // What the review or the safety check found wrong with the framing (null: asked first).
   readonly feedback: string | null;
+  // Asked only where the action is (an action Short whose cam the scan found).
+  readonly actionOnly: boolean;
   readonly llm: StepModel;
 };
 
@@ -53,6 +56,13 @@ async function sceneImages(ctx: WorkerContext, jobDir: string, input: DirectInpu
   return { scenes, images };
 }
 
+function reason({ feedback, actionOnly }: DirectInput): string {
+  if (feedback) {
+    return `A check of the finished Short found this wrong with its framing:\n${feedback}`;
+  }
+  return actionOnly ? promptText('framing-action') : 'The facecam scan found no cam in this Short.';
+}
+
 export async function directFraming(
   ctx: WorkerContext,
   jobDir: string,
@@ -66,9 +76,7 @@ export async function directFraming(
       prompt: renderPrompt('framing', {
         shortTitle: input.edl.meta.title,
         images: images.map((path, i) => `- scene ${i + 1}: ${path}`).join('\n'),
-        feedback: input.feedback
-          ? `A check of the finished Short found this wrong with its framing:\n${input.feedback}`
-          : 'The facecam scan found no cam in this Short.',
+        feedback: reason(input),
       }),
       imagesDir: join(jobDir, imagesDir(input.nn)),
       logPath: await freshLog(jobDir, `framing-${input.nn}`),

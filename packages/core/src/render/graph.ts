@@ -33,6 +33,10 @@ export function zoomed(box: Box, zoom: number): Box {
   return { x: Math.round(box.x + (box.w - w) / 2), y: Math.round(box.y + (box.h - h) / 2), w, h };
 }
 
+// The stream layout's top panel keeps its crop's aspect: 1152 tall, or 1344 game-first. Panel
+// heights are multiples of 16, and rounding them absorbs the crop's even-pixel rounding.
+const panelHeight = (top: Box) => 16 * Math.round((W * top.h) / top.w / 16);
+
 const crop = (b: Box) => `crop=${b.w}:${b.h}:${b.x}:${b.y}`;
 
 // Chains from [in] to [out] that turn one trimmed piece into a 1080×1920 frame.
@@ -48,7 +52,7 @@ function layoutChains(piece: Piece, n: number, input: string, output: string): s
     return [`${input}${crop(a)},scale=${W}:${H}${output}`];
   }
   if ((piece.layout === 'split' || piece.layout === 'stream') && a && b) {
-    return stack(a, b, piece.layout === 'split' ? H / 2 : 1152);
+    return stack(a, b, piece.layout === 'split' ? H / 2 : panelHeight(piece.crops[0] ?? a));
   }
   // Fallback: the whole frame, fitted to the width, over a blurred copy that fills the screen.
   return [

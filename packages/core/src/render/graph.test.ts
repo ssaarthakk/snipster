@@ -73,6 +73,26 @@ describe('videoChains', () => {
     expect(chains.some((c) => c.includes('boxblur') && c.startsWith('[f3]'))).toBe(true);
   });
 
+  it('sizes the stream layout’s panels from the game crop, game-first or not', () => {
+    const stream = (game: Piece['crops'][number]) =>
+      videoChains(
+        {
+          ...edl,
+          inputs: [{ srcStart: 0, srcEnd: 4 }],
+          pieces: [
+            piece(0, 0, 4, { layout: 'stream', crops: [game, { x: 0, y: 0, w: 540, h: 288 }] }),
+          ],
+        },
+        files,
+      );
+    expect(stream({ x: 454, y: 0, w: 1012, h: 1080 })).toContain(
+      '[u0]crop=540:288:0:0,scale=1080:768[uu0]',
+    );
+    expect(stream({ x: 527, y: 0, w: 866, h: 1080 })).toContain(
+      '[u0]crop=540:288:0:0,scale=1080:576[uu0]',
+    );
+  });
+
   it('concatenates every piece and burns in the captions last', () => {
     expect(chains.at(-2)).toBe('[vp0][vp1][vp2][vp3]concat=n=4:v=1:a=0[vcat]');
     expect(chains.at(-1)).toBe('[vcat]ass=shorts/01.ass:fontsdir=fonts[vout]');

@@ -96,6 +96,16 @@ describe('the framing director in the render step', () => {
     expect(new Set(await layouts())).toEqual(new Set(['fallback']));
   });
 
+  it('asks where the action is for an action Short, even with a cam box drawn', async () => {
+    // A crash under the whole Short (words 250–264 span 500–530 s).
+    const crash = { label: 'crash', start: 500, end: 530, confidence: 0.9 };
+    await writeJson(join(jobDir, 'audio_events.json'), { events: [crash] });
+    const { run, prompts } = runner([directed]);
+    const cam = { x: 0, y: 0.6, w: 0.2, h: 0.4 };
+    await renderStep(stepContext(run), cam, 'full', OPUS).run(jobDir);
+    expect(prompts[0]).toContain('This is an action Short');
+  });
+
   it('never asks for a channel with a cam box drawn', async () => {
     const { run, prompts } = runner([]);
     const cam = { x: 0, y: 0.6, w: 0.2, h: 0.4 };

@@ -1,7 +1,16 @@
 # Progress
 
 ## Current phase
-Phase 13 – GTA 6 launch: gaming moments and framing (plan: docs/plans/2026-11-09-phase-13-gta-launch.md). Started 2026-11-09; installer 1.1.0 in use from 2026-11-19. Features 13a–13f, built in order, one commit each. Next: 13e, game-first framing for action Shorts.
+Phase 13 – GTA 6 launch: gaming moments and framing (plan: docs/plans/2026-11-09-phase-13-gta-launch.md). Started 2026-11-09; installer 1.6.0 in use from 2026-11-19. Features 13a–13f, built in order, one commit each. Next: install 1.6.0 (Nov 17–18), then the launch-day checklist in the plan on Nov 19.
+
+**13f. Installer (2026-11-10).** Version 1.6.0; `pnpm check` green; `packages/app/dist-installer/Snipster Setup 1.6.0.exe` built. Not done yet: installing it over 1.5.0, and the Nov 19 checklist (focus game, nightly limit 2, `pnpm snip focus-streams`, `pnpm snip inspect` on the first GTA jobs).
+
+**13e. Game-first framing for action Shorts (2026-11-10).**
+- `isAction` (`core/edl/action.ts`): a Short is action when game sounds (explosion, crash, siren) and speechless stretches over 1 s, counted once where they overlap, cover at least 25% of its pieces. The 25% is set by hand; tune it on the first GTA Shorts.
+- Action Shorts are game-first, but only when a director model is set, because the taller panel shows less of the game's width and needs the crop to follow the action. The layout is still `stream`, now with a 1080×1344 game panel over a 1080×576 cam strip and captions at the 1344 seam. `render/graph.ts` gets the top panel's height from the game crop, rounded to 16 px, instead of the fixed 1152.
+- The director is also asked on the first pass for action Shorts, with the new prompt `framing-action.md` ("this is an action Short: name where the action is"). When asked only about the action (`actionOnly`), the content crop moves to its action x and the scan's cam (or the avatar box) stays. Its cam answer is used only for no-cam Shorts and flagged Shorts. This costs one Claude image call per action Short, cached in `shorts/NN.framing.json`. The output schema didn't change, so the fixtures stay the same. The framing director isn't covered by the eval.
+- Render version 20.
+- Not checked yet: rendering one action Short and one talking Short from the same GTA job and comparing them in Review (needs a GTA VOD and the rebuilt daemon; launch day, 13f).
 
 **13d. Gaming guidance in the discovery prompt (2026-11-10).**
 - `discover-system.md` has a "Game streams" block for all lenses and both niches. It lists the good game moments (escalating chaos, fails, cops and NPCs, glitches and physics, rage, a first look). It says to start the range on the cause (the sentence before the scream, or a `just before` sentence), and to check every [CLIPPED] stretch.

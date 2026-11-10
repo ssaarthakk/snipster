@@ -158,6 +158,38 @@ describe('frameFor with a facecam scan of the Short', () => {
     expect((camCrop?.y ?? 0) + (camCrop?.h ?? 0)).toBeGreaterThanOrEqual(410);
   });
 
+  it('gives the game a taller panel and the cam a 16:9 strip when the Short is game-first', () => {
+    const withScan = { ...frame([]), camSamples: scanned(0, 10, () => true), gameFirst: true };
+    const { layout, crops, captionY } = frameFor(withScan, piece);
+    expect(layout).toBe('stream');
+    const [content, cam] = crops;
+    // 1080×1344 panel (aspect 0.80) from a 1080 px tall frame; cam strip 1080×576 (1.875).
+    expect(content).toMatchObject({ w: 866, h: 1080 });
+    expect((cam?.w ?? 0) / (cam?.h ?? 1)).toBeCloseTo(1.875, 1);
+    expect(captionY).toBe(1344);
+  });
+
+  it('moves the content crop to the director’s action and keeps the scan’s cam', () => {
+    // The director named a cam bottom right; the scan found it left-middle.
+    const scene = {
+      srcStart: 0,
+      srcEnd: 10,
+      cam: { x: 12 / 16, y: 5 / 9, w: 4 / 16, h: 4 / 9 },
+      action: { x: 7 / 16, y: 1 / 9, w: 4 / 16, h: 5 / 9 },
+    };
+    const withScan = {
+      ...frame([]),
+      camSamples: scanned(0, 10, () => true),
+      scenes: [scene],
+      actionOnly: true,
+    };
+    const [content, cam] = frameFor(withScan, piece).crops;
+    expect((content?.x ?? 0) + (content?.w ?? 0) / 2).toBeCloseTo(1080, -1);
+    // xQc's face is at x 196–292 px.
+    expect(cam?.x).toBeLessThanOrEqual(196);
+    expect((cam?.x ?? 0) + (cam?.w ?? 0)).toBeGreaterThanOrEqual(292);
+  });
+
   it('keeps the facecam layout with a large face in the video being watched', () => {
     const watched = frame([face('watched', 0.4, 0.3, 0.3)]);
     const withScan = { ...watched, camSamples: scanned(0, 10, () => true) };
