@@ -14,7 +14,7 @@ const words = (...rows: [string, number, number][]): Word[] =>
   }));
 
 const tight = (w: Word[], from: number, to: number, keep = new Set<number>()) =>
-  tightenRange(w, { from, to }, keep, []);
+  tightenRange(w, { from, to }, { keepPauses: keep, events: [], fps: 30 });
 
 const spans = (runs: ReturnType<typeof tightenRange>) =>
   runs.map((r) => [r.srcStart, r.srcEnd, r.words.map((w) => w.text).join(' ')]);
@@ -28,6 +28,18 @@ describe('tightenRange', () => {
     expect((run?.srcStart ?? 0) * 30).toBeCloseTo(28, 6);
     expect((run?.srcEnd ?? 0) * 30).toBeCloseTo(62, 6);
     expect(run?.words.map((x) => x.text)).toEqual(['so', 'this', 'works']);
+  });
+
+  it('does snap to the 60 fps grid when the source is 60 fps', () => {
+    const w = words(['so', 1.0, 1.2], ['works', 1.3, 2.0]);
+    const [run] = tightenRange(
+      w,
+      { from: 0, to: 1 },
+      { keepPauses: new Set(), events: [], fps: 60 },
+    );
+    // 1.0 − 0.05 → frame 57 (0.95 s); 2.0 + 0.05 → frame 123 (2.05 s): finer than 30 fps allows.
+    expect((run?.srcStart ?? 0) * 60).toBeCloseTo(57, 6);
+    expect((run?.srcEnd ?? 0) * 60).toBeCloseTo(123, 6);
   });
 
   it('turns a pause over 0.3 s into a jump cut', () => {
@@ -75,8 +87,13 @@ describe('tightenRange with game sounds', () => {
   });
   // A word long before, then the reaction at 10 s, a 3 s pause, and more speech.
   const w = words(['earlier', 0, 1], ['no', 10, 10.5], ['way', 13.5, 14]);
+  const game = (events: ReturnType<typeof event>[]) => ({
+    keepPauses: new Set<number>(),
+    events,
+    fps: 30,
+  });
   const from = (...events: ReturnType<typeof event>[]) =>
-    tightenRange(w, { from: 1, to: 2 }, new Set(), events)[0]?.srcStart;
+    tightenRange(w, { from: 1, to: 2 }, game(events))[0]?.srcStart;
 
   it('does start the cut on a crash 2 s before the first word', () => {
     expect(from(event('crash', 8, 9.5))).toBeCloseTo(8, 6);
@@ -95,14 +112,12 @@ describe('tightenRange with game sounds', () => {
   });
 
   it('does keep a pause up to the end of a game sound in it', () => {
-    const runs = tightenRange(w, { from: 1, to: 2 }, new Set(), [event('explosion', 11, 12.5)]);
+    const runs = tightenRange(w, { from: 1, to: 2 }, game([event('explosion', 11, 12.5)]));
     expect(runs.map((r) => r.srcEnd)[0]).toBeCloseTo(12.5, 6);
     expect(runs).toHaveLength(2);
   });
 
   it('does keep the whole pause when the game sound runs up to the next word', () => {
-    expect(tightenRange(w, { from: 1, to: 2 }, new Set(), [event('crash', 11, 13.4)])).toHaveLength(
-      1,
-    );
+    expect(tightenRange(w, { from: 1, to: 2 }, game([event('crash', 11, 13.4)]))).toHaveLength(1);
   });
 });

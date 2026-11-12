@@ -231,7 +231,11 @@ describe('parseDownloadProgress', () => {
 });
 
 describe('encodeArgs', () => {
-  it('forces constant 30 fps output', () => {
-    expect(encodeArgs('in.mp4', 'libx264').join(' ')).toContain('-fps_mode cfr -r 30');
+  it('does force constant 30 fps output when the source is slower than 50 fps', () => {
+    expect(encodeArgs('in.mp4', 'libx264', 29.97).join(' ')).toContain('-fps_mode cfr -r 30');
+  });
+
+  it('does keep 60 fps when the source is 60 fps', () => {
+    expect(encodeArgs('in.mp4', 'libx264', 59.94).join(' ')).toContain('-fps_mode cfr -r 60');
   });
 });

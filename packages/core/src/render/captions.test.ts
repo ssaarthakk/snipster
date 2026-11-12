@@ -12,6 +12,7 @@ const word = (text: string, start: number, extra: Partial<CaptionWord> = {}): Ca
 
 const edl = (captions: CaptionWord[], captionY = 1340): RenderEdl => ({
   source: { width: 1920, height: 1080 },
+  fps: 30,
   inputs: [{ srcStart: 0, srcEnd: 20 }],
   pieces: [
     {

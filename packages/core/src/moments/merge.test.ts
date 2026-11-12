@@ -75,6 +75,23 @@ describe('mergeCandidates', () => {
     expect(merged.candidates.at(-1)?.id).toBe('c16');
   });
 
+  it('keeps a low-score moment when it overlaps a clip at or above the median views', () => {
+    // Scores 50..69 on sentence pairs; 65 covers the low-confidence sentence 30. By score alone
+    // the 16 kept are 53..69 without 65.
+    const many = Array.from({ length: 20 }, (_, i) => candidate(i * 2, i * 2 + 1, 50 + i));
+    const clip = (offsetS: number, views: number) => ({
+      offsetS,
+      durationS: 10,
+      views,
+      gameId: 'g',
+    });
+    // Hot clips on score 50 (0–20 s) and score 59 (180–200 s); a below-median one on score 51.
+    const clips = [clip(5, 900), clip(185, 900), clip(25, 1)];
+    const merged = mergeCandidates(transcript, [{ lens: 'shorts', candidates: many }], clips);
+    const scores = merged.candidates.map((c) => c.score).sort((a, b) => a - b);
+    expect(scores).toEqual([50, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 66, 67, 68, 69]);
+  });
+
   it('measures a setup + payoff candidate by its ranges only', () => {
     const merged = mergeCandidates(transcript, [
       {

@@ -1,6 +1,6 @@
 // Render EDL → one ffmpeg command for a 1080×1920 Short (product-plan §6 S9). Pure builders;
 // ffmpeg runs with cwd = the job folder, so every path is relative (no Windows `C\:` escaping).
-import type { Box, Piece, RenderEdl } from '@snipster/shared';
+import type { Box, PanKey, Piece, RenderEdl } from '@snipster/shared';
 import { even } from '../edl/reframe.ts';
 import type { VideoAt } from '../media/sections.ts';
 import {
@@ -13,7 +13,6 @@ import {
 
 const W = 1080;
 const H = 1920;
-const FPS = 30;
 
 export type Encoder = 'h264_nvenc' | 'libx264';
 export type RenderFiles = {
@@ -37,22 +36,48 @@ export function zoomed(box: Box, zoom: number): Box {
 // heights are multiples of 16, and rounding them absorbs the crop's even-pixel rounding.
 const panelHeight = (top: Box) => 16 * Math.round((W * top.h) / top.w / 16);
 
-const crop = (b: Box) => `crop=${b.w}:${b.h}:${b.x}:${b.y}`;
+const crop = (b: Box, x: string | number = b.x) => `crop=${b.w}:${b.h}:${x}:${b.y}`;
+
+// Crop x, linear between the keys, as an ffmpeg expression of the piece's time (crop evaluates x
+// every frame, and setpts has already reset the piece to start at 0). Quoted: it holds commas.
+function panExpr(keys: readonly PanKey[]): string {
+  const expr = keys.slice(0, -1).reduceRight(
+    (rest, from, i) => {
+      const to = keys[i + 1] ?? from;
+      const slope = (to.x - from.x) / (to.clipT - from.clipT);
+      const at = slope ? `${from.x}+(t-${from.clipT.toFixed(3)})*${slope.toFixed(3)}` : from.x;
+      return `if(lt(t,${to.clipT.toFixed(3)}),${at},${rest})`;
+    },
+    String(keys.at(-1)?.x ?? 0),
+  );
+  return `'${expr}'`;
+}
+
+// The content crop follows its pan keys, each key's box zoomed like the still crop.
+function contentCrop(piece: Piece, box: Box): string {
+  const keys = piece.pan?.map((k) => ({ ...k, x: zoomed({ ...box, x: k.x }, piece.zoom).x }));
+  const still = zoomed(box, piece.zoom);
+  return keys?.length ? crop(still, panExpr(keys)) : crop(still);
+}
 
 // Chains from [in] to [out] that turn one trimmed piece into a 1080×1920 frame.
 function layoutChains(piece: Piece, n: number, input: string, output: string): string[] {
   const [a, b] = piece.crops.map((c) => zoomed(c, piece.zoom));
-  const stack = (top: Box, bottom: Box, topH: number) => [
+  const stack = (top: string, bottom: Box, topH: number) => [
     `${input}split=2[t${n}][u${n}]`,
-    `[t${n}]${crop(top)},scale=${W}:${topH}[tt${n}]`,
+    `[t${n}]${top},scale=${W}:${topH}[tt${n}]`,
     `[u${n}]${crop(bottom)},scale=${W}:${H - topH}[uu${n}]`,
     `[tt${n}][uu${n}]vstack${output}`,
   ];
   if (piece.layout === 'single' && a) {
     return [`${input}${crop(a)},scale=${W}:${H}${output}`];
   }
-  if ((piece.layout === 'split' || piece.layout === 'stream') && a && b) {
-    return stack(a, b, piece.layout === 'split' ? H / 2 : panelHeight(piece.crops[0] ?? a));
+  const content = piece.crops[0];
+  if (piece.layout === 'split' && a && b) {
+    return stack(crop(a), b, H / 2);
+  }
+  if (piece.layout === 'stream' && content && b) {
+    return stack(contentCrop(piece, content), b, panelHeight(content));
   }
   // Fallback: the whole frame, fitted to the width, over a blurred copy that fills the screen.
   return [
@@ -78,7 +103,7 @@ export function videoChains(edl: RenderEdl, files: RenderFiles): string[] {
     return [
       `[v${piece.input}_${k}]${trim},setpts=PTS-STARTPTS[r${n}]`,
       ...layoutChains(piece, n, `[r${n}]`, `[l${n}]`),
-      `[l${n}]fps=${FPS},format=yuv420p,setsar=1[vp${n}]`,
+      `[l${n}]fps=${edl.fps},format=yuv420p,setsar=1[vp${n}]`,
     ];
   });
   const labels = edl.pieces.map((_, n) => `[vp${n}]`).join('');
@@ -124,7 +149,7 @@ export function renderArgs(
     ],
     ...['-filter_complex', graph, '-map', '[vout]', '-map', '[aout]'],
     ...encoderArgs(encoder),
-    ...['-r', String(FPS), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k'],
+    ...['-r', String(edl.fps), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k'],
     ...['-movflags', '+faststart', files.output],
   ];
 }

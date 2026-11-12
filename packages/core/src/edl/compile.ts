@@ -5,6 +5,7 @@ import {
   type AudioEvents,
   type CaptionWord,
   type EdlIntent,
+  outputFps,
   type Piece,
   type RenderEdl,
   SENTENCE_END,
@@ -24,7 +25,6 @@ const MAX_STILL_S = 4;
 const PUNCH_IN = 1.1;
 // The last word rings out briefly instead of cutting off on its final syllable.
 const END_HOLD_S = 0.4;
-const FPS = 30;
 // Camera cuts this close to a piece edge are not worth a separate piece.
 const SLIVER_S = 0.5;
 const LINE_GAP_S = 0.25;
@@ -41,12 +41,12 @@ export type CompileInput = {
 type Span = { srcStart: number; srcEnd: number };
 type Placed = { input: number; run: Run };
 
-function placedRuns({ intent, words, events }: CompileInput): Placed[] {
-  const keep = new Set(intent.keepPauses);
+function placedRuns({ intent, words, events }: CompileInput, fps: number): Placed[] {
+  const options = { keepPauses: new Set(intent.keepPauses), events, fps };
   const ranges = [...(intent.hook ? [intent.hook] : []), ...intent.segments];
   // Inputs are numbered after dropping ranges that were only filler.
   return ranges
-    .map((range) => tightenRange(words, range, keep, events))
+    .map((range) => tightenRange(words, range, options))
     .filter((runs) => runs.length > 0)
     .flatMap((runs, input) => runs.map((run) => ({ input, run })));
 }
@@ -138,20 +138,21 @@ function captionsOf(intent: EdlIntent, placed: readonly Placed[]) {
 }
 
 // Lets the Short end a beat after its last word (never into the next one).
-function holdEnding(placed: Placed[], words: readonly Word[]): Placed[] {
+function holdEnding(placed: Placed[], words: readonly Word[], fps: number): Placed[] {
   const last = placed.at(-1);
   const word = last?.run.words.at(-1);
   if (!last || !word) {
     return placed;
   }
   const next = words[word.index + 1]?.start ?? Number.POSITIVE_INFINITY;
-  const held = Math.ceil(Math.min(next, word.end + END_HOLD_S) * FPS) / FPS;
+  const held = Math.ceil(Math.min(next, word.end + END_HOLD_S) * fps) / fps;
   const run = { ...last.run, srcEnd: Math.max(last.run.srcEnd, Math.min(held, next)) };
   return [...placed.slice(0, -1), { ...last, run }];
 }
 
 export function compileIntent(input: CompileInput): RenderEdl {
-  const placed = holdEnding(placedRuns(input), input.words);
+  const fps = outputFps(input.frame.fps);
+  const placed = holdEnding(placedRuns(input, fps), input.words, fps);
   const { captions, thumbnailS, durationS } = captionsOf(input.intent, placed);
   if (durationS < MIN_S || durationS > MAX_S) {
     throw new EdlError(
@@ -167,6 +168,7 @@ export function compileIntent(input: CompileInput): RenderEdl {
   });
   return {
     source: { width: input.frame.width, height: input.frame.height },
+    fps,
     inputs,
     pieces: buildPieces(input, placed),
     captions,

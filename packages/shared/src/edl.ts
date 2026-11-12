@@ -109,6 +109,10 @@ export type Box = z.infer<typeof BoxSchema>;
 const LAYOUTS = ['single', 'split', 'stream', 'fallback'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
+// A point of a game crop's pan (13i): its x (source px) at a time in the piece.
+const PanKeySchema = z.object({ clipT: z.number(), x: z.number() });
+export type PanKey = z.infer<typeof PanKeySchema>;
+
 const PieceSchema = z.object({
   // Index into `inputs`: the source span this piece is trimmed from.
   input: z.number().int(),
@@ -117,6 +121,9 @@ const PieceSchema = z.object({
   layout: z.enum(LAYOUTS),
   // single: [crop] · split: [top, bottom] · stream: [content, facecam] · fallback: []
   crops: z.array(BoxSchema),
+  // stream only: the content crop's x (crops[0]) follows the action, linear between these keys in
+  // piece time (render/graph.ts). Without it the crop stays where crops[0] puts it.
+  pan: z.array(PanKeySchema).optional(),
   zoom: z.number(),
   // Where captions sit (output px from the top), away from the faces of this layout.
   captionY: z.number(),
@@ -136,6 +143,8 @@ export type CaptionWord = z.infer<typeof CaptionWordSchema>;
 
 export const RenderEdlSchema = z.object({
   source: z.object({ width: z.number(), height: z.number() }),
+  // The output frame rate (outputFps). EDLs saved before it was stored were rendered at 30.
+  fps: z.number().default(30),
   // One seek per intent range (hook and each segment); pieces are trims inside them.
   inputs: z.array(z.object({ srcStart: z.number(), srcEnd: z.number() })),
   pieces: z.array(PieceSchema),
@@ -146,6 +155,12 @@ export const RenderEdlSchema = z.object({
   meta: z.object({ title: z.string(), description: z.string(), hashtags: z.array(z.string()) }),
 });
 export type RenderEdl = z.infer<typeof RenderEdlSchema>;
+
+// shorts/NN.motion.json: each piece's pan (null: still), kept while the pieces (the key) are the same.
+export const MotionFileSchema = z.object({
+  key: z.string(),
+  pans: z.array(z.array(PanKeySchema).nullable()),
+});
 
 // shorts/index.json (design), rendered.json (render), reviewed.json (review) and judged.json
 // (judge): one entry per top-ranked moment.

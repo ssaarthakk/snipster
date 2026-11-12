@@ -36,6 +36,7 @@ const input = (i: EdlIntent, cuts: number[] = []): CompileInput => ({
   frame: {
     width: 1920,
     height: 1080,
+    fps: 30,
     faces: { fps: 2, tracks: [] },
     speakers: { tracks: [] },
     streamCam: null,
@@ -67,6 +68,18 @@ describe('compileIntent', () => {
     const atCut = edl.pieces.findIndex((p) => Math.abs(p.srcStart - 15) < 0.01);
     expect(edl.pieces[atCut]?.zoom).toBe(1);
     expect(edl.pieces.map((p) => p.zoom).slice(0, 3)).toEqual([1, 1.1, 1]);
+  });
+
+  it('does render at 60 fps and cut on its frames when the source is 60 fps', () => {
+    const sixty = input(intent());
+    const edl = compileIntent({ ...sixty, frame: { ...sixty.frame, fps: 60 } });
+    expect(edl.fps).toBe(60);
+    // w10 starts at 5.0 s; the 0.05 s pad lands on 60 fps frame 297, between two 30 fps frames.
+    expect(edl.inputs[0]?.srcStart).toBeCloseTo(297 / 60, 6);
+  });
+
+  it('does render at 30 fps when the source is 30 fps', () => {
+    expect(compileIntent(input(intent())).fps).toBe(30);
   });
 
   it('finds the thumbnail on the output timeline', () => {

@@ -1,6 +1,6 @@
 // A word range → tight source runs (product-plan §5 compile): pauses over 0.3 s become jump
 // cuts, and "um"/"uh" standing alone between pauses are dropped. Cuts fall in the gap between
-// words and snap to the 30 fps grid. A game sound (crash, explosion, siren) is the cause of the
+// words and snap to the output frame grid. A game sound (crash, explosion, siren) is the cause of the
 // reaction, so the cut starts on one just before the range and never jump-cuts one in a pause.
 import {
   type AudioEvents,
@@ -16,12 +16,15 @@ const PAD_S = 0.05;
 const KEPT_PAUSE_S = 0.6;
 const FILLER = /^(u+m+|u+h+|e+r+m*|h+m+|a+h+)$/;
 const FILLER_GAP_S = 0.15;
-const FPS = 30;
-// Snapping may cross a neighbouring word's edge by less than half a frame.
-const SNAP_SLACK_S = 0.5 / FPS;
 
 export type Run = { readonly srcStart: number; readonly srcEnd: number; readonly words: Word[] };
 type Events = AudioEvents['events'];
+type TightenOptions = {
+  readonly keepPauses: ReadonlySet<number>;
+  readonly events: Events;
+  // The output frame rate: cuts snap to its frames.
+  readonly fps: number;
+};
 
 const normalize = (text: string) => text.toLowerCase().replace(/[^a-z]/g, '');
 
@@ -37,19 +40,22 @@ function isLoneFiller(words: readonly Word[], i: number): boolean {
   return pauseBefore && pauseAfter;
 }
 
-const snapDown = (t: number) => Math.floor(t * FPS + 1e-6) / FPS;
-const snapUp = (t: number) => Math.ceil(t * FPS - 1e-6) / FPS;
+type Edges = { readonly lead: number; readonly tail: number };
 
-function toRun(all: readonly Word[], group: Word[], lead: number, tail: number): Run {
+function toRun(all: readonly Word[], group: Word[], { lead, tail }: Edges, fps: number): Run {
   const first = group[0];
   const last = group.at(-1);
   if (!first || !last) {
     throw new Error('Empty run');
   }
+  const snapDown = (t: number) => Math.floor(t * fps + 1e-6) / fps;
+  const snapUp = (t: number) => Math.ceil(t * fps - 1e-6) / fps;
+  // Snapping may cross a neighbouring word's edge by less than half a frame.
+  const slack = 0.5 / fps;
   const before = all[first.index - 1]?.end ?? 0;
   const after = all[last.index + 1]?.start ?? Number.POSITIVE_INFINITY;
-  const start = Math.max(before - SNAP_SLACK_S, snapDown(Math.max(before, first.start - lead)));
-  const end = Math.min(after + SNAP_SLACK_S, snapUp(Math.min(after, last.end + tail)));
+  const start = Math.max(before - slack, snapDown(Math.max(before, first.start - lead)));
+  const end = Math.min(after + slack, snapUp(Math.min(after, last.end + tail)));
   return { srcStart: Math.max(0, start), srcEnd: end, words: group };
 }
 
@@ -91,8 +97,7 @@ function cutBetween(word: Word, next: Word, game: Events, keepPauses: ReadonlySe
 export function tightenRange(
   all: readonly Word[],
   { from, to }: SentenceRange,
-  keepPauses: ReadonlySet<number>,
-  events: Events,
+  { keepPauses, events, fps }: TightenOptions,
 ): Run[] {
   const range = all.slice(from, to + 1);
   const kept = range.filter((_, i) => !isLoneFiller(range, i));
@@ -105,13 +110,13 @@ export function tightenRange(
     const next = kept[i + 1];
     const cut = next ? cutBetween(word, next, game, keepPauses) : null;
     if (cut) {
-      runs.push(toRun(all, group, lead, cut.tail));
+      runs.push(toRun(all, group, { lead, tail: cut.tail }, fps));
       group = [];
       lead = cut.lead;
     }
   });
   if (group.length) {
-    runs.push(toRun(all, group, lead, PAD_S));
+    runs.push(toRun(all, group, { lead, tail: PAD_S }, fps));
   }
   return runs;
 }

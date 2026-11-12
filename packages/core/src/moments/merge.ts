@@ -8,7 +8,9 @@ import type {
   SentenceRange,
   Span,
   Transcript,
+  TwitchClips,
 } from '@snipster/shared';
+import { hotClips } from './tagged-transcript.ts';
 
 // Speech span before S8 tightens it (filler and pause cuts shorten a clip by 10–20%).
 const MIN_SPAN_S = 15;
@@ -17,8 +19,13 @@ const MAX_LOW_CONFIDENCE = 1 / 3;
 const SAME_MOMENT = 0.5;
 const CONSENSUS_BONUS = 10;
 const KEEP = 16;
+// A third of KEEP (as in openshorts) goes to the moments chat clipped most, so a low score can't drop
+// them before the tournament sees them.
+const CLIPPED_SLOTS = 5;
 
 type Pass = { readonly lens: Lens; readonly candidates: readonly Candidate[] };
+
+type Ranked = Omit<MergedCandidate, 'id'>;
 
 type Found = { readonly lens: Lens; readonly candidate: Candidate; readonly spans: Span[] };
 
@@ -93,7 +100,7 @@ function cluster(found: readonly Found[]): Found[][] {
   return clusters;
 }
 
-function toMerged(members: readonly Found[]): Omit<MergedCandidate, 'id'> {
+function toMerged(members: readonly Found[]): Ranked {
   const [best] = members;
   if (!best) {
     throw new Error('Empty cluster');
@@ -111,7 +118,28 @@ function toMerged(members: readonly Found[]): Omit<MergedCandidate, 'id'> {
   };
 }
 
-export function mergeCandidates(transcript: Transcript, passes: readonly Pass[]): Merged {
+const byScore = (a: Ranked, b: Ranked) => b.score - a.score || startOf(a.spans) - startOf(b.spans);
+
+// The CLIPPED_SLOTS moments with the most hot-clip views first, then the best scores.
+function keep(merged: readonly Ranked[], clips: TwitchClips): Ranked[] {
+  const hot = hotClips(clips);
+  const views = (m: Ranked) =>
+    hot
+      .filter((c) => overlap(m.spans, [{ start: c.offsetS, end: c.offsetS + c.durationS }]) > 0)
+      .reduce((sum, c) => sum + c.views, 0);
+  const clipped = merged
+    .filter((m) => views(m) > 0)
+    .sort((a, b) => views(b) - views(a) || byScore(a, b))
+    .slice(0, CLIPPED_SLOTS);
+  const rest = merged.filter((m) => !clipped.includes(m)).sort(byScore);
+  return [...clipped, ...rest].slice(0, KEEP);
+}
+
+export function mergeCandidates(
+  transcript: Transcript,
+  passes: readonly Pass[],
+  clips: TwitchClips = [],
+): Merged {
   const all = passes.flatMap((pass) =>
     pass.candidates.map((candidate) => ({
       lens: pass.lens,
@@ -122,11 +150,9 @@ export function mergeCandidates(transcript: Transcript, passes: readonly Pass[])
   const drops = all.map((item) => dropReason(transcript, item));
   const found = all.filter((_, i) => drops[i] === null);
   const dropped = (reason: Drop) => drops.filter((d) => d === reason).length;
-  const best = cluster(found)
-    .map(toMerged)
-    .sort((a, b) => b.score - a.score || startOf(a.spans) - startOf(b.spans))
-    .slice(0, KEEP)
-    .sort((a, b) => startOf(a.spans) - startOf(b.spans));
+  const best = keep(cluster(found).map(toMerged), clips).sort(
+    (a, b) => startOf(a.spans) - startOf(b.spans),
+  );
   return {
     candidates: best.map((c, i) => ({ id: `c${String(i + 1).padStart(2, '0')}`, ...c })),
     checks: {

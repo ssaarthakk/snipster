@@ -18,6 +18,7 @@ const face = (id: string, x: number, y: number, size = 0.2, shot = 0): FaceTrack
 const frame = (tracks: FaceTrack[], speakers: SpeakerMap['tracks'] = []): Frame => ({
   width: 1920,
   height: 1080,
+  fps: 30,
   faces: { fps: 2, tracks },
   speakers: { tracks: speakers },
   streamCam: null,

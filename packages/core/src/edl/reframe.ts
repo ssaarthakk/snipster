@@ -31,6 +31,7 @@ const SPLIT_FACE_Y = 0.45;
 export type Frame = {
   readonly width: number;
   readonly height: number;
+  readonly fps: number;
   readonly faces: Faces;
   readonly speakers: SpeakerMap;
   // The channel's saved facecam box (source px), when it has one.

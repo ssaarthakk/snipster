@@ -47,6 +47,7 @@ import { resourcePath } from '../resources.ts';
 import type { WorkerContext } from '../worker.ts';
 import { scanCams } from './camfind.ts';
 import { intentFile } from './design.ts';
+import { followAction } from './motion.ts';
 
 const MINUTE = 60_000;
 const FONT = 'Montserrat-ExtraBold.ttf';
@@ -104,7 +105,7 @@ async function loadFrame(jobDir: string, cam: CamBox | null) {
   const streamCam = cam ? { x: cam.x * W, y: cam.y * H, w: cam.w * W, h: cam.h * H } : null;
   const streamAvatar = cam?.avatar === true;
   // Each Short's facecam scan is added once its source spans are known (shortRenderer).
-  const frame = { width: W, height: H, faces, speakers, streamCam, streamAvatar, camSamples: [] };
+  const frame = { ...probe, faces, speakers, streamCam, streamAvatar, camSamples: [] };
   const input: Omit<CompileInput, 'intent'> = { frame, words: transcript.words, events, shots };
   return input;
 }
@@ -195,7 +196,8 @@ async function directedScenes(
 // The first compile gives the Short's source spans; they are scanned for the streamer's facecam
 // (a VTuber avatar keeps its box), and the Short is compiled again with what the scan found and,
 // when asked, the framing director's scenes. An action Short is game-first only with a director to
-// follow the action: the taller game panel shows less of the game's width.
+// follow the action: the taller game panel shows less of the game's width. Its game crop then pans
+// with the motion inside it (steps/motion.ts).
 async function compileFramed(
   ctx: WorkerContext,
   jobDir: string,
@@ -209,7 +211,12 @@ async function compileFramed(
   const scanned = { ...input, frame: { ...input.frame, camSamples, gameFirst } };
   const edl = compileIntent(scanned);
   const directed = await directedScenes(ctx, jobDir, { ...scanned, edl }, ask);
-  return directed ? compileIntent({ ...scanned, frame: { ...scanned.frame, ...directed } }) : edl;
+  const framed = directed
+    ? compileIntent({ ...scanned, frame: { ...scanned.frame, ...directed } })
+    : edl;
+  return gameFirst
+    ? followAction(ctx, jobDir, { nn: input.nn, edl: framed, shots: input.shots })
+    : framed;
 }
 
 // Compiles and renders one job's Shorts: the render step, and the review step's fixes. A Short
@@ -265,7 +272,9 @@ export function renderStep(
     // 18: steady layouts (edl/steady.ts) and the cam panel centered on the face.
     // 19: the cut starts on a game sound just before a range and keeps one in a pause (Phase 13).
     // 20: action Shorts are game-first, with the crop on the director's action (Phase 13).
-    version: 20,
+    // 21: 60 fps output for 60 fps sources (Phase 13).
+    // 22: an action Short's game crop pans with the motion (Phase 13).
+    version: 22,
     params: { font: CAPTION_FONT, cam, director },
     inputs: [
       'shorts/index.json',

@@ -22,6 +22,7 @@ const piece = (
 
 const edl: RenderEdl = {
   source: { width: 1920, height: 1080 },
+  fps: 30,
   inputs: [
     { srcStart: 100, srcEnd: 103 },
     { srcStart: 40, srcEnd: 60 },
@@ -93,6 +94,38 @@ describe('videoChains', () => {
     );
   });
 
+  it('moves a panned game crop along its keys in piece time, zoomed around the moving box', () => {
+    const game = { x: 454, y: 0, w: 1012, h: 1080 };
+    const pan = [
+      { clipT: 0, x: 454 },
+      { clipT: 1, x: 554 },
+      { clipT: 3, x: 554 },
+    ];
+    const panned = (zoom: number) =>
+      videoChains(
+        {
+          ...edl,
+          inputs: [{ srcStart: 0, srcEnd: 4 }],
+          pieces: [
+            piece(0, 0, 4, {
+              layout: 'stream',
+              crops: [game, { x: 0, y: 0, w: 540, h: 288 }],
+              pan,
+              zoom,
+            }),
+          ],
+        },
+        files,
+      );
+    expect(panned(1)).toContain(
+      "[t0]crop=1012:1080:'if(lt(t,1.000),454+(t-0.000)*100.000,if(lt(t,3.000),554,554))':0,scale=1080:1152[tt0]",
+    );
+    // Zoomed 1.1: a 918×980 box, 47 px in from the moving box's left edge.
+    expect(panned(1.1)).toContain(
+      "[t0]crop=918:980:'if(lt(t,1.000),501+(t-0.000)*100.000,if(lt(t,3.000),601,601))':50,scale=1080:1152[tt0]",
+    );
+  });
+
   it('concatenates every piece and burns in the captions last', () => {
     expect(chains.at(-2)).toBe('[vp0][vp1][vp2][vp3]concat=n=4:v=1:a=0[vcat]');
     expect(chains.at(-1)).toBe('[vcat]ass=shorts/01.ass:fontsdir=fonts[vout]');
@@ -144,7 +177,15 @@ describe('renderArgs', () => {
 
   it('encodes 30 fps H.264 with fast start', () => {
     expect(args.join(' ')).toContain('-c:v h264_nvenc');
+    expect(args.join(' ')).toContain('-r 30 ');
     expect(args.slice(-3)).toEqual(['-movflags', '+faststart', 'shorts/01.mp4']);
+  });
+
+  it('does encode at 60 fps when the EDL is 60 fps', () => {
+    const sixty = renderArgs({ ...edl, fps: 60 }, files, loudness, 'libx264');
+    const graph = sixty[sixty.indexOf('-filter_complex') + 1] ?? '';
+    expect(graph).toContain('[l0]fps=60,format=yuv420p');
+    expect(sixty.join(' ')).toContain('-r 60 ');
   });
 });
 

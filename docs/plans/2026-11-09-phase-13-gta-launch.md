@@ -147,6 +147,95 @@ around the game.
      game-first framing, and the `[CLIPPED]` tags.
 - After launch week: clear the focus game; tune the 30% and 25% thresholds from the Stats screen.
 
+<!-- Added 2026-11-12: ideas ported from openshorts (MIT). Comparison and reasons:
+     docs/plans/2026-11-12-openshorts-port.md. Installer 1.7.0 replaces 1.6.0 for launch. -->
+**Cut line:** if 13i isn't green by **Nov 16**, ship 1.7.0 with 13g, 13h and 13k only.
+Source for exact constants: https://github.com/mutonby/openshorts. Port from these files:
+- `reframe_v2.py` (`SmoothedCameraman`)
+- `screencast_layout.py` (`wide_action_centre`)
+- `punch_in.py`
+- `subtitles.py` (pop effect)
+- `twitch_signals.py` (`promote_hot_windows`)
+
+### [x] 13g. 60 fps and up to 1440p sources (small)
+- **One fps rule in `packages/shared`:** `outputFps(sourceFps) = sourceFps >= 50 ? 60 : 30`. It replaces the four `FPS = 30` constants:
+  - `core/edl/tighten.ts` (snap grid), `core/edl/compile.ts`, `core/render/graph.ts` (`fps=`, `-r`);
+  - `core/steps/fetch.ts` `OUTPUT_FPS` (the VFR re-encode keeps 60 when the source is 60).
+- **Passing fps through:** tighten and compile get the probe's fps inside their existing input objects (≤4 params rule).
+- **Formats:** `height<=1080` → `height<=1440` in `fetch-video.ts` `SECTION_FORMAT` and in full mode in `fetch.ts`. A 1440p game crop is then ~1160 px wide, so no upscaling. Twitch mostly tops out at 1080p60; YouTube VODs get the gain.
+- Render version 21.
+- **Tests to update:** `graph.test.ts` ("encodes 30 fps"), `fetch.test.ts` (forces 30), `tighten.test.ts` (30 fps grid). Add 60 fps cases.
+
+### [x] 13h. Twitch-clip slots in merge (small)
+- **Merge input:** `moments/merge.ts` `mergeCandidates` also gets the clips. The step adds `clips.json` to its manifest inputs.
+- **Saved slots:** keep `CLIPPED_SLOTS = 5` of `KEEP = 16` (a third, like openshorts) for clusters that overlap the most-viewed clips. Only clips at or above the median views count. Reuse that median rule from `moments/tagged-transcript.ts` (move it to a shared helper if it's used twice). The rest of the slots are filled by score as now.
+- The tournament still decides. This only stops clipped moments from being dropped before ranking.
+- **Test:** `merge.test.ts`: a low-score candidate that overlaps a hot clip survives KEEP.
+
+### [x] 13i. Crop follows the action (the big one)
+- **New `core/framing/motion.ts`** (pure):
+  - Input: grey frames (320 px wide, 10 fps), the cam box to mask, and the crop width.
+  - Per column: the sum of |frame diff| above 16 grey levels, so a still HUD or minimap doesn't count.
+  - Prefix sums give the crop-wide window with the most motion. Move off the base x (the director's action x, else centre) only if that gains ≥10% motion.
+  - `ponytail:` it can't tell a camera pan (whole frame moves) from action; the 10% gain rule keeps the crop still then.
+- **New `core/framing/tripod.ts`** (pure). Motion centres become pan keyframes:
+  - deadzone 0.25 × crop width;
+  - pan speed capped at a slow speed, or a fast one when the target is more than half a crop away (tune constants);
+  - a jump must repeat in 3 samples before the crop follows;
+  - snap to the target at shot cuts (`shots.json`).
+- **New step, run at render time** like camfind (`steps/camfind.ts` is the model):
+  - ffmpeg via `proc.ts` decodes each Short's spans to a raw grey file in the job dir (`proc.ts` stdout is utf8 only, so a file, not a pipe);
+  - output cached as `shorts/NN.motion.json`.
+- **Schema:** a piece's content crop gets an optional `pan: {clipT, x}[]` (Zod, `shared/edl.ts` RenderEdl).
+- **`render/graph.ts`:**
+  - a pure `panExpr(keys)` builds a piecewise-linear crop `x` expression (crop x/y are evaluated per frame) in piece-local time, after `setpts=PTS-STARTPTS`;
+  - `zoomed()` is applied to the moving box.
+- **Scope:** content panels of the `stream` layout, game-first included. `single`, `split` and the cam panel don't pan.
+- An ADR via /adr: "Claude names the region, code tracks motion inside it".
+- **Tests:**
+  - `motion.test.ts` with synthetic frames: a moving block is followed, a still HUD is ignored, a uniform pan stays centred;
+  - `tripod.test.ts`: deadzone, speed cap, jump confirm, shot reset;
+  - a `graph.test.ts` case for the pan expression.
+
+### [ ] 13j. Animated punch-in on game beats (action Shorts only)
+- **Beats:**
+  - first the game-sound events in the Short (explosion, crash);
+  - else ebur128 peaks above `baseline + 0.6 × (peak − baseline)` (from `analysis/signals.ts` data);
+  - beats at least 18 s apart.
+- **Zoom curve:** 1.12×, with 0.25 s rise, 1.3 s hold and 0.55 s fall.
+- **Render:** crop's w/h are fixed when the filter starts, so the zoom is `scale=w='…':h='…':eval=frame` followed by a fixed centre crop to the panel size. Content panel only.
+- On action Shorts this replaces the static 1.0/1.1 swap in `compile.ts`.
+- Needs `action: boolean` on RenderEdl, set from `steps/shorts.ts:207` `gameFirst`.
+- Add a note to ADR-0004's amendment: code places these zooms, not Claude.
+- **Tests:** a pure beat picker and the zoom expression.
+
+### [ ] 13k. Caption pop on action Shorts
+- In `render/captions.ts`, when `edl.action` is true:
+  - caption text is uppercase;
+  - the spoken word gets `\fscx90\fscy90\t(0,110,\fscx108\fscy108)` together with the yellow.
+- The font stays Montserrat ExtraBold. Anton (OFL) can be added later if the look needs it.
+- Talking Shorts keep the clean style. Update the file's header comment.
+- Depends on `edl.action` from 13j. If 13j is cut, add that field here instead.
+- **Test:** `captions.test.ts` for both styles.
+
+### [ ] 13l. Installer 1.7.0
+- Bump the version and build. Keep `Snipster Setup 1.6.0.exe` as the fallback.
+- Install 1.7.0 instead of 1.6.0 (13f's install step, Nov 17–18). The Nov 19 checklist adds:
+  - check pans and zooms on the first GTA action Shorts in Review;
+  - check the output is 60 fps.
+
+<!-- 13m was added on 2026-11-12 as an optional test after launch. No research shows flashes or B&W
+help retention; moderate visual change does (docs/plans/2026-11-12-expansion-research.md). -->
+### [ ] 13m. Optional effects A/B test (after Nov 19)
+- One effect only: a 0.4 s B&W freeze on the payoff word of action Shorts.
+- A pure picker in `core/edl`: a stable hash of jobId+nn puts half of the action Shorts in the effect
+  arm. The arm is saved on the post.
+- **Render:** `hue=s=0` plus a frame hold on that piece in `render/graph.ts`. Content panel only.
+- **Learner/stats:** average view % per arm. Decide after 20 or more Shorts per arm, and remove the
+  effect if it loses.
+- ADR-0004 note: code places the effect, not Claude.
+- **Tests:** the arm picker (stable, about 50/50) and a `graph.test.ts` case for the freeze.
+
 ## Not in this phase
 - Chat replay (it needs Twitch's unofficial GQL).
 - YouTube clip signals.
@@ -162,3 +251,11 @@ around the game.
 - 13d: `pnpm eval` on the gaming entries, no drop against the last run.
 - 13e: render one action Short and one talking Short from the same GTA job and compare in Review.
 - 13f: the installed 1.6.0 starts, the daemon runs, and Settings shows the focus game.
+- 13g–13k: re-render one cached action job and one talking job (`pnpm snip inspect <job>`):
+  - ffprobe shows `r_frame_rate=60/1` on a 60 fps source;
+  - in Review, the action Short pans with an explosion and doesn't jitter on a still scene;
+  - the action Short zooms on the crash and its captions pop;
+  - the talking Short is unchanged apart from the fps.
+- 13h: `pnpm eval` on `caseoh-stream`, no drop in Top-5 agreement.
+- 13l: the installed 1.7.0 starts and renders a 60 fps Short.
+- 13m: half of the new action Shorts show the freeze in Review, and stats show view % per arm.

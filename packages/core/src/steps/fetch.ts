@@ -1,7 +1,7 @@
 // S1 fetch: URL (yt-dlp) or local file → job/source.mp4 + probe.json (product-plan §6 S1).
 import { rename, rm, stat } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
-import { formatDuration, type SourceInfo } from '@snipster/shared';
+import { formatDuration, outputFps, type SourceInfo } from '@snipster/shared';
 import { z } from 'zod';
 import { ProcessError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
@@ -11,7 +11,6 @@ import type { WorkerContext } from '../worker.ts';
 import { lastLine, runYtDlp } from '../ytdlp.ts';
 
 const MINUTE = 60_000;
-const OUTPUT_FPS = 30;
 
 export const isUrl = (source: string) => /^https?:\/\//i.test(source);
 
@@ -27,7 +26,7 @@ export const FILE_RETRIES = ['--file-access-retries', '20'];
 // What to download and where: the whole video (full mode), or only the audio (fetch-audio).
 type DownloadRequest = { readonly format: string; readonly output: string };
 const WHOLE_VIDEO: DownloadRequest = {
-  format: 'bv*[height<=1080]+ba/b',
+  format: 'bv*[height<=1440]+ba/b',
   output: 'download.%(ext)s',
 };
 
@@ -177,10 +176,11 @@ export const probe = async (ctx: WorkerContext, path: string) => {
 export const encodeArgs = (
   input: string,
   encoder: 'h264_nvenc' | 'libx264',
+  sourceFps: number,
   output = 'source.mp4',
 ) => [
   ...['-y', '-i', input, '-map', '0:v:0', '-map', '0:a:0'],
-  ...['-fps_mode', 'cfr', '-r', `${OUTPUT_FPS}`],
+  ...['-fps_mode', 'cfr', '-r', `${outputFps(sourceFps)}`],
   ...(encoder === 'h264_nvenc'
     ? ['-c:v', 'h264_nvenc', '-preset', 'p5', '-cq', '19']
     : ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18']),
@@ -193,18 +193,19 @@ const remuxArgs = (input: string) => [
   ...['-y', '-i', input, '-map', '0:v:0', '-map', '0:a:0', '-c', 'copy', 'source.mp4'],
 ];
 
-async function normalize(ctx: WorkerContext, input: string, jobDir: string, reason: string | null) {
+async function normalize(ctx: WorkerContext, input: string, jobDir: string, source: Probe) {
   const options = { cwd: jobDir, timeoutMs: 120 * MINUTE };
+  const { reencodeReason: reason, fps } = source;
   if (!reason) {
     await runChecked(ctx.run, 'ffmpeg', remuxArgs(input), options);
     return;
   }
-  ctx.log(`${reason}: re-encoding to constant ${OUTPUT_FPS} fps`);
+  ctx.log(`${reason}: re-encoding to constant ${outputFps(fps)} fps`);
   try {
-    await runChecked(ctx.run, 'ffmpeg', encodeArgs(input, 'h264_nvenc'), options);
+    await runChecked(ctx.run, 'ffmpeg', encodeArgs(input, 'h264_nvenc', fps), options);
   } catch (error) {
     ctx.log(`NVENC encode failed, using libx264: ${String(error)}`);
-    await runChecked(ctx.run, 'ffmpeg', encodeArgs(input, 'libx264'), options);
+    await runChecked(ctx.run, 'ffmpeg', encodeArgs(input, 'libx264', fps), options);
   }
 }
 
@@ -219,18 +220,18 @@ export async function fetchStep(source: string, ctx: WorkerContext): Promise<Ste
     outputs: ['source.mp4', 'probe.json'],
     run: async (jobDir) => {
       const input = local ? resolve(source) : await download(ctx, source, jobDir);
-      const { reencodeReason } = await probe(ctx, input);
+      const original = await probe(ctx, input);
       // yt-dlp's mp4 already holds just the chosen video and audio: renaming it saves a full copy.
-      if (!local && !reencodeReason && extname(input) === '.mp4') {
+      if (!local && !original.reencodeReason && extname(input) === '.mp4') {
         await rename(input, join(jobDir, 'source.mp4'));
       } else {
-        await normalize(ctx, input, jobDir, reencodeReason);
+        await normalize(ctx, input, jobDir, original);
         if (!local) {
           await rm(input);
         }
       }
       const { reencodeReason: _unused, ...info } = await probe(ctx, join(jobDir, 'source.mp4'));
-      const sourceInfo: SourceInfo = { ...info, reencoded: reencodeReason !== null };
+      const sourceInfo: SourceInfo = { ...info, reencoded: original.reencodeReason !== null };
       await writeJson(join(jobDir, 'probe.json'), sourceInfo);
     },
   };

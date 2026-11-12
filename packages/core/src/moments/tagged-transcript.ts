@@ -76,10 +76,14 @@ function eventTagsBySentence(inputs: TagInputs): Map<number, string[]> {
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact' });
 
-// Only clips at or above the VOD's median views count, so a pile of one-view clips tags nothing.
-function clipTagsBySentence({ clips, transcript }: TagInputs): Map<number, string[]> {
+// Only clips at or above the VOD's median views count, so a pile of one-view clips counts for nothing.
+export function hotClips(clips: TwitchClips): TwitchClips {
   const least = median(clips.map((c) => c.views)) ?? 0;
-  const counted = clips.filter((c) => c.views >= least);
+  return clips.filter((c) => c.views >= least);
+}
+
+function clipTagsBySentence({ clips, transcript }: TagInputs): Map<number, string[]> {
+  const counted = hotClips(clips);
   const tags = new Map<number, string[]>();
   for (const s of transcript.sentences) {
     const hits = counted.filter((c) => c.offsetS < s.end && c.offsetS + c.durationS > s.start);

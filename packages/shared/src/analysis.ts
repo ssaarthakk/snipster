@@ -11,6 +11,9 @@ export const SourceInfoSchema = z.object({
 });
 export type SourceInfo = z.infer<typeof SourceInfoSchema>;
 
+// A 60 fps (or 50 fps) game stream keeps its smooth motion; anything slower is rendered at 30.
+export const outputFps = (sourceFps: number) => (sourceFps >= 50 ? 60 : 30);
+
 export const AudioInfoSchema = z.object({
   noiseFloorDb: z.number(),
   denoised: z.boolean(),

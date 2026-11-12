@@ -125,7 +125,7 @@ describe('rawAudioArgs', () => {
 });
 
 describe('fetchSections', () => {
-  it('downloads each range at 1080p and finds its exact start from its sound', async () => {
+  it('downloads each range at up to 1440p and finds its exact start from its sound', async () => {
     const dir = jobDir();
     const { run, calls } = stream(dir);
     const sections = await fetchSections(stepContext(run), 'https://v/1', dir, ranges);
@@ -137,7 +137,7 @@ describe('fetchSections', () => {
     // Twitch: one HLS stream with sound. YouTube: its HLS H.264 video and HLS audio, never the
     // single-file formats, which seek over a throttled download (checked 2026-10-04).
     expect(arg(download, '-f')).toBe(
-      'b[protocol^=m3u8][height<=1080]/bv*[protocol^=m3u8][height<=1080][vcodec^=avc1]+ba[protocol^=m3u8]/bv*[protocol^=m3u8][height<=1080]+ba[protocol^=m3u8]',
+      'b[protocol^=m3u8][height<=1440]/bv*[protocol^=m3u8][height<=1440][vcodec^=avc1]+ba[protocol^=m3u8]/bv*[protocol^=m3u8][height<=1440]+ba[protocol^=m3u8]',
     );
     expect(arg(download, '--download-sections')).toBe('*990-1290');
     // Real-sized sound matching (about 0.7 s per section), slower when the whole suite runs.

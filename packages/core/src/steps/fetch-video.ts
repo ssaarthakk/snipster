@@ -22,9 +22,9 @@ import { encodeArgs, FILE_RETRIES, probe } from './fetch.ts';
 // sound; YouTube has HLS H.264 video and HLS audio. YouTube's single-file formats (AV1/VP9 + Opus)
 // seek over a throttled multi-GB download and never finished in a test (2026-10-04).
 const SECTION_FORMAT = [
-  'b[protocol^=m3u8][height<=1080]',
-  'bv*[protocol^=m3u8][height<=1080][vcodec^=avc1]+ba[protocol^=m3u8]',
-  'bv*[protocol^=m3u8][height<=1080]+ba[protocol^=m3u8]',
+  'b[protocol^=m3u8][height<=1440]',
+  'bv*[protocol^=m3u8][height<=1440][vcodec^=avc1]+ba[protocol^=m3u8]',
+  'bv*[protocol^=m3u8][height<=1440]+ba[protocol^=m3u8]',
 ].join('/');
 // A section downloads at a few MB/s on its own; a few at once use the connection better.
 const PARALLEL = 3;
@@ -115,14 +115,14 @@ async function downloadSection(ctx: WorkerContext, jobDir: string, place: Placed
 }
 
 // Variable frame rate drifts A/V after cuts: such a section is re-encoded to a constant one.
-async function constantRate(ctx: WorkerContext, jobDir: string, file: string) {
+async function constantRate(ctx: WorkerContext, jobDir: string, file: string, fps: number) {
   const cfr = file.replace(/\.mp4$/, '.cfr.mp4');
   const options = { cwd: jobDir, timeoutMs: 30 * MINUTE };
   try {
-    await runChecked(ctx.run, 'ffmpeg', encodeArgs(file, 'h264_nvenc', cfr), options);
+    await runChecked(ctx.run, 'ffmpeg', encodeArgs(file, 'h264_nvenc', fps, cfr), options);
   } catch (error) {
     ctx.log(`NVENC encode failed, using libx264: ${String(error)}`);
-    await runChecked(ctx.run, 'ffmpeg', encodeArgs(file, 'libx264', cfr), options);
+    await runChecked(ctx.run, 'ffmpeg', encodeArgs(file, 'libx264', fps, cfr), options);
   }
   await rename(join(jobDir, cfr), join(jobDir, file));
 }
@@ -135,7 +135,7 @@ async function fetchSection(ctx: WorkerContext, jobDir: string, place: Placed) {
   if (saved !== resolve(jobDir, file)) {
     await rename(saved, join(jobDir, file));
   }
-  const { reencodeReason, durationS } = await probe(ctx, join(jobDir, file));
+  const { reencodeReason, durationS, fps } = await probe(ctx, join(jobDir, file));
   // yt-dlp can end an HLS section early and still succeed (a 51 min section saved 30 min,
   // 2026-10-05). Keyframe cuts trim at most a margin at each end; more means a Short is missing.
   const lengthS = place.range.end - place.range.start;
@@ -146,7 +146,7 @@ async function fetchSection(ctx: WorkerContext, jobDir: string, place: Placed) {
   }
   if (reencodeReason) {
     ctx.log(`${file}: ${reencodeReason}, re-encoding to a constant frame rate`);
-    await constantRate(ctx, jobDir, file);
+    await constantRate(ctx, jobDir, file, fps);
   }
   const start = await placeSection(ctx, jobDir, { file, askedS: place.range.start, durationS });
   return { file, start, end: ms(start + durationS), reencoded: reencodeReason !== null };

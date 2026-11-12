@@ -155,17 +155,19 @@ export function discoverStep(
 
 export const mergeStep: Step = {
   name: 'merge',
-  version: 1,
-  inputs: ['transcript.json', ...LENSES.map(candidatesFile)],
+  // 2: saved slots for clipped moments (Phase 13).
+  version: 2,
+  inputs: ['transcript.json', 'clips.json', ...LENSES.map(candidatesFile)],
   outputs: ['merged.json'],
   run: async (jobDir) => {
     const transcript = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
+    const clips = await readJson(join(jobDir, 'clips.json'), TwitchClipsSchema);
     const passes = await Promise.all(
       LENSES.map(async (lens) => {
         const output = await readJson(join(jobDir, candidatesFile(lens)), DiscoverOutputSchema);
         return { lens, candidates: output.candidates };
       }),
     );
-    await writeJson(join(jobDir, 'merged.json'), mergeCandidates(transcript, passes));
+    await writeJson(join(jobDir, 'merged.json'), mergeCandidates(transcript, passes, clips));
   },
 };
