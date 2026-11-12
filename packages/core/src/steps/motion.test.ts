@@ -48,6 +48,7 @@ const piece: Piece = {
 const edl: RenderEdl = {
   source: { width: 1920, height: 1080 },
   fps: 30,
+  action: true,
   inputs: [{ srcStart: 0, srcEnd: 4 }],
   pieces: [piece],
   captions: [],

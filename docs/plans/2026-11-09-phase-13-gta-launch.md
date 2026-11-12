@@ -197,7 +197,7 @@ Source for exact constants: https://github.com/mutonby/openshorts. Port from the
   - `tripod.test.ts`: deadzone, speed cap, jump confirm, shot reset;
   - a `graph.test.ts` case for the pan expression.
 
-### [ ] 13j. Animated punch-in on game beats (action Shorts only)
+### [x] 13j. Animated punch-in on game beats (action Shorts only)
 - **Beats:**
   - first the game-sound events in the Short (explosion, crash);
   - else ebur128 peaks above `baseline + 0.6 × (peak − baseline)` (from `analysis/signals.ts` data);
@@ -209,7 +209,7 @@ Source for exact constants: https://github.com/mutonby/openshorts. Port from the
 - Add a note to ADR-0004's amendment: code places these zooms, not Claude.
 - **Tests:** a pure beat picker and the zoom expression.
 
-### [ ] 13k. Caption pop on action Shorts
+### [x] 13k. Caption pop on action Shorts
 - In `render/captions.ts`, when `edl.action` is true:
   - caption text is uppercase;
   - the spoken word gets `\fscx90\fscy90\t(0,110,\fscx108\fscy108)` together with the yellow.

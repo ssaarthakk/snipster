@@ -1,6 +1,7 @@
 // Render EDL → one ffmpeg command for a 1080×1920 Short (product-plan §6 S9). Pure builders;
 // ffmpeg runs with cwd = the job folder, so every path is relative (no Windows `C\:` escaping).
 import type { Box, PanKey, Piece, RenderEdl } from '@snipster/shared';
+import { PUNCH } from '../edl/beats.ts';
 import { even } from '../edl/reframe.ts';
 import type { VideoAt } from '../media/sections.ts';
 import {
@@ -53,11 +54,41 @@ function panExpr(keys: readonly PanKey[]): string {
   return `'${expr}'`;
 }
 
-// The content crop follows its pan keys, each key's box zoomed like the still crop.
+const since = (t0: number) => (t0 < 0 ? `t+${(-t0).toFixed(3)}` : `t-${t0.toFixed(3)}`);
+const smooth = (u: string) => `${u}*${u}*(3-2*${u})`;
+
+// The zoom over the piece's time: a smoothstep rise, hold and fall from each beat (the strongest
+// where pushes overlap).
+function punchZoom(beats: readonly number[]): string {
+  const { zoom, riseS, holdS, fallS } = PUNCH;
+  const pushes = beats.map((b) => {
+    const rise = `clip((${since(b)})/${riseS.toFixed(3)},0,1)`;
+    const fall = `clip((${since(b + riseS + holdS)})/${fallS.toFixed(3)},0,1)`;
+    return `min(${smooth(rise)},1-${smooth(fall)})`;
+  });
+  const amount = pushes.reduce((rest, push) => `max(${push},${rest})`);
+  return `1+${(zoom - 1).toFixed(3)}*(${amount})`;
+}
+
+// crop's w/h are fixed when it starts, so the push scales every frame instead, then cuts the box's
+// size back out of the middle (crop doesn't recompute its centre for a bigger frame).
+// ponytail: relies on scale changing the frame size mid-stream, checked on ffmpeg 8.1; the real
+// render test in steps/shorts.test.ts fails if a later ffmpeg stops allowing it.
+function punchIn(box: Box, beats: readonly number[]): string {
+  const z = punchZoom(beats);
+  const w = `2*trunc(${box.w}*(${z})/2)`;
+  const h = `2*trunc(${box.h}*(${z})/2)`;
+  const centre = `${box.w}:${box.h}:'(${w}-${box.w})/2':'(${h}-${box.h})/2'`;
+  return `,scale=w='${w}':h='${h}':eval=frame,crop=${centre}`;
+}
+
+// The content crop follows its pan keys, each key's box zoomed like the still crop, and pushes in
+// on its beats.
 function contentCrop(piece: Piece, box: Box): string {
   const keys = piece.pan?.map((k) => ({ ...k, x: zoomed({ ...box, x: k.x }, piece.zoom).x }));
   const still = zoomed(box, piece.zoom);
-  return keys?.length ? crop(still, panExpr(keys)) : crop(still);
+  const moving = keys?.length ? crop(still, panExpr(keys)) : crop(still);
+  return piece.punch?.length ? moving + punchIn(still, piece.punch) : moving;
 }
 
 // Chains from [in] to [out] that turn one trimmed piece into a 1080×1920 frame.

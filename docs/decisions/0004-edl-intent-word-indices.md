@@ -47,3 +47,6 @@ Framing caused 34 of 57 real holds and 32 of 37 review drops. The causes were a 
 
   The answer is kept in `shorts/NN.framing.json` and reused by later renders of that Short.
 - **Why cells and not coordinates:** a labelled choice is a discrete answer Claude reads off the image. Free coordinates drift, and they would put geometry back in Claude's hands, which this ADR keeps with code.
+
+## Note (2026-11-12, 13j): action Shorts push in on beats
+Action Shorts drop the alternating 1.0 ↔ 1.1 punch-in. Their game panel pushes in to 1.12× on beats instead, and code places these zooms, not Claude: `edl/beats.ts` picks the Short's game sounds, else its loudest sentences, at least 18 s apart. Talking Shorts keep the alternating punch-in.

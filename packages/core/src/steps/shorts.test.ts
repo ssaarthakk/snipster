@@ -33,6 +33,7 @@ const piece = (srcStart: number, srcEnd: number, extra: Partial<Piece>): Piece =
 const edl: RenderEdl = {
   source: { width: 1920, height: 1080 },
   fps: 30,
+  action: true,
   inputs: [
     { srcStart: 6, srcEnd: 8 },
     { srcStart: 0, srcEnd: 5 },
@@ -59,7 +60,8 @@ const edl: RenderEdl = {
       captionY: 1152,
     }),
     piece(4, 4.5, { input: 1, layout: 'fallback', crops: [], captionY: 1450 }),
-    // Game-first (an action Short): a 1080×1344 game panel over a 1080×576 cam strip, panning.
+    // Game-first (an action Short): a 1080×1344 game panel over a 1080×576 cam strip, panning
+    // and pushing in on a beat.
     piece(4.5, 5, {
       input: 1,
       layout: 'stream',
@@ -68,7 +70,7 @@ const edl: RenderEdl = {
         { clipT: 0.3, x: 600 },
         { clipT: 0.5, x: 600 },
       ],
-      zoom: 1.1,
+      punch: [0.1],
       crops: [
         { x: 527, y: 0, w: 866, h: 1080 },
         { x: 1500, y: 800, w: 400, h: 214 },

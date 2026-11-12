@@ -103,10 +103,11 @@ function buildPieces({ words, shots, frame }: CompileInput, placed: readonly Pla
   const pieces: Piece[] = [];
   steadyFramings(spans).forEach(({ input, srcStart, srcEnd, shot, framing }, i) => {
     const previous = pieces.at(-1);
-    // Alternate the punch-in within one camera shot and layout; reset it at a camera cut.
+    // Alternate the punch-in within one camera shot and layout; reset it at a camera cut. An
+    // action Short pushes in on its beats instead (edl/beats.ts).
     const sameShot =
       previous !== undefined && spans[i - 1]?.shot === shot && previous.layout === framing.layout;
-    const zoom = sameShot && previous.zoom === 1 ? PUNCH_IN : 1;
+    const zoom = !frame.gameFirst && sameShot && previous.zoom === 1 ? PUNCH_IN : 1;
     pieces.push({ input, srcStart, srcEnd, ...framing, zoom });
   });
   return pieces;
@@ -169,6 +170,7 @@ export function compileIntent(input: CompileInput): RenderEdl {
   return {
     source: { width: input.frame.width, height: input.frame.height },
     fps,
+    action: input.frame.gameFirst === true,
     inputs,
     pieces: buildPieces(input, placed),
     captions,

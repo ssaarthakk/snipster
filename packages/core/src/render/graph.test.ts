@@ -23,6 +23,7 @@ const piece = (
 const edl: RenderEdl = {
   source: { width: 1920, height: 1080 },
   fps: 30,
+  action: false,
   inputs: [
     { srcStart: 100, srcEnd: 103 },
     { srcStart: 40, srcEnd: 60 },
@@ -123,6 +124,34 @@ describe('videoChains', () => {
     // Zoomed 1.1: a 918×980 box, 47 px in from the moving box's left edge.
     expect(panned(1.1)).toContain(
       "[t0]crop=918:980:'if(lt(t,1.000),501+(t-0.000)*100.000,if(lt(t,3.000),601,601))':50,scale=1080:1152[tt0]",
+    );
+  });
+
+  it('does push the game panel in on its beats, scaled per frame and cut back from the middle', () => {
+    const game = { x: 454, y: 0, w: 1012, h: 1080 };
+    const chains = videoChains(
+      {
+        ...edl,
+        inputs: [{ srcStart: 0, srcEnd: 4 }],
+        pieces: [
+          piece(0, 0, 4, {
+            layout: 'stream',
+            crops: [game, { x: 0, y: 0, w: 540, h: 288 }],
+            punch: [-1, 1],
+          }),
+        ],
+      },
+      files,
+    );
+    const top = chains.find((c) => c.startsWith('[t0]'));
+    const push = (rise: string, fall: string) =>
+      `min(clip((${rise})/0.250,0,1)*clip((${rise})/0.250,0,1)*(3-2*clip((${rise})/0.250,0,1)),` +
+      `1-clip((${fall})/0.550,0,1)*clip((${fall})/0.550,0,1)*(3-2*clip((${fall})/0.550,0,1)))`;
+    const z = `1+0.120*(max(${push('t-1.000', 't-2.550')},${push('t+1.000', 't-0.550')}))`;
+    const [w, h] = [`2*trunc(1012*(${z})/2)`, `2*trunc(1080*(${z})/2)`];
+    expect(top).toBe(
+      `[t0]crop=1012:1080:454:0,scale=w='${w}':h='${h}':eval=frame,` +
+        `crop=1012:1080:'(${w}-1012)/2':'(${h}-1080)/2',scale=1080:1152[tt0]`,
     );
   });
 

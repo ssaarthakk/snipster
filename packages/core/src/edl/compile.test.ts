@@ -70,6 +70,13 @@ describe('compileIntent', () => {
     expect(edl.pieces.map((p) => p.zoom).slice(0, 3)).toEqual([1, 1.1, 1]);
   });
 
+  it('does not alternate the punch-in in an action Short', () => {
+    const action = input(intent());
+    const edl = compileIntent({ ...action, frame: { ...action.frame, gameFirst: true } });
+    expect(edl.action).toBe(true);
+    expect(edl.pieces.every((p) => p.zoom === 1)).toBe(true);
+  });
+
   it('does render at 60 fps and cut on its frames when the source is 60 fps', () => {
     const sixty = input(intent());
     const edl = compileIntent({ ...sixty, frame: { ...sixty.frame, fps: 60 } });

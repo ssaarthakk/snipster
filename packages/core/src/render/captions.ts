@@ -1,7 +1,8 @@
 // Burned-in captions as an ASS script (product-plan §6 S9). The user chose a clean style: 2–3
 // words per line in natural case, white with a thin outline, only the spoken word in yellow, no
-// bounce; title text on top for the first seconds only when the design gave one. Pure; ffmpeg's
-// `ass` filter renders it with the bundled font.
+// bounce; title text on top for the first seconds only when the design gave one. Action Shorts
+// (edl.action) pop instead: uppercase, and the spoken word grows from 90% to 108% in 110 ms
+// (Phase 13k, from openshorts). Pure; ffmpeg's `ass` filter renders it with the bundled font.
 import type { CaptionWord, RenderEdl } from '@snipster/shared';
 
 export const CAPTION_FONT = 'Montserrat ExtraBold';
@@ -11,6 +12,8 @@ const HOOK_S = 3;
 const HOLD_S = 0.15;
 // ASS colours are &HAABBGGRR.
 const SPOKEN = '&H0000D4FF&';
+// \t times count from the event's start, and each spoken word is its own event, so every word pops.
+const POP = '\\fscx90\\fscy90\\t(0,110,\\fscx108\\fscy108)';
 
 const HEADER = `[Script Info]
 ScriptType: v4.00+
@@ -55,10 +58,15 @@ export function captionLines(words: readonly CaptionWord[]): CaptionWord[][] {
   return lines;
 }
 
-const lineText = (line: readonly CaptionWord[], spoken: number) =>
-  line
-    .map((w, i) => (i === spoken ? `{\\c${SPOKEN}}${clean(w.text)}{\\r}` : clean(w.text)))
+function lineText(line: readonly CaptionWord[], spoken: number, action: boolean): string {
+  const tag = `\\c${SPOKEN}${action ? POP : ''}`;
+  return line
+    .map((w, i) => {
+      const text = action ? clean(w.text).toUpperCase() : clean(w.text);
+      return i === spoken ? `{${tag}}${text}{\\r}` : text;
+    })
     .join(' ');
+}
 
 const dialogue = (start: number, end: number, style: string, text: string) =>
   `Dialogue: 0,${assTime(start)},${assTime(end)},${style},,0,0,0,,${text}`;
@@ -91,7 +99,7 @@ export function buildAss(edl: RenderEdl): string {
       // A line holds briefly after its last word, but never overlaps the next line.
       const next = line[i + 1]?.start ?? lines[l + 1]?.[0]?.start ?? Number.POSITIVE_INFINITY;
       const end = Math.min(next, line[i + 1] ? next : word.end + HOLD_S);
-      const text = `{\\an5\\pos(540,${yAt(word.start)})}${lineText(line, i)}`;
+      const text = `{\\an5\\pos(540,${yAt(word.start)})}${lineText(line, i, edl.action)}`;
       return dialogue(word.start, end, 'Caption', text);
     }),
   );

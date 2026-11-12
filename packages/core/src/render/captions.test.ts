@@ -13,6 +13,7 @@ const word = (text: string, start: number, extra: Partial<CaptionWord> = {}): Ca
 const edl = (captions: CaptionWord[], captionY = 1340): RenderEdl => ({
   source: { width: 1920, height: 1080 },
   fps: 30,
+  action: false,
   inputs: [{ srcStart: 0, srcEnd: 20 }],
   pieces: [
     {
@@ -85,6 +86,20 @@ describe('buildAss', () => {
 
   it('places captions at the height that keeps them off the faces of the layout', () => {
     expect(buildAss(edl([word('hi', 0, { lineStart: true })], 960))).toContain('\\pos(540,960)');
+  });
+
+  it('pops the spoken word of an action Short and writes its captions in uppercase', () => {
+    const action = {
+      ...edl([word('you', 1, { lineStart: true }), word('lied', 1.3)]),
+      action: true,
+    };
+    expect(buildAss(action)).toContain(
+      '{\\an5\\pos(540,1340)}{\\c&H0000D4FF&\\fscx90\\fscy90\\t(0,110,\\fscx108\\fscy108)}YOU{\\r} LIED',
+    );
+  });
+
+  it('keeps the clean style on talking Shorts', () => {
+    expect(ass).not.toContain('\\fscx');
   });
 
   it('uses the bundled font', () => {

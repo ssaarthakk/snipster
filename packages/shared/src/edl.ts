@@ -124,6 +124,9 @@ const PieceSchema = z.object({
   // stream only: the content crop's x (crops[0]) follows the action, linear between these keys in
   // piece time (render/graph.ts). Without it the crop stays where crops[0] puts it.
   pan: z.array(PanKeySchema).optional(),
+  // stream only: the game panel pushes in on these beats (piece time; one before 0 began in the
+  // previous piece). Placed by code, not Claude (13j).
+  punch: z.array(z.number()).optional(),
   zoom: z.number(),
   // Where captions sit (output px from the top), away from the faces of this layout.
   captionY: z.number(),
@@ -145,6 +148,8 @@ export const RenderEdlSchema = z.object({
   source: z.object({ width: z.number(), height: z.number() }),
   // The output frame rate (outputFps). EDLs saved before it was stored were rendered at 30.
   fps: z.number().default(30),
+  // An action Short (edl/action.ts): game-first framing, punch-ins on its beats.
+  action: z.boolean().default(false),
   // One seek per intent range (hook and each segment); pieces are trims inside them.
   inputs: z.array(z.object({ srcStart: z.number(), srcEnd: z.number() })),
   pieces: z.array(PieceSchema),

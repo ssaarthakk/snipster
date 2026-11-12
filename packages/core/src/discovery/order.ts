@@ -2,6 +2,7 @@
 // try, most followers first; the others go by the views their Shorts got. Pure.
 // ponytail: greedy after one try, so one bad night can bury a creator; try weaker creators again now
 // and then (a bandit) if the Stats screen shows that happening.
+import { mean, median } from '../analysis/mean.ts';
 import type { FoundVideo } from './youtube.ts';
 
 export type Creator = {
@@ -15,14 +16,6 @@ export type Creator = {
 
 // Shorts with numbers before a creator's average counts; one job posts about 4.
 const MIN_SHORTS = 3;
-
-const mean = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length;
-
-function median(values: readonly number[]): number {
-  const sorted = values.toSorted((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? (sorted[mid] ?? 0) : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
-}
 
 const average = (c: Creator) => (c.views.length >= MIN_SHORTS ? mean(c.views) : null);
 
