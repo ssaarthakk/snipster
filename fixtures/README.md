@@ -10,4 +10,7 @@
   `youtube/analytics-*.json` (Phase 8): `analytics-video.json` has the same shape as a live
   Analytics answer recorded on 2026-10-03 (same column names and order); its numbers are invented.
   `analytics-forbidden.json` and `analytics-disabled.json` follow Google's documented error shape.
+- `kick/` (Phase 14): Kick's website API (`kick.com/api/v2/channels/<slug>`, `/videos`, `/clips`).
+  Field names and value types come from live answers recorded on 2026-11-12, trimmed; the values
+  are made up.
 - `golden/`: expected render outputs (durations, frame hashes). Human-managed; Claude must not edit.

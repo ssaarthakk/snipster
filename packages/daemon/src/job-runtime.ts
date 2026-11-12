@@ -6,22 +6,25 @@ import { join } from 'node:path';
 import {
   inWindow,
   jobIdFor,
+  kickVod,
+  kickVodClips,
   localZone,
   pipelineSteps,
   readSettings,
   runProcess,
   setJobStyleVersion,
+  twitchVodId,
   vodClips,
 } from '@snipster/core';
 import { CANCEL_STEP, type Job, type Settings, type Source } from '@snipster/shared';
 import { type Notify, raise, type WebDeps } from './alerts.ts';
 import { freeAllReady } from './cleanup.ts';
-import { twitchAuth } from './discovery.ts';
 import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
 import { learnCam } from './learn-cam.ts';
 import { jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
+import { twitchAuth } from './source-videos.ts';
 import { styleFor } from './style.ts';
 import { claudeLoginMessage, failedJobMessage } from './summary.ts';
 
@@ -45,10 +48,15 @@ function logTo(job: Job, publish: Notify['publish']) {
 
 type Run = { readonly settings: Settings; readonly signal: AbortSignal };
 
-// A Twitch VOD's clips, or none when no Twitch app is saved.
-const clipsOfVod = (deps: WebDeps) => async (vodId: string) => {
-  const auth = await twitchAuth(deps);
-  return auth ? vodClips(deps.http, auth, vodId) : [];
+// A Kick or Twitch VOD's clips; none for other links, or for Twitch when no Twitch app is saved.
+const clipsOfVod = (deps: WebDeps) => async (url: string) => {
+  const kick = kickVod(url);
+  if (kick) {
+    return kickVodClips(deps.http, kick);
+  }
+  const vodId = twitchVodId(url);
+  const auth = vodId ? await twitchAuth(deps) : null;
+  return vodId && auth ? vodClips(deps.http, auth, vodId) : [];
 };
 
 // The job's pipeline, with each step's start, end and progress reported to the app. Its processes

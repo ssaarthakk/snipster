@@ -72,6 +72,11 @@ export class TwitchError extends Error {
   override readonly name: string = 'TwitchError';
 }
 
+// A call to Kick's website API failed (unofficial: it can change or block us).
+export class KickError extends Error {
+  override readonly name: string = 'KickError';
+}
+
 // A job's video doesn't cover a span it needs, or a downloaded section couldn't be placed in time.
 export class MediaError extends Error {
   override readonly name: string = 'MediaError';

@@ -28,7 +28,9 @@ export function registerIpc(launch: Launch, jobsDir: () => string): DaemonCalls 
   });
   ipcMain.handle(CHANNELS.openExternal, async (_event, url: unknown) => {
     if (typeof url !== 'string' || !isAllowedExternal(url)) {
-      throw new Error('Snipster only opens Google sign-in, YouTube and the setup consoles');
+      throw new Error(
+        'Snipster only opens Google sign-in, YouTube, Twitch, Kick and the setup consoles',
+      );
     }
     await shell.openExternal(url);
   });

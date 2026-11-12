@@ -10,9 +10,9 @@ import {
   twitchGameId,
   twitchLogin,
 } from '@snipster/core';
-import { twitchAuth } from './discovery.ts';
 import { print } from './job-console.ts';
 import { dataDir } from './paths.ts';
+import { twitchAuth } from './source-videos.ts';
 
 const count = (n: number, width: number) => n.toLocaleString('en-US').padStart(width);
 

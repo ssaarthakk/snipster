@@ -1,7 +1,20 @@
 # Progress
 
 ## Current phase
-Phase 13 – GTA 6 launch: gaming moments and framing (plan: docs/plans/2026-11-09-phase-13-gta-launch.md). Started 2026-11-09. Features 13a–13m, built in order, one commit each. 13g–13l were added on 2026-11-12: ideas ported from openshorts (docs/plans/2026-11-12-openshorts-port.md), shipping as installer 1.7.0, with 1.6.0 as the fallback. 13m (an optional effects A/B test) comes after launch. Phase 14 (Kick + Instagram Reels, docs/plans/2026-11-12-phase-14-kick-instagram.md) starts when Phase 13 closes. Next: 13l (installer 1.7.0); install 1.7.0 on Nov 17–18 and run the launch-day checklist in the plan on Nov 19.
+Phase 14 – Kick source and Instagram Reels (plan: docs/plans/2026-11-12-phase-14-kick-instagram.md). Started 2026-11-12. Features 14a–14c, built in order, one commit each. Still open from Phase 13: install 1.7.0 on Nov 17–18 and run the launch-day checklist in docs/plans/2026-11-09-phase-13-gta-launch.md (13f plus 13l) on Nov 19. Next: 14b (Instagram account connect).
+
+**14a. Kick as a source (2026-11-12).** A `kick.com/<slug>` source is checked like Twitch, with `core/discovery/kick.ts` reading Kick's unofficial website API (`kick.com/api/v2/channels/<slug>`, `/videos`, `/clips`). Each answer is checked with Zod. No login or Kick app is needed. Plain `fetch` was not blocked by Cloudflare (tested live).
+- Kick's official OAuth API is not used: the VOD list's `is_live` already skips the stream still recording, so there are no Kick credentials and no Settings UI.
+- Clips: `vod_starts_at` is always 0, so a clip's offset is `created_at` − VOD `start_time` − `duration`. The step reads clips newest first, back to the VOD's start (at most 25 pages of 20), and matches them by `livestream_id`. A VOD that is gone from the recent list gets no clips. Live check on an xQc VOD: 86 clips, all inside the VOD. `clipsStep` now gives the VOD link to the daemon's reader, which picks Kick or Twitch.
+- Focus game: Kick clips carry Kick category ids, not Twitch ids, so Kick VODs match the focus game by title words only.
+- Download: yt-dlp `kick:vod` needs no change (1080p60 on a live VOD). A failed Kick download raises "Kick download failed … retry in a day or two": `runYtDlp` has already tried the newest build by then.
+- App: a Kick icon and `kick.com/<slug>` labels in Sources and Queue. Twitch and Kick channel links now open from Sources: `main/external.ts` did not allow them, so a click threw and nothing opened (a bug since Phase 7 for Twitch).
+- `daemon/discovery.ts` was at 298 lines: reading a source (logins, videos, followers per platform) moved to `daemon/source-videos.ts`, and the tick stays.
+- Not checked yet: one real Kick VOD through a whole job (`pnpm snip inspect`).
+
+**Phase 13 closed (2026-11-12).** 13m (the B&W freeze A/B test) was skipped by the user. Phase 14 starts.
+
+**13l. Installer 1.7.0 (2026-11-12).** Version 1.7.0; `pnpm check` green; `packages/app/dist-installer/Snipster Setup 1.7.0.exe` built. `Snipster Setup 1.6.0.exe` stays next to it as the fallback. Not done yet: installing it over 1.5.0 (Nov 17–18), and the Nov 19 checklist, which now also checks the pans and zooms on the first GTA action Shorts in Review and that the output is 60 fps.
 
 **13k. Caption pop on action Shorts (2026-11-12).** When `edl.action` is true, `render/captions.ts` writes caption text in uppercase, and the spoken word gets `\fscx90\fscy90\t(0,110,\fscx108\fscy108)` with the yellow. Each spoken word is its own ASS event, so every word pops. Talking Shorts keep the clean style. The font stays Montserrat ExtraBold. Render version 24. Not checked yet: how the pop looks on a real GTA action Short in Review (launch day, with 1.7.0).
 

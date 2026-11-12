@@ -1,7 +1,7 @@
 // The daemon's own alerts (product-plan §10 Notifications): a daily summary in the evening, a job
 // that failed, and a drive running out of space. The texts are pure; the ticks raise them.
 import { statfs } from 'node:fs/promises';
-import { CLAUDE_LOGIN, inWindow, lastAlertAt, listPosts, localDate } from '@snipster/core';
+import { CLAUDE_LOGIN, inWindow, kickVod, lastAlertAt, listPosts, localDate } from '@snipster/core';
 import type { Job, Post } from '@snipster/shared';
 import { type Notify, raise } from './alerts.ts';
 import { gatherShorts } from './posting-data.ts';
@@ -35,9 +35,16 @@ export function summaryText({ posts, held, now }: Summary): string {
   return lines.join(' ');
 }
 
+// A failed download already updated yt-dlp and tried again (core/ytdlp.ts), and Kick breaks its
+// extractor often (yt-dlp #14444, #17917): only a new yt-dlp release fixes it.
 export function failedJobMessage(job: Job): string {
-  const failed = Object.values(job.stepStates).find((s) => s.status === 'failed' && s.error);
-  return `Clipping ${job.url} failed: ${failed?.error ?? 'unknown error'}. Retry it from Queue.`;
+  const [step, failed] =
+    Object.entries(job.stepStates).find(([, s]) => s.status === 'failed' && s.error) ?? [];
+  const error = failed?.error ?? 'unknown error';
+  if (kickVod(job.url) && step?.startsWith('fetch')) {
+    return `Kick download failed (${error}). yt-dlp’s Kick support breaks often and Snipster already tried its newest build: retry from Queue in a day or two, once yt-dlp ships a fix.`;
+  }
+  return `Clipping ${job.url} failed: ${error}. Retry it from Queue.`;
 }
 
 // A job waiting because Claude Code is logged out (not the usage limit): it retries every 30 min,

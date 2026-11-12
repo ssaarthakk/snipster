@@ -8,7 +8,7 @@ import {
   type StepProgress,
 } from '@snipster/shared';
 import { useEffect, useRef, useState } from 'react';
-import { Icon, type IconName } from '../../components/icons.tsx';
+import { Icon, type IconName, platformIcon } from '../../components/icons.tsx';
 import { Avatar } from '../../components/states.tsx';
 import { Badge, Bar, Button } from '../../components/ui.tsx';
 import type { Tone } from '../../lib/alerts.ts';
@@ -28,8 +28,6 @@ const STATUS: Record<Job['status'], readonly [string, Tone, IconName]> = {
   failed: ['Failed', 'bad', 'xc'],
   waiting_for_quota: ['Waiting for a limit to reset', 'warn', 'clock'],
 };
-
-const platform = (url: string): IconName => (/youtu/.test(url) ? 'youtube' : 'twitch');
 
 function JobTitle({
   job,
@@ -53,7 +51,7 @@ function JobTitle({
         </Badge>
       </div>
       <div className="mt-0.5 flex items-center gap-3 text-[13px] text-fg3">
-        <Icon name={platform(job.url)} className="size-3.5" />
+        <Icon name={platformIcon(job.url)} className="size-3.5" />
         {log?.durationS != null && <span>{formatDuration(log.durationS)} stream</span>}
         <span>
           Added {dayLabel(job.createdAt, now)} {timeOf(job.createdAt)}

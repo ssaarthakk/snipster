@@ -1,7 +1,7 @@
 # Phase 14 – Kick source and Instagram Reels
 
 ## Context
-This phase starts after Phase 13 closes (the GTA 6 launch and 13m). Then the "Current phase" line in
+This phase starts after Phase 13 closes (13m was skipped). Then the "Current phase" line in
 `docs/PROGRESS.md` points to this plan. The user chose this expansion on 2026-11-12:
 - Kick as a second streaming source.
 - Instagram Reels as a second place to post.
@@ -11,7 +11,9 @@ Research and sources: `docs/plans/2026-11-12-expansion-research.md`.
 
 ## Features (built in order; each ends with `pnpm check` green and its own commit)
 
-### [ ] 14a. Kick as a source
+### [x] 14a. Kick as a source
+<!-- Built 2026-11-12. Kick's official API was not needed: the website API's VOD list has `is_live`.
+Clips have no VOD offset (`vod_starts_at` is always 0), so they are placed from `created_at`. -->
 - New source kind for `kick.com/<slug>`.
 - **Live status:** Kick's official API (docs.kick.com, free OAuth app token) says whether the channel
   is live. Wait until the stream ends, like Twitch.

@@ -1,0 +1,54 @@
+[
+  {
+    "id": 137400000,
+    "channel_id": 668,
+    "created_at": "2026-11-12 18:00:05",
+    "session_title": "Live now",
+    "is_live": true,
+    "start_time": "2026-11-12 18:00:00",
+    "duration": 0,
+    "language": "English",
+    "views": 0,
+    "video": { "id": 133100000, "live_stream_id": 137400000, "uuid": "11111111-1111-4111-8111-111111111111", "is_private": false, "status": "public" },
+    "categories": [{ "id": 8, "name": "Grand Theft Auto V (GTA)", "slug": "grand-theft-auto-v" }]
+  },
+  {
+    "id": 137303641,
+    "channel_id": 668,
+    "created_at": "2026-11-11 21:55:26",
+    "session_title": "GTA RP all day",
+    "is_live": false,
+    "start_time": "2026-11-11 21:55:21",
+    "duration": 34165000,
+    "language": "English",
+    "views": 54933,
+    "video": { "id": 133001701, "live_stream_id": 137303641, "uuid": "903f5775-8dd3-47b2-bcfb-d2d018e677d7", "is_private": false, "status": "public" },
+    "categories": [{ "id": 8, "name": "Grand Theft Auto V (GTA)", "slug": "grand-theft-auto-v" }]
+  },
+  {
+    "id": 137300000,
+    "channel_id": 668,
+    "created_at": "2026-11-11 20:00:04",
+    "session_title": "Quick test stream",
+    "is_live": false,
+    "start_time": "2026-11-11 20:00:00",
+    "duration": 600000,
+    "language": "English",
+    "views": 120,
+    "video": { "id": 133000000, "live_stream_id": 137300000, "uuid": "22222222-2222-4222-8222-222222222222", "is_private": false, "status": "public" },
+    "categories": []
+  },
+  {
+    "id": 136000000,
+    "channel_id": 668,
+    "created_at": "2026-11-02 21:28:38",
+    "session_title": "Old stream",
+    "is_live": false,
+    "start_time": "2026-11-02 21:28:33",
+    "duration": 44840000,
+    "language": "English",
+    "views": 80000,
+    "video": { "id": 132000000, "live_stream_id": 136000000, "uuid": "025962f7-7936-47e4-878c-eca630ab516f", "is_private": false, "status": "public" },
+    "categories": []
+  }
+]

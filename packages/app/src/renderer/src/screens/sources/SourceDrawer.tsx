@@ -49,7 +49,7 @@ function ChannelField({
             onChange={(e) => update({ channelUrl: e.target.value })}
           />
           <p className="mt-1.5 text-[12px] text-fg3">
-            Twitch or YouTube. Snipster checks it for new streams.
+            Twitch, Kick or YouTube. Snipster checks it for new streams.
           </p>
         </>
       )}

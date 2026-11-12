@@ -191,6 +191,12 @@ const PATHS = {
       <path d="M11 7v4M15 7v4" />
     </>
   ),
+  kick: (
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+      <path d="M9 7.5v9M9 12l5-4.5M9 12l5 4.5" />
+    </>
+  ),
   keyboard: (
     <>
       <rect x="2.5" y="6" width="19" height="12" rx="2" />
@@ -261,6 +267,10 @@ const PATHS = {
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;
+
+// The site a stream or channel link is on.
+export const platformIcon = (url: string): IconName =>
+  /youtu/.test(url) ? 'youtube' : /kick\.com/.test(url) ? 'kick' : 'twitch';
 
 export function Icon({
   name,

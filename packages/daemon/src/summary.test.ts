@@ -59,6 +59,21 @@ describe('failedJobMessage', () => {
       'Clipping https://www.twitch.tv/videos/1 failed: diarize: no token. Retry it from Queue.',
     );
   });
+
+  it('says a failed Kick download is yt-dlp’s Kick support, which breaks often', () => {
+    const job: Job = {
+      id: 'j1',
+      url: 'https://kick.com/streamer/videos/903f5775-8dd3-47b2-bcfb-d2d018e677d7',
+      sourceId: 's',
+      status: 'failed',
+      freedAt: null,
+      createdAt: 't',
+      stepStates: { 'fetch-audio': { status: 'failed', error: 'HTTP 403', updatedAt: 't' } },
+    };
+    expect(failedJobMessage(job)).toBe(
+      'Kick download failed (HTTP 403). yt-dlp’s Kick support breaks often and Snipster already tried its newest build: retry from Queue in a day or two, once yt-dlp ships a fix.',
+    );
+  });
 });
 
 describe('lowDiskMessage', () => {

@@ -1,20 +1,21 @@
 // The sources table: name, channel, niche, cam box, the Allowed switch, edit and delete.
 import type { Source } from '@snipster/shared';
 import { Toggle } from '../../components/controls.tsx';
-import { Icon } from '../../components/icons.tsx';
+import { Icon, platformIcon } from '../../components/icons.tsx';
 import { Avatar } from '../../components/states.tsx';
 import { Button } from '../../components/ui.tsx';
 
 const COLUMNS = 'grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_90px_130px_48px_76px]';
 
-// "twitch.tv/caseoh_" or "@IShowSpeed".
+// "twitch.tv/caseoh_", "kick.com/xqc" or "@IShowSpeed".
 function shortLink(url: string): string {
   const parsed = URL.parse(url);
   if (!parsed) {
     return url;
   }
   const path = parsed.pathname.replace(/\/$/, '');
-  return parsed.hostname.includes('youtube') ? path.slice(1) : `twitch.tv${path}`;
+  const host = parsed.hostname.replace(/^www\./, '');
+  return host.includes('youtube') ? path.slice(1) : `${host}${path}`;
 }
 
 function CamStatus({ source, onEdit }: { readonly source: Source; readonly onEdit: () => void }) {
@@ -63,7 +64,7 @@ function SourceRow({ source, actions }: { readonly source: Source; readonly acti
           onClick={() => void window.api.openExternal(url)}
           className="inline-flex min-w-0 items-center gap-1.5 text-left text-[13px] text-fg2 hover:text-fg"
         >
-          <Icon name={/youtu/.test(url) ? 'youtube' : 'twitch'} className="size-3.5" />
+          <Icon name={platformIcon(url)} className="size-3.5" />
           <span className="truncate">{shortLink(url)}</span>
         </button>
       ) : (

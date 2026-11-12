@@ -20,8 +20,14 @@ import { DEFAULT_SETTINGS, type FocusGame } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 import { discoveryTick } from './discovery.ts';
 
-// Twitch (token, users, followers, videos, streams) and YouTube (token, feed, channels, videos).
+// Kick (channel, videos), Twitch (token, users, followers, videos, streams) and YouTube (token,
+// feed, channels, videos).
 const routes: [(r: Request) => boolean, () => Response][] = [
+  [
+    (r) => r.url.host === 'kick.com' && r.url.pathname.endsWith('/videos'),
+    () => jsonFixture('kick/videos.json'),
+  ],
+  [(r) => r.url.host === 'kick.com', () => jsonFixture('kick/channel.json')],
   [(r) => r.url.host === 'id.twitch.tv', () => jsonFixture('twitch/token.json')],
   [(r) => r.url.pathname.endsWith('/helix/users'), () => jsonFixture('twitch/users.json')],
   [(r) => r.url.pathname.endsWith('/followers'), () => jsonFixture('twitch/followers.json')],
@@ -152,6 +158,22 @@ describe('discoveryTick', () => {
     await discoveryTick(deps);
     expect(jobForUrl(db, 'https://www.youtube.com/watch?v=finished001')?.sourceId).toBe(source.id);
     expect(sourceExternalId(db, source.id)).toBe('UCtestStreamers0000000000');
+  });
+
+  it('queues a finished Kick VOD with no app or login', async () => {
+    const { db, deps } = setup({ twitchApp: false });
+    const kick = saveSource(db, {
+      name: 'Streamer',
+      channelUrl: 'https://kick.com/streamer',
+      niche: 'streamers',
+      allowed: true,
+      post: true,
+      cam: null,
+    });
+    await discoveryTick({ ...deps, now: () => new Date('2026-11-12T12:00:00Z') });
+    const url = 'https://kick.com/streamer/videos/903f5775-8dd3-47b2-bcfb-d2d018e677d7';
+    expect(listJobs(db).map((j) => j.url)).toEqual([url]);
+    expect(jobForUrl(db, url)?.sourceId).toBe(kick.id);
   });
 
   it('asks you to connect a YouTube channel before it can read YouTube sources', async () => {

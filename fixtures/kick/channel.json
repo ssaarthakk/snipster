@@ -1,0 +1,11 @@
+{
+  "id": 668,
+  "user_id": 676,
+  "slug": "streamer",
+  "is_banned": false,
+  "vod_enabled": true,
+  "followers_count": "1568170",
+  "livestream": null,
+  "verified": true,
+  "user": { "id": 676, "username": "streamer" }
+}

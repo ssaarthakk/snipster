@@ -88,7 +88,7 @@ function useClip(onDone: () => void) {
   const toast = useToast();
   return async (url: string, source: Source | undefined): Promise<string | null> => {
     if (!LINK.test(url.trim())) {
-      return 'Paste a Twitch or YouTube link.';
+      return 'Paste a Twitch, Kick or YouTube link.';
     }
     if (!source) {
       return 'Add an allowed source first (Sources).';

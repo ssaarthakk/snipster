@@ -1,57 +1,32 @@
-// Autonomous mode (product-plan §10 Sources): every few hours (Settings), each allowed source is
-// checked for new finished streams; each becomes a job found automatically, which runs in the
-// nightly window. Streams of the focus game go first, then those most likely to get views
-// (core/discovery/order.ts).
-// Sources that are not allowed are never checked, no exceptions.
+// Autonomous mode (product-plan §10 Sources): every few hours (Settings), each allowed source
+// (YouTube, Twitch, Kick) is checked for new finished streams; each becomes an automatic job that
+// runs in the nightly window. Focus-game streams go first, then those likeliest to get views
+// (core/discovery/order.ts). Sources that are not allowed are never checked, no exceptions.
 import { randomUUID } from 'node:crypto';
 import {
-  accessToken,
   type Creator,
-  channelToken,
   type Focus,
   type FoundStream,
   type FoundVideo,
-  finishedVideos,
-  finishedVods,
   type Http,
   insertJob,
   inWindow,
   isFocus,
   jobForUrl,
-  listChannels,
   listJobs,
   listPostStats,
   listPosts,
   listSources,
   orderFound,
-  pacificDay,
   pendingAutoJobs,
-  readSecret,
   readSettings,
-  recordQuota,
-  resolveChannelId,
-  setSourceExternalId,
-  sourceExternalId,
-  type TwitchAuth,
-  twitchFollowers,
   twitchGameId,
-  twitchLogin,
-  twitchToken,
-  twitchUserId,
   twitchVodId,
   vodClips,
-  youtubeSubscribers,
 } from '@snipster/core';
-import {
-  type FocusGame,
-  GoogleClientSchema,
-  type Source,
-  TwitchClientSchema,
-} from '@snipster/shared';
-import { type Notify, raise, type WebDeps } from './alerts.ts';
-
-// Streams older than this are left alone (a new source doesn't clip its whole back catalog).
-const LOOKBACK_MS = 3 * 24 * 60 * 60_000;
+import type { FocusGame, Source } from '@snipster/shared';
+import { type Notify, raise } from './alerts.ts';
+import { findVideos, followersOf, type Logins, logins } from './source-videos.ts';
 
 export type DiscoveryDeps = Notify & {
   readonly http: Http;
@@ -59,114 +34,6 @@ export type DiscoveryDeps = Notify & {
   // The nightly window's time zone (the PC's own in production).
   readonly tz: string;
 };
-
-type Logins = { youtube: () => Promise<string | null>; twitch: () => Promise<TwitchAuth | null> };
-
-// Twitch is read with the app saved in Channels (client credentials); null when there is none.
-export async function twitchAuth(deps: Pick<WebDeps, 'db' | 'http'>): Promise<TwitchAuth | null> {
-  const client = readSecret(deps.db, 'twitch', TwitchClientSchema);
-  return client ? { clientId: client.clientId, token: await twitchToken(deps.http, client) } : null;
-}
-
-// YouTube is read with a connected channel's login (videos.list needs one); Twitch with the app.
-function logins(deps: DiscoveryDeps): Logins {
-  let youtube: Promise<string | null> | undefined;
-  let twitch: Promise<TwitchAuth | null> | undefined;
-  const readYouTube = async () => {
-    const client = readSecret(deps.db, 'google', GoogleClientSchema);
-    const channel = listChannels(deps.db).find((c) => c.status === 'connected');
-    const refresh = channel ? channelToken(deps.db, channel.niche) : null;
-    return client && refresh ? accessToken(deps.http, client, refresh) : null;
-  };
-  return {
-    youtube: () => (youtube ??= readYouTube()),
-    twitch: () => (twitch ??= twitchAuth(deps)),
-  };
-}
-
-// The source's channel or user id: looked up once from its link, then kept.
-async function externalId(
-  deps: DiscoveryDeps,
-  source: Source,
-  resolve: () => Promise<string>,
-): Promise<string> {
-  const known = sourceExternalId(deps.db, source.id);
-  if (known) {
-    return known;
-  }
-  const id = await resolve();
-  setSourceExternalId(deps.db, source.id, id);
-  return id;
-}
-
-const spend = (deps: DiscoveryDeps, units: number) =>
-  recordQuota(deps.db, pacificDay(deps.now()), { uploads: 0, units });
-
-async function twitchVideos(deps: DiscoveryDeps, source: Source, auth: TwitchAuth, since: Date) {
-  const login = twitchLogin(source.channelUrl ?? '');
-  if (!login) {
-    throw new Error(`${source.channelUrl} is not a Twitch channel link`);
-  }
-  const userId = await externalId(deps, source, () => twitchUserId(deps.http, auth, login));
-  return finishedVods(deps.http, auth, { userId, since });
-}
-
-async function youtubeVideos(deps: DiscoveryDeps, source: Source, token: string, since: Date) {
-  const channelId = await externalId(deps, source, async () => {
-    const { id, units } = await resolveChannelId(deps.http, token, source.channelUrl ?? '');
-    spend(deps, units);
-    return id;
-  });
-  const { videos, units } = await finishedVideos(deps.http, token, { channelId, since });
-  spend(deps, units);
-  return videos;
-}
-
-async function findVideos(
-  deps: DiscoveryDeps,
-  source: Source,
-  login: Logins,
-): Promise<FoundVideo[]> {
-  const since = new Date(deps.now().getTime() - LOOKBACK_MS);
-  if (source.channelUrl?.includes('twitch.tv')) {
-    const auth = await login.twitch();
-    if (!auth) {
-      raise(
-        deps,
-        'discovery',
-        'Add the Twitch app in Channels so Snipster can find new Twitch VODs.',
-      );
-      return [];
-    }
-    return twitchVideos(deps, source, auth, since);
-  }
-  const token = await login.youtube();
-  if (!token) {
-    raise(
-      deps,
-      'discovery',
-      'Connect a YouTube channel first: Snipster reads YouTube sources with its login.',
-    );
-    return [];
-  }
-  return youtubeVideos(deps, source, token, since);
-}
-
-// Looked up after the source's videos, so its id is known and its login works.
-async function followersOf(deps: DiscoveryDeps, source: Source, login: Logins): Promise<number> {
-  const id = sourceExternalId(deps.db, source.id) ?? '';
-  if (source.channelUrl?.includes('twitch.tv')) {
-    const auth = await login.twitch();
-    return auth ? twitchFollowers(deps.http, auth, id) : 0;
-  }
-  const token = await login.youtube();
-  if (!token) {
-    return 0;
-  }
-  const { subscribers, units } = await youtubeSubscribers(deps.http, token, id);
-  spend(deps, units);
-  return subscribers;
-}
 
 // The focus game's Twitch id, looked up once per check.
 async function focusOf(deps: DiscoveryDeps, login: Logins, game: FocusGame): Promise<Focus> {

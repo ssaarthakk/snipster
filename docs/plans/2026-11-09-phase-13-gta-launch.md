@@ -218,7 +218,7 @@ Source for exact constants: https://github.com/mutonby/openshorts. Port from the
 - Depends on `edl.action` from 13j. If 13j is cut, add that field here instead.
 - **Test:** `captions.test.ts` for both styles.
 
-### [ ] 13l. Installer 1.7.0
+### [x] 13l. Installer 1.7.0
 - Bump the version and build. Keep `Snipster Setup 1.6.0.exe` as the fallback.
 - Install 1.7.0 instead of 1.6.0 (13f's install step, Nov 17–18). The Nov 19 checklist adds:
   - check pans and zooms on the first GTA action Shorts in Review;
@@ -226,7 +226,7 @@ Source for exact constants: https://github.com/mutonby/openshorts. Port from the
 
 <!-- 13m was added on 2026-11-12 as an optional test after launch. No research shows flashes or B&W
 help retention; moderate visual change does (docs/plans/2026-11-12-expansion-research.md). -->
-### [ ] 13m. Optional effects A/B test (after Nov 19)
+### [x] 13m. Optional effects A/B test (skipped 2026-11-12 by the user)
 - One effect only: a 0.4 s B&W freeze on the payoff word of action Shorts.
 - A pure picker in `core/edl`: a stable hash of jobId+nn puts half of the action Shorts in the effect
   arm. The arm is saved on the post.

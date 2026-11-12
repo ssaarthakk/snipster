@@ -47,6 +47,13 @@ export {
   setActiveStyle,
 } from './db/styles.ts';
 export { type Focus, isFocus } from './discovery/focus.ts';
+export {
+  finishedKickVods,
+  kickFollowers,
+  kickSlug,
+  kickVod,
+  kickVodClips,
+} from './discovery/kick.ts';
 export { type Creator, type FoundStream, orderFound } from './discovery/order.ts';
 export {
   finishedVods,
