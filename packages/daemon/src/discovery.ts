@@ -35,8 +35,11 @@ export type DiscoveryDeps = Notify & {
   readonly tz: string;
 };
 
+// `only`: other games' streams are dropped, once a focus game is set.
+type FocusRule = Focus & { readonly only: boolean };
+
 // The focus game's Twitch id, looked up once per check.
-async function focusOf(deps: DiscoveryDeps, login: Logins, game: FocusGame): Promise<Focus> {
+async function focusOf(deps: DiscoveryDeps, login: Logins, game: FocusGame): Promise<FocusRule> {
   const auth = game.twitchName ? await login.twitch() : null;
   const gameId = auth ? await twitchGameId(deps.http, auth, game.twitchName) : null;
   if (auth && !gameId) {
@@ -46,14 +49,15 @@ async function focusOf(deps: DiscoveryDeps, login: Logins, game: FocusGame): Pro
       `Twitch has no game named "${game.twitchName}". Check the focus game in Settings › Automation.`,
     );
   }
-  return { titleWords: game.titleWords, gameId };
+  const only = game.only && Boolean(game.twitchName || game.titleWords.length);
+  return { titleWords: game.titleWords, gameId, only };
 }
 
 // A Twitch VOD's clips say which game chat saw; they're read only while a focus game is set.
 async function withFocus(
   deps: DiscoveryDeps,
   videos: readonly FoundVideo[],
-  focus: Focus,
+  focus: FocusRule,
   login: Logins,
 ): Promise<FoundStream[]> {
   const marked: FoundStream[] = [];
@@ -61,7 +65,10 @@ async function withFocus(
     const vodId = twitchVodId(video.url);
     const auth = focus.gameId && vodId ? await login.twitch() : null;
     const clips = auth && vodId ? await vodClips(deps.http, auth, vodId) : [];
-    marked.push({ ...video, focus: isFocus(video.title, clips, focus) });
+    const inFocus = isFocus(video.title, clips, focus);
+    if (inFocus || !focus.only) {
+      marked.push({ ...video, focus: inFocus });
+    }
   }
   return marked;
 }

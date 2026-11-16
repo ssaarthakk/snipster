@@ -213,12 +213,11 @@ export function Sidebar({
       <div className="flex h-[52px] shrink-0 items-center gap-2.5 px-4 max-[1100px]:justify-center max-[1100px]:px-0">
         <span className="app-icon inline-flex size-[26px] shrink-0 items-center justify-center rounded-[7px]">
           <svg className="size-4" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M24 8H40Q44 8 44 12V25L20 35V12Q20 8 24 8Z" fill="#fff" />
+            <path d="M24 8H40Q44 8 44 12V25L20 35V12Q20 8 24 8Z" fill="#d4ff3f" />
             <path
               d="M20 41 44 31V52Q44 56 40 56H24Q20 56 20 52Z"
               transform="translate(3 2)"
-              fill="#fff"
-              opacity=".5"
+              fill="#8e8e93"
             />
           </svg>
         </span>

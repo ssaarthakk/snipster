@@ -1,7 +1,14 @@
 # Progress
 
 ## Current phase
-Phase 14 – Kick source and Instagram Reels (plan: docs/plans/2026-11-12-phase-14-kick-instagram.md). Started 2026-11-12. Features 14a–14c, built in order, one commit each. Still open from Phase 13: install 1.7.0 on Nov 17–18 and run the launch-day checklist in docs/plans/2026-11-09-phase-13-gta-launch.md (13f plus 13l) on Nov 19. Next: 14b (Instagram account connect).
+Phase 15 – GTA-only channel, chat spikes, live clipping (plan: docs/plans/2026-11-16-phase-15-gta-live.md). Planned 2026-11-16; 15a and 15b before Nov 18 (installer 1.7.2), 15c and 15d after launch. Still open from Phase 13: 1.7.1 is installed (checked 2026-11-16); run the launch-day checklist in docs/plans/2026-11-09-phase-13-gta-launch.md (13f plus 13l) on Nov 19. Next: 15b (probes first).
+
+**15a. GTA only, and game content is never a failure (2026-11-16).** `FocusGame.only` (default false; Settings › Automation › "Only this game"): discovery drops streams that aren't focus streams before ordering, in `daemon/discovery.ts` `withFocus`. It is ignored while no focus game is set, so an empty focus game never empties the queue. A Twitch name Twitch doesn't know still raises its alert, and with `only` on nothing but title-word matches is queued.
+- `judge-system.md` and `review-system.md` say in-game violence, gore and story spoilers are normal content, never a failure. The output schemas didn't change, so the fixtures stay. The eval was not run (a one-line, permissive gate change; about 2 h per VOD).
+- `discovery.test.ts` was over 300 lines: its setup moved to `discovery-test-kit.ts` and the order and focus tests to `discovery-order.test.ts`.
+- Installer: version 1.7.2 (from 1.7.1, whose bump and sidebar icon colour were never committed); `packages/app/dist-installer/Snipster Setup 1.7.2.exe` built. Not done yet: installing 1.7.2, turning "Only this game" on, and checking Queue shows only GTA VODs.
+
+**Phase 14 paused (2026-11-16).** Only 14a was built. 14b and 14c (Instagram) were deferred by the user on 2026-11-14 (plan: docs/plans/2026-11-12-phase-14-kick-instagram.md).
 
 **14a. Kick as a source (2026-11-12).** A `kick.com/<slug>` source is checked like Twitch, with `core/discovery/kick.ts` reading Kick's unofficial website API (`kick.com/api/v2/channels/<slug>`, `/videos`, `/clips`). Each answer is checked with Zod. No login or Kick app is needed. Plain `fetch` was not blocked by Cloudflare (tested live).
 - Kick's official OAuth API is not used: the VOD list's `is_live` already skips the stream still recording, so there are no Kick credentials and no Settings UI.

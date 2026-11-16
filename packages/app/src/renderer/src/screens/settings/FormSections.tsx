@@ -55,27 +55,35 @@ function FocusGame({
   const focus = autonomy.focusGame;
   const change = (part: Partial<typeof focus>) => set({ focusGame: { ...focus, ...part } });
   return (
-    <Row
-      label="Focus game"
-      hint="Streams of this game are clipped before all others. Twitch name, then title words, comma-separated. Empty: off."
-    >
-      <div className="flex items-center gap-2">
-        <input
-          aria-label="Twitch game name"
-          placeholder="Grand Theft Auto VI"
-          className="field !w-[180px]"
-          value={focus.twitchName}
-          onChange={(e) => change({ twitchName: e.target.value })}
-        />
-        <input
-          aria-label="Title words"
-          placeholder="gta 6, gta vi"
-          className="field !w-[180px]"
-          value={focus.titleWords.join(',')}
-          onChange={(e) => change({ titleWords: e.target.value.split(',') })}
-        />
-      </div>
-    </Row>
+    <>
+      <Row
+        label="Focus game"
+        hint="Streams of this game are clipped before all others. Twitch name, then title words, comma-separated. Empty: off."
+      >
+        <div className="flex items-center gap-2">
+          <input
+            aria-label="Twitch game name"
+            placeholder="Grand Theft Auto VI"
+            className="field !w-[180px]"
+            value={focus.twitchName}
+            onChange={(e) => change({ twitchName: e.target.value })}
+          />
+          <input
+            aria-label="Title words"
+            placeholder="gta 6, gta vi"
+            className="field !w-[180px]"
+            value={focus.titleWords.join(',')}
+            onChange={(e) => change({ titleWords: e.target.value.split(',') })}
+          />
+        </div>
+      </Row>
+      <Row
+        label="Only this game"
+        hint="Streams of other games are never clipped. Off while no focus game is set."
+      >
+        <Toggle on={focus.only} label="Only this game" onChange={(only) => change({ only })} />
+      </Row>
+    </>
   );
 }
 

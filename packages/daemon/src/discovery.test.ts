@@ -1,114 +1,18 @@
 import {
-  insertJob,
-  insertPost,
   jobForUrl,
   listAlerts,
   listJobs,
   nextPendingJob,
-  openDb,
+  type openDb,
   saveChannel,
-  savePostStats,
   saveSource,
-  setJobStatus,
   sourceExternalId,
-  updatePost,
   writeSecret,
-  writeSettings,
 } from '@snipster/core';
-import { fakeHttp, fixture, jsonFixture, type Request, reply } from '@snipster/core/fake-http';
-import { DEFAULT_SETTINGS, type FocusGame } from '@snipster/shared';
+import { fakeHttp, reply } from '@snipster/core/fake-http';
 import { describe, expect, it } from 'vitest';
 import { discoveryTick } from './discovery.ts';
-
-// Kick (channel, videos), Twitch (token, users, followers, videos, streams) and YouTube (token,
-// feed, channels, videos).
-const routes: [(r: Request) => boolean, () => Response][] = [
-  [
-    (r) => r.url.host === 'kick.com' && r.url.pathname.endsWith('/videos'),
-    () => jsonFixture('kick/videos.json'),
-  ],
-  [(r) => r.url.host === 'kick.com', () => jsonFixture('kick/channel.json')],
-  [(r) => r.url.host === 'id.twitch.tv', () => jsonFixture('twitch/token.json')],
-  [(r) => r.url.pathname.endsWith('/helix/users'), () => jsonFixture('twitch/users.json')],
-  [(r) => r.url.pathname.endsWith('/followers'), () => jsonFixture('twitch/followers.json')],
-  [(r) => r.url.pathname.endsWith('/helix/videos'), () => jsonFixture('twitch/videos.json')],
-  [(r) => r.url.pathname.endsWith('/helix/streams'), () => jsonFixture('twitch/streams-live.json')],
-  [(r) => r.url.pathname.endsWith('/helix/games'), () => jsonFixture('twitch/games.json')],
-  // Chat clipped xQc's finished VOD while it played the game in games.json.
-  [
-    (r) => r.url.pathname.endsWith('/helix/clips'),
-    () =>
-      reply(
-        JSON.stringify({
-          data: [
-            {
-              video_id: '2882100152',
-              vod_offset: 600,
-              view_count: 800,
-              game_id: '1546803045',
-              duration: 30,
-            },
-          ],
-          pagination: {},
-        }),
-      ),
-  ],
-  [
-    (r) => r.url.host === 'oauth2.googleapis.com',
-    () => jsonFixture('youtube/token-refreshed.json'),
-  ],
-  [(r) => r.url.pathname.startsWith('/feeds/'), () => reply(fixture('feeds/youtube-channel.xml'))],
-  [
-    (r) => r.url.pathname.endsWith('/channels') && r.url.searchParams.get('part') === 'statistics',
-    () => jsonFixture('youtube/channels-statistics.json'),
-  ],
-  [(r) => r.url.pathname.endsWith('/channels'), () => jsonFixture('youtube/channels-mine.json')],
-  [(r) => r.url.pathname.endsWith('/videos'), () => jsonFixture('youtube/videos-discovery.json')],
-];
-
-// 2026-10-03 12:00: the 3-day lookback reaches back to 2026-09-30 12:00.
-type Options = {
-  autonomous?: boolean;
-  allowed?: boolean;
-  twitchApp?: boolean;
-  perNight?: number;
-  focus?: FocusGame;
-};
-
-function setup(options: Options = {}) {
-  const db = openDb(':memory:');
-  writeSettings(db, {
-    ...DEFAULT_SETTINGS,
-    autonomy: {
-      ...DEFAULT_SETTINGS.autonomy,
-      enabled: options.autonomous ?? true,
-      jobsPerNight: options.perNight ?? 3,
-      focusGame: options.focus ?? DEFAULT_SETTINGS.autonomy.focusGame,
-    },
-  });
-  if (options.twitchApp ?? true) {
-    writeSecret(db, 'twitch', { clientId: 'cid', clientSecret: 'cs' });
-  }
-  const { http, requests } = fakeHttp((r) => routes.find(([matches]) => matches(r))?.[1]());
-  const woken: string[] = [];
-  const deps = {
-    db,
-    http,
-    now: () => new Date('2026-10-03T12:00:00Z'),
-    tz: 'UTC',
-    publish: () => {},
-    wake: () => woken.push('wake'),
-  };
-  const twitch = saveSource(db, {
-    name: 'xQc',
-    channelUrl: 'https://www.twitch.tv/xqc',
-    niche: 'streamers',
-    allowed: options.allowed ?? true,
-    post: true,
-    cam: null,
-  });
-  return { db, deps, requests, woken, twitch };
-}
+import { clippedBefore, routes, setup } from './discovery-test-kit.ts';
 
 describe('discoveryTick', () => {
   it('queues each new finished VOD once, as a job that waits for the nightly window', async () => {
@@ -215,99 +119,6 @@ describe('discoveryTick', () => {
       'https://www.twitch.tv/videos/2882100152',
       'https://www.youtube.com/watch?v=finished001',
     ]);
-  });
-
-  // A second streamers source on YouTube, whose stream (2026-10-02) is newer than xQc's (10-01).
-  const addPeanut = (db: ReturnType<typeof openDb>) => {
-    writeSecret(db, 'google', { clientId: 'c', clientSecret: 's' });
-    saveChannel(db, { niche: 'vtubers', channelId: 'UCmine', title: 'Mine', refreshToken: 'r' });
-    return saveSource(db, {
-      name: 'TheBurntPeanut',
-      channelUrl: 'https://www.youtube.com/@y',
-      niche: 'streamers',
-      allowed: true,
-      post: true,
-      cam: null,
-    });
-  };
-
-  // An earlier job of the source with 3 published Shorts, each with these views.
-  const clippedBefore = (db: ReturnType<typeof openDb>, sourceId: string, views: number) => {
-    const jobId = `old-${sourceId}`;
-    insertJob(db, { id: jobId, url: `https://example.com/${jobId}`, sourceId });
-    setJobStatus(db, jobId, 'done');
-    const slotAt = '2026-09-20T12:00:00Z';
-    for (const nn of ['01', '02', '03']) {
-      const post = insertPost(db, { jobId, nn, niche: 'streamers', slotAt, title: nn });
-      updatePost(db, post.id, { state: 'published', videoId: `${jobId}-${nn}` });
-      const numbers = { views, engagedViews: 0, avgViewPct: 50, avgViewS: 10, likes: 0 };
-      savePostStats(db, post.id, { ...numbers, subsGained: 0, final: true, capturedAt: slotAt });
-    }
-  };
-
-  it('tries the most-followed creator first among those never clipped', async () => {
-    const { db, deps } = setup({ perNight: 1 });
-    addPeanut(db);
-    await discoveryTick(deps);
-    // xQc (12.6M followers) over the fresher stream of a 1.2M channel.
-    expect(listJobs(db).map((j) => j.url)).toEqual(['https://www.twitch.tv/videos/2882100152']);
-  });
-
-  it('queues the creator whose Shorts got more views over a fresher stream', async () => {
-    const { db, deps, twitch } = setup({ perNight: 1 });
-    const peanut = addPeanut(db);
-    clippedBefore(db, twitch.id, 4000);
-    clippedBefore(db, peanut.id, 700);
-    await discoveryTick(deps);
-    expect(jobForUrl(db, 'https://www.twitch.tv/videos/2882100152')).not.toBeNull();
-    expect(jobForUrl(db, 'https://www.youtube.com/watch?v=finished001')).toBeNull();
-  });
-
-  // Peanut's Shorts did better, so without a focus game its stream goes first.
-  const peanutAhead = (options: Options) => {
-    const setUp = setup({ perNight: 1, ...options });
-    clippedBefore(setUp.db, setUp.twitch.id, 700);
-    clippedBefore(setUp.db, addPeanut(setUp.db).id, 4000);
-    return setUp;
-  };
-  const XQC_VOD = 'https://www.twitch.tv/videos/2882100152';
-  const PEANUT_STREAM = 'https://www.youtube.com/watch?v=finished001';
-  // The one stream queued tonight (the earlier jobs aren't streams found by discovery).
-  const queued = (db: ReturnType<typeof openDb>) =>
-    [XQC_VOD, PEANUT_STREAM].filter((url) => jobForUrl(db, url));
-
-  it('queues a stream whose title names the focus game before a better creator’s', async () => {
-    const { db, deps, requests } = peanutAhead({ focus: { twitchName: '', titleWords: ['gta'] } });
-    await discoveryTick(deps);
-    expect(queued(db)).toEqual([XQC_VOD]);
-    expect(requests.some((r) => r.url.pathname.endsWith('/clips'))).toBe(false);
-  });
-
-  it('queues a VOD chat clipped in the focus game before a better creator’s', async () => {
-    const focus = { twitchName: 'Grand Theft Auto VI', titleWords: [] };
-    const { db, deps, requests } = peanutAhead({ focus });
-    await discoveryTick(deps);
-    expect(queued(db)).toEqual([XQC_VOD]);
-    expect(requests.filter((r) => r.url.pathname.endsWith('/games'))).toHaveLength(1);
-  });
-
-  it('reads no clips and keeps the usual order without a focus game', async () => {
-    const { db, deps, requests } = peanutAhead({});
-    await discoveryTick(deps);
-    expect(queued(db)).toEqual([PEANUT_STREAM]);
-    expect(requests.some((r) => r.url.pathname.endsWith('/clips'))).toBe(false);
-  });
-
-  it('says so when Twitch has no game by the focus name', async () => {
-    const { db, deps } = setup({ focus: { twitchName: 'GTA6', titleWords: [] } });
-    const { http } = fakeHttp((r) =>
-      r.url.pathname.endsWith('/games')
-        ? reply(JSON.stringify({ data: [] }))
-        : routes.find(([matches]) => matches(r))?.[1](),
-    );
-    await discoveryTick({ ...deps, http });
-    expect(listAlerts(db).some((a) => a.message.includes('no game named "GTA6"'))).toBe(true);
-    expect(listJobs(db).map((j) => j.url)).toEqual([XQC_VOD]);
   });
 
   it('looks up followers only for creators never clipped', async () => {

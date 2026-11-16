@@ -26,9 +26,11 @@ const FocusGameSchema = z.object({
   // A title with one of these is focus too (the only test for YouTube sources). The form sends
   // them as typed, split on commas, so blanks are dropped here.
   titleWords: z.array(z.string().trim()).transform((words) => words.filter(Boolean)),
+  // On: streams of other games are not clipped at all (a one-game channel). Ignored while no game is set.
+  only: z.boolean().default(false),
 });
 export type FocusGame = z.infer<typeof FocusGameSchema>;
-const NO_FOCUS: FocusGame = { twitchName: '', titleWords: [] };
+const NO_FOCUS: FocusGame = { twitchName: '', titleWords: [], only: false };
 
 // New videos from allowed sources become jobs; those run only in the nightly window (a job you
 // start yourself runs at once).

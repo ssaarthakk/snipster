@@ -28,6 +28,7 @@ Clips have no VOD offset (`vod_starts_at` is always 0), so they are placed from 
 - **Tests:** URL parsing, discovery from `fixtures/kick/`, mapping of clips.
 
 ### [ ] 14b. Instagram account connect
+<!-- Deferred by the user on 2026-11-14, with 14c. -->
 - **One-time setup by the user:** link the Instagram professional account (Creator or Business) to a
   Facebook Page, in the Instagram app.
 - **Meta app:** in dev mode. Standard Access is enough for our own account, so no App Review.

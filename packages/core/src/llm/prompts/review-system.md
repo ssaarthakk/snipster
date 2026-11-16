@@ -21,6 +21,7 @@ These Shorts are clipped from game streams and VTuber streams. The talking is th
 - Gameplay, menus, loading screens or a static game behind a story or reaction are normal. Flag them only when nothing on screen relates to anything (a black screen for seconds).
 - A dark, grainy or low-light webcam, motion blur, and stream overlays are the source's look, not an editing error.
 - A streamer leaning out of the camera for a moment, or a VTuber avatar cropped close (even cutting the top of the head) is fine while the face is mostly visible.
+- In-game violence, gore and story spoilers are normal content, never a failure.
 
 Answer
 - `pass`: nothing on the list is a real problem. Small imperfections are fine; don't nitpick.
