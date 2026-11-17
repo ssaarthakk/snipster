@@ -57,15 +57,22 @@ describe('postingTick', () => {
     expect(listPosts(db)).toEqual([]);
   });
 
-  it('never posts a Short you rejected, or one from a source that is no longer allowed', async () => {
+  it('never posts a Short you rejected, or one whose source’s posting was turned off', async () => {
     const { deps, db, source } = await world();
     setDecision(db, { jobId: 'j1', nn: '01', decision: 'rejected' });
     await postingTick(deps);
     expect(listPosts(db).map((p) => p.nn)).toEqual(['02']);
-    saveSource(db, { ...source, allowed: false });
+    saveSource(db, { ...source, post: false });
     updatePost(db, listPosts(db)[0]?.id ?? '', { state: 'scheduled' });
     await postingTick(deps);
     expect(listPosts(db)[0]?.state).toBe('cancelled');
+  });
+
+  it('still posts the Shorts a source already made after you turn the source off', async () => {
+    const { deps, db, source } = await world();
+    saveSource(db, { ...source, allowed: false });
+    await postingTick(deps);
+    expect(listPosts(db).map((p) => p.nn)).toEqual(['01', '02']);
   });
 
   it('pauses a channel whose Google login expired and asks you to reconnect it', async () => {

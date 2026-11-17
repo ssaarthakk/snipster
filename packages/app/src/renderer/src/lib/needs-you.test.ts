@@ -19,6 +19,7 @@ const clip = (overrides: Partial<Clip> = {}): Clip => ({
   healing: false,
   post: null,
   driveLink: null,
+  postable: true,
   ...overrides,
 });
 

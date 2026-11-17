@@ -30,7 +30,10 @@ const stateOf = (clip: Clip): readonly [string, Tone] => {
   if (clip.driveLink) {
     return ['On Drive', 'ok'];
   }
-  return clip.post ? POST_STATE[clip.post.state] : ['Waiting for a slot', 'neutral'];
+  if (clip.post) {
+    return POST_STATE[clip.post.state];
+  }
+  return clip.postable ? ['Waiting for a slot', 'neutral'] : ['Drive only', 'neutral'];
 };
 
 const when = (clip: Clip) =>

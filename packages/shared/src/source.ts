@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { CamBoxSchema } from './moments.ts';
 import { NicheSchema } from './style.ts';
 
-// A channel Snipster may clip (product-plan §12 Sources). Nothing is processed from a source that
-// is not allowed. The cam box is where its facecam or VTuber avatar sits (0..1 of the frame).
+// A channel Snipster may clip (product-plan §12 Sources). No new job runs from a source that is not
+// allowed; the Shorts it already made still post (ADR-0012). The cam box is where its facecam or VTuber avatar sits (0..1 of the frame).
 export const SourceInputSchema = z.object({
   name: z.string().trim().min(1),
   // null: an "Other" source for links you paste yourself; it is never checked for new streams.

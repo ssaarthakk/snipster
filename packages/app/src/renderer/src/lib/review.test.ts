@@ -1,6 +1,6 @@
 import type { Clip, PostState } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
-import { clock, inTab, nextSlot, postsText } from './review.ts';
+import { clock, inTab, nextSlot, notUploaded, postsText } from './review.ts';
 
 const local = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute);
 const SLOTS = ['02:30', '06:30', '21:30'];
@@ -76,5 +76,22 @@ describe('inTab', () => {
   it('puts a cleared Short waiting for a slot under Approved, not To review', () => {
     expect(inTab(clip(null, null, 'cleared'), 'approved')).toBe(true);
     expect(inTab(clip(null, null, 'extra'), 'review')).toBe(false);
+  });
+});
+
+describe('notUploaded', () => {
+  const at = '2026-10-05T16:00:00Z';
+  const clip = (post: Clip['post'], postable = true) => ({ post, postable });
+
+  it('is a postable Short waiting for a slot or scheduled but not on YouTube yet', () => {
+    expect(notUploaded(clip(null))).toBe(true);
+    expect(notUploaded(clip({ slotAt: at, state: 'scheduled' }))).toBe(true);
+    expect(notUploaded(clip({ slotAt: at, state: 'uploading' }))).toBe(true);
+  });
+
+  it('leaves out uploaded Shorts and ones whose source never posts', () => {
+    expect(notUploaded(clip({ slotAt: at, state: 'uploaded' }))).toBe(false);
+    expect(notUploaded(clip({ slotAt: at, state: 'published' }))).toBe(false);
+    expect(notUploaded(clip(null, false))).toBe(false);
   });
 });

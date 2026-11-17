@@ -33,11 +33,11 @@ describe('postingTick, when things change mid-run', () => {
     expect(requests.filter((r) => r.method === 'PUT')).toHaveLength(1);
   });
 
-  it('stops uploading when you pause posting or disallow the source mid-run', async () => {
+  it('stops uploading when you turn the source’s posting off mid-run', async () => {
     let made: Awaited<ReturnType<typeof world>> | undefined;
     const { http, requests } = slowYoutube(() => {
       if (made) {
-        saveSource(made.db, { ...made.source, allowed: false });
+        saveSource(made.db, { ...made.source, post: false });
       }
     });
     made = await world(http);

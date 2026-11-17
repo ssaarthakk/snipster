@@ -10,7 +10,7 @@ import {
   updatePost,
 } from '@snipster/core';
 import { describe, expect, it } from 'vitest';
-import { addSource, call, deps, finishedJob, jobsRoot } from './api-test-kit.ts';
+import { addSource, call, caseoh, deps, finishedJob, jobsRoot } from './api-test-kit.ts';
 
 describe('clips', () => {
   it("lists every job's finished Shorts with the gate's verdict and your decision", async () => {
@@ -91,6 +91,25 @@ describe('clips', () => {
       expect.objectContaining({ nn: '01', driveLink: link }),
       expect.objectContaining({ nn: '02', driveLink: null }),
     ]);
+  });
+
+  it('marks a Short postable unless its source has posting off', async () => {
+    const d = deps();
+    const on = await addSource(d);
+    const off = { ...caseoh, name: 'Off', channelUrl: 'https://www.twitch.tv/off' };
+    const offId = (await addSource(d, off)).id;
+    await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: on.id });
+    await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v2', sourceId: offId });
+    // Turned off after its Shorts were made: they still post. Posting off: Drive only.
+    await call(d, 'PUT', `/sources/${offId}`, { ...off, allowed: false });
+    await call(d, 'PUT', `/sources/${on.id}`, { ...caseoh, post: false });
+    await finishedJob(d, 'https://youtu.be/v1');
+    await finishedJob(d, 'https://youtu.be/v2');
+    const { clips } = (await call(d, 'GET', '/clips')).body as {
+      clips: { sourceName: string; postable: boolean }[];
+    };
+    const postable = new Set(clips.map((c) => `${c.sourceName} ${c.postable}`));
+    expect(postable).toEqual(new Set(['CaseOh false', 'Off true']));
   });
 
   it('leaves them out while the files are missing', async () => {

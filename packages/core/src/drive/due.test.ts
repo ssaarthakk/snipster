@@ -4,20 +4,18 @@ import { dueUploads } from './due.ts';
 const short = (nn: string, over: object = {}) => ({
   jobId: 'j1',
   nn,
-  allowed: true,
   post: false,
   decision: 'approved' as const,
   ...over,
 });
 
 describe('dueUploads', () => {
-  it('picks only approved Shorts from allowed sources with posting off', () => {
+  it('picks only approved Shorts from sources with posting off', () => {
     const shorts = [
       short('01'),
       short('02', { decision: null }),
       short('03', { decision: 'rejected' }),
       short('04', { post: true }),
-      short('05', { allowed: false }),
     ];
     expect(dueUploads(shorts, new Map()).map((s) => s.nn)).toEqual(['01']);
   });

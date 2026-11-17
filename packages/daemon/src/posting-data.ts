@@ -1,5 +1,5 @@
 // Every finished Short the poster could post, read from the job folders: the gate's verdict, your
-// decision, its source (niche, allowed), the spans it cuts, its file and the text to upload with.
+// decision, its source (niche, posting on), the spans it cuts, its file and the text to upload with.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -55,7 +55,6 @@ async function jobShorts(db: DatabaseSync, job: Job, dir: string): Promise<Short
       nn: short.nn,
       niche: source.niche,
       sourceId: source.id,
-      allowed: source.allowed,
       post: source.post,
       gate: gateOf(short.judge),
       decision: decisions.get(shortKey(job.id, short.nn)) ?? null,

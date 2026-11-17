@@ -185,13 +185,13 @@ function uploadFailed(deps: PosterDeps, post: Post, error: unknown): Outcome {
 }
 
 // Why a post can no longer go out, read fresh (it may have changed while other posts uploaded):
-// its source was disallowed, you rejected it, or its video is gone.
+// its source's posting was turned off, you rejected it, or its video is gone.
 function blocker(deps: PosterDeps, short: ShortInfo | undefined): string | null {
   if (!short || !existsSync(short.file)) {
     return 'its video is gone';
   }
-  if (!(short.sourceId && getSource(deps.db, short.sourceId)?.allowed)) {
-    return 'its source is no longer allowed';
+  if (!(short.sourceId && getSource(deps.db, short.sourceId)?.post)) {
+    return 'its source no longer posts to YouTube';
   }
   const decision = listDecisions(deps.db).get(shortKey(short.jobId, short.nn));
   return decision === 'rejected' ? 'you rejected it' : null;

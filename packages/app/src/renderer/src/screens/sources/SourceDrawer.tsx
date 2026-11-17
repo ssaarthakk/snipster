@@ -101,7 +101,7 @@ function Fields({
         </div>
         <SwitchField
           label="Allowed"
-          hint="Snipster may clip it"
+          hint="Snipster may clip it. Off: no new Shorts; ones already made still post"
           on={draft.allowed}
           onChange={(allowed) => update({ allowed })}
         />

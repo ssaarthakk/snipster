@@ -110,6 +110,7 @@ async function jobClips(deps: ApiDeps, job: Job, known: Known): Promise<Clip[]> 
     healing: deps.healing(job.id, short.nn),
     post: known.posts.get(`${job.id}/${short.nn}`) ?? null,
     driveLink: known.drive.get(`${job.id}/${short.nn}`)?.link ?? null,
+    postable: source?.post ?? false,
   }));
 }
 

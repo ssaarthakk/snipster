@@ -5,13 +5,14 @@ import { useState } from 'react';
 import { Segmented } from '../../components/controls.tsx';
 import { Page } from '../../components/page.tsx';
 import { Loaded } from '../../components/ui.tsx';
-import { inTab, type Tab } from '../../lib/review.ts';
+import { inTab, notUploaded, type Tab } from '../../lib/review.ts';
 import type { Go } from '../../lib/screens.ts';
 import { capital } from '../../lib/text.ts';
 import { ReviewBody } from './ReviewBody.tsx';
 import { useReview } from './use-review.ts';
 
 type Mode = 'player' | 'grid';
+type Show = 'all' | 'pending';
 
 const TABS: readonly [Tab, string][] = [
   ['review', 'To review'],
@@ -19,26 +20,58 @@ const TABS: readonly [Tab, string][] = [
   ['rejected', 'Rejected'],
 ];
 
-function Filters({
+type View = {
+  readonly tab: Tab;
+  readonly niche: string;
+  readonly show: Show;
+};
+
+const shown = (clip: Clip, { tab, niche, show }: View) =>
+  inTab(clip, tab) &&
+  (tab !== 'review' || niche === 'all' || clip.niche === niche) &&
+  (tab !== 'approved' || show === 'all' || notUploaded(clip));
+
+// Approved: everything, or only the Shorts that will still go up (with how many).
+function ApprovedFilter({
   clips,
-  tab,
-  setTab,
-  niche,
-  setNiche,
+  show,
+  setShow,
 }: {
   readonly clips: readonly Clip[];
-  readonly tab: Tab;
-  readonly setTab: (tab: Tab) => void;
-  readonly niche: string;
-  readonly setNiche: (niche: string) => void;
+  readonly show: Show;
+  readonly setShow: (show: Show) => void;
 }) {
+  const approved = clips.filter((c) => inTab(c, 'approved'));
+  return (
+    <Segmented
+      label="Upload"
+      value={show}
+      onChange={setShow}
+      options={[
+        ['all', `All ${approved.length}`],
+        ['pending', `Not uploaded ${approved.filter(notUploaded).length}`],
+      ]}
+    />
+  );
+}
+
+function Filters({
+  clips,
+  view,
+  setView,
+}: {
+  readonly clips: readonly Clip[];
+  readonly view: View;
+  readonly setView: (view: View) => void;
+}) {
+  const { tab, niche } = view;
   const niches = [...new Set(clips.map((c) => c.niche).filter((n) => n !== null))];
   return (
     <div className="mb-7 flex items-center justify-between gap-4">
       <Segmented
         label="Shorts"
         value={tab}
-        onChange={setTab}
+        onChange={(t) => setView({ ...view, tab: t })}
         options={TABS.map(([key, label]) => [
           key,
           `${label} ${clips.filter((c) => inTab(c, key)).length}`,
@@ -48,11 +81,18 @@ function Filters({
         <Segmented
           label="Channel"
           value={niche}
-          onChange={setNiche}
+          onChange={(n) => setView({ ...view, niche: n })}
           options={[
             ['all', 'Both channels'],
             ...niches.map((n): [string, string] => [n, capital(n)]),
           ]}
+        />
+      )}
+      {tab === 'approved' && (
+        <ApprovedFilter
+          clips={clips}
+          show={view.show}
+          setShow={(s) => setView({ ...view, show: s })}
         />
       )}
     </div>
@@ -61,9 +101,9 @@ function Filters({
 
 export function Review({ go }: { readonly go: Go }) {
   const review = useReview();
-  const [tab, setTab] = useState<Tab>('review');
+  const [view, setView] = useState<View>({ tab: 'review', niche: 'all', show: 'all' });
+  const { tab } = view;
   const [mode, setMode] = useState<Mode>('player');
-  const [niche, setNiche] = useState('all');
   return (
     <Page
       title="Review"
@@ -87,12 +127,9 @@ export function Review({ go }: { readonly go: Go }) {
         <Loaded load={review.load} onRetry={() => void review.reload()}>
           {(clips) => (
             <>
-              <Filters clips={clips} tab={tab} setTab={setTab} niche={niche} setNiche={setNiche} />
+              <Filters clips={clips} view={view} setView={setView} />
               <ReviewBody
-                clips={clips.filter(
-                  (c) =>
-                    inTab(c, tab) && (tab !== 'review' || niche === 'all' || c.niche === niche),
-                )}
+                clips={clips.filter((c) => shown(c, view))}
                 tab={tab}
                 grid={mode === 'grid'}
                 openPlayer={() => setMode('player')}

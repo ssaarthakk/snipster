@@ -13,7 +13,6 @@ const short = (overrides: Partial<Candidate> = {}): Candidate => {
     nn: String(n).padStart(2, '0'),
     niche: 'streamers',
     sourceId: 's1',
-    allowed: true,
     post: true,
     gate: 'cleared',
     decision: null,
@@ -97,8 +96,8 @@ describe('planPosts', () => {
     );
   });
 
-  it('never posts from a source that is not allowed, or to a niche without a connected channel', () => {
-    expect(plan([short({ allowed: false }), short({ niche: 'vtubers' })])).toEqual([]);
+  it('never posts to a niche without a connected channel', () => {
+    expect(plan([short({ niche: 'vtubers' })])).toEqual([]);
   });
 
   it('never schedules a Short twice, nor one overlapping a posted one by more than 30%', () => {

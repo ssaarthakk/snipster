@@ -57,4 +57,4 @@ Product plan: docs/product-plan.md · Architecture: docs/architecture.md · Stat
 - Claude returns sentence/word indices, never timestamps or crop geometry; code compiles the EDL intent (ADR-0004).
 - Every pipeline step writes to jobs/<id>/ with a manifest, is skipped when inputs are unchanged, and is resumable.
 - The worker speaks JSON lines on stdout (progress | log | result | error), validated with shared schemas.
-- Never process or post from sources where allowed=false.
+- Never start jobs from sources where allowed=false. Shorts already made still post (ADR-0012).

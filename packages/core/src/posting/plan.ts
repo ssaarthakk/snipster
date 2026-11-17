@@ -1,8 +1,9 @@
 // Which Short goes out when (product-plan §6 S12, Phase 7). Pure: the daemon gathers the finished
 // Shorts and the existing posts, this fills each connected channel's free slots for today and
 // tomorrow. Rules:
-// - postable: the gate cleared it (or you approved it), you didn't reject it, its source is still
-//   allowed and has posting on, and its niche's channel is connected;
+// - postable: the gate cleared it (or you approved it), you didn't reject it, its source has
+//   posting on, and its niche's channel is connected. A source turned off (not allowed) gets no
+//   new jobs, but the Shorts it already made still post (ADR-0012);
 // - never twice, and never a Short overlapping a posted one from the same stream by > 30%;
 // - the freshest stream first, at most 2 from one source in a row when another source has one;
 //   Shorts past their video's posts cap (gate `extra`) only after every other one.
@@ -16,7 +17,6 @@ export type Candidate = {
   readonly nn: string;
   readonly niche: string;
   readonly sourceId: string | null;
-  readonly allowed: boolean;
   // The source's "Post to YouTube" switch (off: marketing samples).
   readonly post: boolean;
   readonly gate: Gate | null;
@@ -70,7 +70,6 @@ function overlaps(a: Pick<Candidate, 'jobId' | 'spans'>, b: Pick<Candidate, 'job
 }
 
 const postable = (c: Candidate, input: Pick<PlanInput, 'channels'>) =>
-  c.allowed &&
   c.post &&
   input.channels.has(c.niche) &&
   c.decision !== 'rejected' &&

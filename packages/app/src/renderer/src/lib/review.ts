@@ -19,6 +19,11 @@ export function inTab(clip: Pick<Clip, 'decision' | 'post' | 'gate'>, tab: Tab):
   return clip.decision === 'rejected';
 }
 
+// Will go up but isn't on YouTube yet: waiting for a slot, or scheduled and not uploaded.
+export const notUploaded = (clip: Pick<Clip, 'post' | 'postable'>) =>
+  clip.postable &&
+  (clip.post === null || clip.post.state === 'scheduled' || clip.post.state === 'uploading');
+
 // As the poster plans (core/posting/plan.ts): today's and tomorrow's posting times, at least 15 min
 // ahead (time to upload), that the channel has no post in yet.
 const LEAD_MS = 15 * 60_000;

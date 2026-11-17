@@ -69,6 +69,8 @@ export const ClipSchema = z.object({
   post: z.object({ slotAt: z.string(), state: z.enum(POST_STATES) }).nullable(),
   // Temporary (marketing samples): its Google Drive share link, once uploaded.
   driveLink: z.string().nullable(),
+  // Its source has posting on (off: Drive-only marketing samples). Allowed doesn't matter here.
+  postable: z.boolean(),
 });
 export type Clip = z.infer<typeof ClipSchema>;
 
