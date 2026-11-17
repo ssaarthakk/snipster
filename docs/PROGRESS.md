@@ -1,7 +1,9 @@
 # Progress
 
 ## Current phase
-Phase 15 – GTA-only channel, chat spikes, live clipping (plan: docs/plans/2026-11-16-phase-15-gta-live.md). Planned 2026-11-16; 15a and 15b before Nov 18 (installer 1.7.2), 15c and 15d after launch. Still open from Phase 13: 1.7.1 is installed (checked 2026-11-16); run the launch-day checklist in docs/plans/2026-11-09-phase-13-gta-launch.md (13f plus 13l) on Nov 19. Next: 15c (after launch).
+Phase 15 – GTA-only channel, chat spikes, live clipping (plan: docs/plans/2026-11-16-phase-15-gta-live.md). Planned 2026-11-16; 15a and 15b before Nov 18 (installer 1.7.2), 15c and 15d after launch. Still open from Phase 13: 1.7.1 is installed (checked 2026-11-16); install 1.7.3 (built 2026-11-17, with 15b, 15e and the waiting banner) before Nov 19; run the launch-day checklist in docs/plans/2026-11-09-phase-13-gta-launch.md (13f plus 13l) on Nov 19. Next: 15c (after launch).
+
+**Installer 1.7.3 (2026-11-17).** Version 1.7.3 (from 1.7.2, which was built before 15b, 15e and the waiting banner); `pnpm check` green; `packages/app/dist-installer/Snipster Setup 1.7.3.exe` built. The bundle has the chat readers, the grade step and its prompts, and the `[CHAT]` legend. 1.7.2 stays next to it as the fallback. Not done yet: installing it, turning "Only this game" on, and checking Queue and the waiting banner.
 
 **15e. A quality bar instead of 6 Shorts per VOD (2026-11-17).** Plan: docs/plans/2026-11-17-quality-bar.md; ADR-0011; research: docs/research/2026-11-17-gaming-shorts.md (mostly vendor blogs, said so).
 - `steps/grade.ts`: one Claude call (rank model) between rank and design grades every merged moment `strong | maybe | weak` with a kind (`chaos | reaction | rp | clutch | talk`), and writes `grades.json`. `talk` instead of the plan's `other`: VTuber and podcast-style sources run the same step, and a gaming-only rubric would have graded all their talking weak.
