@@ -1,0 +1,53 @@
+{
+  "status": {
+    "error": false,
+    "code": 200,
+    "message": "SUCCESS"
+  },
+  "data": {
+    "messages": [
+      {
+        "id": "1251de32-0016-4f5d-9a16-0aa06579ba77",
+        "chat_id": 668,
+        "content": "[emote:5748001:collectiblesGoldenKEKWIDE]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699719196\"}",
+        "created_at": "2026-11-11T20:09:48Z"
+      },
+      {
+        "id": "562a9375-d47d-4bc3-a628-43a0f51b5b4c",
+        "chat_id": 668,
+        "content": "it is",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699719838\"}",
+        "created_at": "2026-11-11T20:09:41Z"
+      },
+      {
+        "id": "e6571728-2d84-4a8f-bc26-76dc0f9d465a",
+        "chat_id": 668,
+        "content": "TheReality reverse the roles",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699718221\"}",
+        "created_at": "2026-11-11T20:09:12Z"
+      },
+      {
+        "id": "40f8535f-9462-479a-9de9-0ac2345b459c",
+        "chat_id": 668,
+        "content": "[emote:5756675:peepoRiot]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699718183\"}",
+        "created_at": "2026-11-11T20:08:55Z"
+      },
+      {
+        "id": "1251de32-0016-4f5d-9a16-0aa06579ba77",
+        "chat_id": 668,
+        "content": "[emote:5748001:collectiblesGoldenKEKWIDE]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699719196\"}",
+        "created_at": "2026-11-11T19:59:50Z"
+      }
+    ],
+    "cursor": "1794427190000000",
+    "pinned_message": null
+  }
+}

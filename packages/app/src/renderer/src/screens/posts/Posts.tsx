@@ -14,6 +14,7 @@ import { fetches, useLiveLoad } from '../../lib/use-live.ts';
 import { loaded } from '../../lib/use-load.ts';
 import { byDay, dayKey, weekStrip } from '../../lib/week.ts';
 import { type PostActions, PostRow } from './PostRow.tsx';
+import { Waiting } from './Waiting.tsx';
 
 const DONE: readonly PostState[] = ['published', 'cancelled'];
 
@@ -253,6 +254,7 @@ export function Posts({ go }: { readonly go: Go }) {
       }
     >
       {paused && <Paused go={go} />}
+      {tab === 'upcoming' && <Waiting />}
       <Loaded load={load} onRetry={() => void reload()}>
         {(posts) => <PostList posts={posts} upcoming={tab === 'upcoming'} go={go} />}
       </Loaded>

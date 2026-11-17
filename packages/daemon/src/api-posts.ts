@@ -34,6 +34,10 @@ export const retryPost: Handler = (deps, _body, [id = '']) => {
   return ok(updatePost(deps.db, id, { state: 'scheduled', error: null, ...fresh }));
 };
 
+export const getWaiting: Handler = async (deps) => ok({ waiting: await deps.waiting() });
+
+export const postWaiting: Handler = async (deps) => ok({ scheduled: await deps.scheduleWaiting() });
+
 export const getAlerts: Handler = (deps) => ok({ alerts: listAlerts(deps.db) });
 
 export const dismiss: Handler = (deps, _body, [id = '']) => {

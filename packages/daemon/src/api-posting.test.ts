@@ -23,6 +23,8 @@ const deps = (): ApiDeps => ({
   heal: () => {},
   healing: () => false,
   setup: { state: () => SETUP_READY, retry: () => {} },
+  waiting: async () => ({}),
+  scheduleWaiting: async () => 0,
 });
 
 const call = (d: ApiDeps, method: string, path: string, body?: unknown) => {
@@ -156,6 +158,16 @@ describe('posts and alerts', () => {
     // One of those uploads may have reached YouTube: the poster searches by reference when
     // attempts > 0, before uploading again.
     expect(retried).toMatchObject({ state: 'scheduled', error: null, attempts: 1, ref: post.ref });
+  });
+
+  it('says how many Shorts wait for a slot, and schedules them', async () => {
+    const d = {
+      ...deps(),
+      waiting: async () => ({ streamers: 2 }),
+      scheduleWaiting: async () => 2,
+    };
+    expect((await call(d, 'GET', '/posts/waiting')).body).toEqual({ waiting: { streamers: 2 } });
+    expect((await call(d, 'POST', '/posts/waiting/schedule')).body).toEqual({ scheduled: 2 });
   });
 
   it('lists alerts and dismisses one', async () => {

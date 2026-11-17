@@ -1,0 +1,367 @@
+{
+  "data": {
+    "video": {
+      "comments": {
+        "edges": [
+          {
+            "node": {
+              "contentOffsetSeconds": 36,
+              "createdAt": "2026-11-16T22:46:13.867Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 36,
+              "createdAt": "2026-11-16T22:46:13.933Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 38,
+              "createdAt": "2026-11-16T22:46:16.263Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 38,
+              "createdAt": "2026-11-16T22:46:16.556Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 41,
+              "createdAt": "2026-11-16T22:46:19.133Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 42,
+              "createdAt": "2026-11-16T22:46:19.846Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 44,
+              "createdAt": "2026-11-16T22:46:21.822Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 49,
+              "createdAt": "2026-11-16T22:46:26.704Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 49,
+              "createdAt": "2026-11-16T22:46:27.445Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 53,
+              "createdAt": "2026-11-16T22:46:30.924Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 53,
+              "createdAt": "2026-11-16T22:46:31.202Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 53,
+              "createdAt": "2026-11-16T22:46:31.35Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 54,
+              "createdAt": "2026-11-16T22:46:32.648Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 60,
+              "createdAt": "2026-11-16T22:46:38.615Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 61,
+              "createdAt": "2026-11-16T22:46:39.355Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 63,
+              "createdAt": "2026-11-16T22:46:41.303Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 66,
+              "createdAt": "2026-11-16T22:46:43.706Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 68,
+              "createdAt": "2026-11-16T22:46:46.077Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 71,
+              "createdAt": "2026-11-16T22:46:48.749Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 77,
+              "createdAt": "2026-11-16T22:46:55.637Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 77,
+              "createdAt": "2026-11-16T22:46:55.685Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 82,
+              "createdAt": "2026-11-16T22:47:00.657Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 83,
+              "createdAt": "2026-11-16T22:47:01.08Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 85,
+              "createdAt": "2026-11-16T22:47:02.769Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 86,
+              "createdAt": "2026-11-16T22:47:03.746Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 90,
+              "createdAt": "2026-11-16T22:47:07.993Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 90,
+              "createdAt": "2026-11-16T22:47:08.229Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 93,
+              "createdAt": "2026-11-16T22:47:11.47Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 96,
+              "createdAt": "2026-11-16T22:47:13.851Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 97,
+              "createdAt": "2026-11-16T22:47:15.528Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 98,
+              "createdAt": "2026-11-16T22:47:15.821Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 100,
+              "createdAt": "2026-11-16T22:47:18.046Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 100,
+              "createdAt": "2026-11-16T22:47:18.219Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 100,
+              "createdAt": "2026-11-16T22:47:18.367Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 103,
+              "createdAt": "2026-11-16T22:47:20.829Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 106,
+              "createdAt": "2026-11-16T22:47:24.573Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 107,
+              "createdAt": "2026-11-16T22:47:25.171Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 111,
+              "createdAt": "2026-11-16T22:47:29.12Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 115,
+              "createdAt": "2026-11-16T22:47:32.897Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 116,
+              "createdAt": "2026-11-16T22:47:34.013Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 116,
+              "createdAt": "2026-11-16T22:47:34.182Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 120,
+              "createdAt": "2026-11-16T22:47:38.074Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 121,
+              "createdAt": "2026-11-16T22:47:38.78Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 121,
+              "createdAt": "2026-11-16T22:47:38.911Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 122,
+              "createdAt": "2026-11-16T22:47:39.712Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 124,
+              "createdAt": "2026-11-16T22:47:41.85Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 124,
+              "createdAt": "2026-11-16T22:47:41.977Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 124,
+              "createdAt": "2026-11-16T22:47:42.435Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 128,
+              "createdAt": "2026-11-16T22:47:46.365Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 132,
+              "createdAt": "2026-11-16T22:47:50.628Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 136,
+              "createdAt": "2026-11-16T22:47:54.602Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 137,
+              "createdAt": "2026-11-16T22:47:55.035Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 137,
+              "createdAt": "2026-11-16T22:47:55.212Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 142,
+              "createdAt": "2026-11-16T22:48:00.133Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 144,
+              "createdAt": "2026-11-16T22:48:01.869Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 146,
+              "createdAt": "2026-11-16T22:48:04.255Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 146,
+              "createdAt": "2026-11-16T22:48:04.439Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 146,
+              "createdAt": "2026-11-16T22:48:04.56Z"
+            }
+          },
+          {
+            "node": {
+              "contentOffsetSeconds": 147,
+              "createdAt": "2026-11-16T22:48:05.187Z"
+            }
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": true
+        }
+      }
+    }
+  }
+}

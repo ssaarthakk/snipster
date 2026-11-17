@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Candidate, type Existing, planPosts } from './plan.ts';
+import { type Candidate, type Existing, planPosts, waitingShorts } from './plan.ts';
 
 // 2026-10-03 09:00 in UTC; slots are UTC times here so the expected instants are easy to read.
 const NOW = new Date('2026-10-03T09:00:00Z');
@@ -121,5 +121,31 @@ describe('planPosts', () => {
       { ...cancelled, slotAt: '2026-10-03T12:00:00.000Z', state: 'cancelled' },
     ];
     expect(plan([cancelled], existing)).toEqual([]);
+  });
+});
+
+describe('waitingShorts', () => {
+  const waiting = (candidates: Candidate[], existing: Existing[] = []) =>
+    waitingShorts({ candidates, existing, channels: base.channels }).map((c) => c.nn);
+
+  it('lists postable Shorts that have no post yet, freshest stream first', () => {
+    const old = short({ streamAt: '2026-09-30T00:00:00Z' });
+    const fresh = short({ streamAt: '2026-10-02T00:00:00Z' });
+    const posted = short();
+    const existing: Existing[] = [
+      { ...posted, slotAt: '2026-10-03T12:00:00.000Z', state: 'scheduled' },
+    ];
+    expect(waiting([old, fresh, posted], existing)).toEqual([fresh.nn, old.nn]);
+  });
+
+  it('leaves out Shorts that can never get a slot', () => {
+    const posted = short();
+    const repeat = short({ spans: [{ start: posted.spans[0]?.start ?? 0, end: 9999 }] });
+    const existing: Existing[] = [
+      { ...posted, slotAt: '2026-10-02T12:00:00.000Z', state: 'published' },
+    ];
+    const held = short({ gate: 'held' });
+    const otherChannel = short({ niche: 'vtubers' });
+    expect(waiting([repeat, held, otherChannel], existing)).toEqual([]);
   });
 });

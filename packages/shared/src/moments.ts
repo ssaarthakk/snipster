@@ -117,6 +117,39 @@ export const RankingSchema = z.object({
 });
 export type Ranking = z.infer<typeof RankingSchema>;
 
+// The grade step (docs/plans/2026-11-17-quality-bar.md): an absolute bar after the tournament's
+// relative order. Only `strong` moments become Shorts.
+export const GRADES = ['strong', 'maybe', 'weak'] as const;
+export const MOMENT_KINDS = ['chaos', 'reaction', 'rp', 'clutch', 'talk'] as const;
+export type MomentKind = (typeof MOMENT_KINDS)[number];
+// The length a Short of each kind aims for (docs/research/2026-11-17-gaming-shorts.md): chaos and
+// reactions land fast, a roleplay scene needs its setup, talk keeps the general 15–35 s.
+export const KIND_LENGTH_S: Record<MomentKind, readonly [number, number]> = {
+  chaos: [12, 30],
+  reaction: [12, 30],
+  clutch: [12, 30],
+  rp: [30, 45],
+  talk: [15, 35],
+};
+
+const gradeOf = (id: z.ZodType<string>) =>
+  z.object({ id, grade: z.enum(GRADES), kind: z.enum(MOMENT_KINDS), reason: z.string() });
+export const GradesSchema = z.object({ grades: z.array(gradeOf(z.string())) });
+export type Grades = z.infer<typeof GradesSchema>;
+
+// One grade call: every candidate shown graded exactly once.
+export function gradesSchema(ids: readonly [string, ...string[]]) {
+  return z.object({
+    grades: z
+      .array(gradeOf(z.enum(ids)))
+      .refine(
+        (grades) =>
+          grades.length === ids.length && new Set(grades.map((g) => g.id)).size === ids.length,
+        `grade every candidate (${ids.join(', ')}) exactly once`,
+      ),
+  });
+}
+
 const unit = z.number().min(0).max(1);
 export const CamBoxSchema = z.object({
   x: unit,

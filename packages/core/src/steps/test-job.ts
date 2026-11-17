@@ -24,6 +24,7 @@ export async function jobWithAnalysis(rows: readonly Row[]): Promise<string> {
   });
   await writeJson(join(dir, 'audio_events.json'), { events: [] });
   await writeJson(join(dir, 'clips.json'), []);
+  await writeJson(join(dir, 'chat.json'), { rate: [] });
   // A full-mode job: Shorts take their sound from the 48 kHz wav (ffmpeg is faked in these tests).
   await writeFile(join(dir, 'audio_48k.wav'), '');
   await writeJson(join(dir, 'shots.json'), { shots: [{ index: 0, start: 0, end }] });

@@ -1,0 +1,12 @@
+{
+  "data": {
+    "video": {
+      "comments": {
+        "edges": [],
+        "pageInfo": {
+          "hasNextPage": false
+        }
+      }
+    }
+  }
+}

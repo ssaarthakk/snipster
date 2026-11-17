@@ -3,6 +3,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   AudioEventsSchema,
+  ChatSchema,
   DEFAULT_SETTINGS,
   type DiscoverOutput,
   DiscoverOutputSchema,
@@ -20,6 +21,7 @@ import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
 import { runLlm } from '../llm/index.ts';
 import { promptText, renderPrompt } from '../llm/prompts.ts';
+import { chatSpikes } from '../moments/chat-spikes.ts';
 import { discoveryParts } from '../moments/chunks.ts';
 import { mergeCandidates } from '../moments/merge.ts';
 import { clock, TAGGER_VERSION, type TagInputs, tagger } from '../moments/tagged-transcript.ts';
@@ -32,22 +34,32 @@ export const LLM_SETTINGS: StepModel = DEFAULT_SETTINGS.models.discover;
 // Long channel descriptions are mostly links and sponsors.
 const MAX_DESCRIPTION = 2000;
 
-// Text, audio and Twitch clips (Phase 9, 13): moments are found before any video is downloaded.
+// Text, audio, clips and chat (Phase 9, 13, 15): moments are found before any video is downloaded.
 export const TAG_INPUT_FILES = [
   'transcript.json',
   'signals.json',
   'audio_events.json',
   'clips.json',
+  'chat.json',
 ];
 
-export async function loadTagInputs(jobDir: string): Promise<TagInputs> {
-  const [transcript, signals, events, clips] = await Promise.all([
+async function loadTagInputs(jobDir: string): Promise<TagInputs> {
+  const [transcript, signals, events, clips, chat] = await Promise.all([
     readJson(join(jobDir, 'transcript.json'), TranscriptSchema),
     readJson(join(jobDir, 'signals.json'), SignalsSchema),
     readJson(join(jobDir, 'audio_events.json'), AudioEventsSchema),
     readJson(join(jobDir, 'clips.json'), TwitchClipsSchema),
+    readJson(join(jobDir, 'chat.json'), ChatSchema),
   ]);
-  return { transcript, signals, events, clips };
+  return { transcript, signals, events, clips, chat };
+}
+
+// The tagger with the story pass's speaker names: how rank, grade and design show the transcript.
+export async function namedTagger(jobDir: string) {
+  const inputs = await loadTagInputs(jobDir);
+  const story = await readJson(join(jobDir, candidatesFile('story')), DiscoverOutputSchema);
+  const names = new Map(story.speakers.map((s) => [s.id, s.name]));
+  return { inputs, names, text: tagger(inputs, names) };
 }
 
 // Everything that shapes a Claude step's prompt, so changing any of it re-runs only that step.
@@ -155,19 +167,21 @@ export function discoverStep(
 
 export const mergeStep: Step = {
   name: 'merge',
-  // 2: saved slots for clipped moments (Phase 13).
-  version: 2,
-  inputs: ['transcript.json', 'clips.json', ...LENSES.map(candidatesFile)],
+  // 2: saved slots for clipped moments (Phase 13). 3: and for chat spikes (Phase 15).
+  version: 3,
+  inputs: ['transcript.json', 'clips.json', 'chat.json', ...LENSES.map(candidatesFile)],
   outputs: ['merged.json'],
   run: async (jobDir) => {
     const transcript = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
     const clips = await readJson(join(jobDir, 'clips.json'), TwitchClipsSchema);
+    const spikes = chatSpikes(await readJson(join(jobDir, 'chat.json'), ChatSchema));
     const passes = await Promise.all(
       LENSES.map(async (lens) => {
         const output = await readJson(join(jobDir, candidatesFile(lens)), DiscoverOutputSchema);
         return { lens, candidates: output.candidates };
       }),
     );
-    await writeJson(join(jobDir, 'merged.json'), mergeCandidates(transcript, passes, clips));
+    const merged = mergeCandidates(transcript, passes, clips, spikes);
+    await writeJson(join(jobDir, 'merged.json'), merged);
   },
 };

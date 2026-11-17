@@ -37,6 +37,8 @@ const deps = () => {
     heal: () => {},
     healing: () => false,
     setup: { state: () => SETUP_READY, retry: () => {} },
+    waiting: async () => ({}),
+    scheduleWaiting: async () => 0,
   };
   return { d, learning };
 };

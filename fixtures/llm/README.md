@@ -12,6 +12,8 @@ Tests never call the real `claude` CLI. They replay recordings from this folder 
   - `discover-story.podcast.json`: the story pass on Huberman × Goggins (2026-09-27, Opus 5.5),
     trimmed to 3 of 20 candidates.
   - `rank.round.json`: the first tournament call of the same run (8 pairs).
+  - `grade.game-stream.json`: the grade step on a 4-moment Five Nights at Freddy's VTuber stream
+    (2026-11-17, Opus 5.5): 0 strong, 2 maybe, 2 weak.
   - `packages/core/src/llm/recorded.test.ts` checks both still match their schemas.
 
 To check the real CLI by hand: `pnpm snip probe-llm` (one cheap Haiku call; prints tools, MCP

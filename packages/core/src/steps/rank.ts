@@ -1,7 +1,6 @@
 // S7 rank: bias-controlled pairwise tournament over the merged candidates (product-plan §6 S7).
 import { basename, join } from 'node:path';
 import {
-  DiscoverOutputSchema,
   type Match,
   type MergedCandidate,
   MergedSchema,
@@ -16,7 +15,7 @@ import { readJson, writeJson } from '../json-file.ts';
 import { runLlm } from '../llm/index.ts';
 import { promptText, renderPrompt } from '../llm/prompts.ts';
 import { startOf } from '../moments/merge.ts';
-import { clock, tagger } from '../moments/tagged-transcript.ts';
+import { clock } from '../moments/tagged-transcript.ts';
 import {
   applyRound,
   type Pairing,
@@ -33,7 +32,7 @@ import {
   candidatesFile,
   freshLog,
   LLM_SETTINGS,
-  loadTagInputs,
+  namedTagger,
   promptParams,
   TAG_INPUT_FILES,
 } from './discover.ts';
@@ -41,7 +40,11 @@ import {
 type Verdict = { readonly winner: 'A' | 'B'; readonly close: boolean; readonly reason: string };
 type Judge = (pairs: readonly Pairing[]) => Promise<Verdict[]>;
 
-function candidateText(candidate: MergedCandidate, range: (r: SentenceRange) => string): string {
+// A candidate as Claude sees it in rank and grade: its id, where it is, and its tagged lines.
+export function candidateText(
+  candidate: MergedCandidate,
+  range: (r: SentenceRange) => string,
+): string {
   const where = `${clock(startOf(candidate.spans))}, ${Math.round(candidate.durationS)} s`;
   return [`### ${candidate.id} (${where})`, ...candidate.ranges.map(range)].join('\n');
 }
@@ -115,11 +118,7 @@ export function rankStep(ctx: WorkerContext, llm: StepModel = LLM_SETTINGS): Ste
     run: async (jobDir) => {
       const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
       const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
-      const story = await readJson(join(jobDir, candidatesFile('story')), DiscoverOutputSchema);
-      const text = tagger(
-        await loadTagInputs(jobDir),
-        new Map(story.speakers.map((s) => [s.id, s.name])),
-      );
+      const { text } = await namedTagger(jobDir);
       const byId = new Map(candidates.map((c) => [c.id, c]));
       // Candidates are listed by id (start time), never in A/B order.
       const prompt = (pairs: readonly Pairing[]) => {

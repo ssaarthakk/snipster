@@ -46,6 +46,9 @@ export function parseDuration(text: string): number {
   return ((d * 24 + h) * 60 + m) * 60 + s;
 }
 
+export const isYouTube = (url: string) =>
+  /^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i.test(url);
+
 export const channelHandle = (url: string) => /youtube\.com\/(@[\w.-]+)/.exec(url)?.[1] ?? null;
 
 const IdSchema = z.object({ id: z.string() });

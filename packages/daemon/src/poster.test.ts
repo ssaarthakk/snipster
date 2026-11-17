@@ -12,7 +12,7 @@ import {
 import { jsonFixture, reply } from '@snipster/core/fake-http';
 import { DEFAULT_SETTINGS } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
-import { postingTick } from './poster.ts';
+import { postingTick, scheduleWaiting, waitingCount } from './poster.ts';
 import { states, world, youtube } from './poster-world.ts';
 
 describe('postingTick', () => {
@@ -155,5 +155,31 @@ describe('postingTick', () => {
       ['02', '2026-10-03T19:00:00.000Z'],
       ['01', '2026-10-04T12:00:00.000Z'],
     ]);
+  });
+});
+
+describe('Shorts waiting for a slot', () => {
+  // One slot a day, and today's has passed: the plan's two days hold one Short, so 02 waits.
+  const crowded = async () => {
+    const { deps, db } = await world(youtube({}).http, new Date('2026-10-03T13:00:00Z'));
+    const posting = { slots: ['12:00'], paused: false, uploadEarly: false };
+    writeSettings(db, { ...DEFAULT_SETTINGS, posting });
+    await postingTick(deps);
+    return { deps, db };
+  };
+
+  it('counts the cleared Shorts with no slot, per channel', async () => {
+    const { deps } = await crowded();
+    expect(await waitingCount(deps)).toEqual({ streamers: 1 });
+  });
+
+  it('gives waiting Shorts the next free slots past the planned days when asked', async () => {
+    const { deps, db } = await crowded();
+    expect(await scheduleWaiting(deps)).toBe(1);
+    expect(states(db).map(([nn, slot]) => [nn, slot])).toEqual([
+      ['01', '2026-10-04T12:00:00.000Z'],
+      ['02', '2026-10-05T12:00:00.000Z'],
+    ]);
+    expect(await waitingCount(deps)).toEqual({});
   });
 });

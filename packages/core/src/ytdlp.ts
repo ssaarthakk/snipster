@@ -9,7 +9,7 @@ import { RateLimitError } from './errors.ts';
 import { type RunOptions, runChecked } from './proc.ts';
 import type { WorkerContext } from './worker.ts';
 
-type YtDlpContext = Pick<WorkerContext, 'run' | 'ytDlp' | 'log'>;
+export type YtDlpContext = Pick<WorkerContext, 'run' | 'ytDlp' | 'log'>;
 
 const MINUTE = 60_000;
 const BOT_CHECK = /confirm you.re not a bot/i;

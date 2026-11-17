@@ -19,6 +19,7 @@ export const fetches = {
   settings: () => window.api.settings(),
   sources: () => window.api.sources(),
   stats: () => window.api.stats(),
+  waiting: () => window.api.waiting(),
 };
 
 // Tells every screen showing `topic` that this window changed it (the daemon announces only the

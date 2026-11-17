@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { discoverSchema, pairVerdictsSchema } from '@snipster/shared';
+import { discoverSchema, gradesSchema, pairVerdictsSchema } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 
 // Real structured outputs (fixtures/llm/README.md). If a schema change breaks them, re-record.
@@ -18,5 +18,18 @@ describe('recorded Claude answers', () => {
     expect(answer.verdicts.map((v) => v.pair).sort((a, b) => a - b)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8,
     ]);
+  });
+
+  it('parses a grade answer for a 4-moment game stream, one grade per moment', async () => {
+    const answer = gradesSchema(['c01', 'c02', 'c03', 'c04']).parse(
+      await fixture('grade.game-stream.json'),
+    );
+    expect(answer.grades.map((g) => g.grade)).toEqual(['weak', 'weak', 'maybe', 'maybe']);
+  });
+
+  it('rejects a grade answer that leaves a moment out', async () => {
+    const answer = (await fixture('grade.game-stream.json')) as { grades: unknown[] };
+    const partial = { grades: answer.grades.slice(1) };
+    expect(gradesSchema(['c01', 'c02', 'c03', 'c04']).safeParse(partial).success).toBe(false);
   });
 });

@@ -219,7 +219,10 @@ export function OutputSection({ draft, change }: Edit) {
   return (
     <Section id="output" title="Output">
       <div className="card">
-        <Row label="Shorts per video" hint="How many Shorts Snipster cuts from each stream.">
+        <Row
+          label="Shorts per video, at most"
+          hint="Only moments graded strong become Shorts, so a dull stream gives fewer or none. This caps a wild one."
+        >
           <Stepper
             value={draft.shortsPerVideo}
             min={1}

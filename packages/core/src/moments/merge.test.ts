@@ -92,6 +92,22 @@ describe('mergeCandidates', () => {
     expect(scores).toEqual([50, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 66, 67, 68, 69]);
   });
 
+  it('does fill the clip slots left over with chat-spike moments, strongest first', () => {
+    // As above, scores 50..69. One hot clip on score 50, so 4 of the 5 slots go to chat.
+    const many = Array.from({ length: 20 }, (_, i) => candidate(i * 2, i * 2 + 1, 50 + i));
+    const clips = [{ offsetS: 5, durationS: 10, views: 900, gameId: 'g' }];
+    // A spike 15 s into scores 51..55 (each 20 s long), so only that moment is before it.
+    const spikes = [3, 9, 4, 5, 6].map((ratio, i) => ({ atS: (i + 1) * 20 + 15, ratio }));
+    const merged = mergeCandidates(
+      transcript,
+      [{ lens: 'shorts', candidates: many }],
+      clips,
+      spikes,
+    );
+    const scores = merged.candidates.map((c) => c.score).sort((a, b) => a - b);
+    expect(scores).toEqual([50, 52, 53, 54, 55, 58, 59, 60, 61, 62, 63, 64, 66, 67, 68, 69]);
+  });
+
   it('measures a setup + payoff candidate by its ranges only', () => {
     const merged = mergeCandidates(transcript, [
       {

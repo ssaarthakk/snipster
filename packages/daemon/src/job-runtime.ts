@@ -5,18 +5,31 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   inWindow,
+  isYouTube,
   jobIdFor,
   kickVod,
+  kickVodChat,
   kickVodClips,
   localZone,
   pipelineSteps,
+  RateLimitError,
   readSettings,
   runProcess,
   setJobStyleVersion,
+  twitchVodChat,
   twitchVodId,
   vodClips,
+  type WorkerContext,
+  youtubeVodChat,
 } from '@snipster/core';
-import { CANCEL_STEP, type Job, type Settings, type Source } from '@snipster/shared';
+import {
+  CANCEL_STEP,
+  type Chat,
+  type Job,
+  NO_CHAT,
+  type Settings,
+  type Source,
+} from '@snipster/shared';
 import { type Notify, raise, type WebDeps } from './alerts.ts';
 import { freeAllReady } from './cleanup.ts';
 import { logSteps, throttle } from './job-log.ts';
@@ -59,6 +72,32 @@ const clipsOfVod = (deps: WebDeps) => async (url: string) => {
   return vodId && auth ? vodClips(deps.http, auth, vodId) : [];
 };
 
+// A Twitch, Kick or YouTube VOD's chat rate. Chat only adds a signal, so a failed read (Twitch's
+// integrity check, say) is logged and the job goes on without it. A cancel or a YouTube 429 still
+// stops the job, so the step runs again instead of caching no chat.
+const chatOfVod =
+  (deps: WebDeps, ctx: WorkerContext, signal: AbortSignal) =>
+  async (url: string): Promise<Chat> => {
+    try {
+      const kick = kickVod(url);
+      if (kick) {
+        return await kickVodChat(deps.http, kick);
+      }
+      const twitch = twitchVodId(url);
+      if (twitch) {
+        return await twitchVodChat(deps.http, twitch);
+      }
+      return isYouTube(url) ? await youtubeVodChat(ctx, url) : NO_CHAT;
+    } catch (error) {
+      if (signal.aborted || error instanceof RateLimitError) {
+        throw error;
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      ctx.log(`Chat could not be read, so this job has no chat signal: ${message}`);
+      return NO_CHAT;
+    }
+  };
+
 // The job's pipeline, with each step's start, end and progress reported to the app. Its processes
 // stop when the job is cancelled.
 async function reportingSteps(job: Job, source: Source, { settings, signal }: Run, deps: WebDeps) {
@@ -79,6 +118,7 @@ async function reportingSteps(job: Job, source: Source, { settings, signal }: Ru
     style,
     settings,
     clipsOfVod: clipsOfVod(deps),
+    chatOfVod: chatOfVod(deps, ctx, signal),
   });
   return logSteps(steps, {
     log,

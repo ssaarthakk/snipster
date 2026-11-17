@@ -1,14 +1,17 @@
-// S8 design: one Claude call per top-ranked moment turns it into an EDL intent — a hook-first,
-// 15–35 s edit keyed by word indices (product-plan §6 S8, docs/research/2026-09-28-viral-clips.md).
+// S8 design: one Claude call per top-ranked moment graded strong turns it into an EDL intent — a
+// hook-first edit keyed by word indices, as long as its kind of moment aims for (product-plan §6 S8,
+// docs/research/2026-09-28-viral-clips.md, docs/plans/2026-11-17-quality-bar.md).
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   DEFAULT_SETTINGS,
-  DiscoverOutputSchema,
   designSchema,
+  GradesSchema,
+  KIND_LENGTH_S,
   type MergedCandidate,
   MergedSchema,
   MetadataSchema,
+  type MomentKind,
   RankingSchema,
   type Shorts,
   ShortsSchema,
@@ -22,14 +25,13 @@ import { readJson, writeJson } from '../json-file.ts';
 import { runLlm } from '../llm/index.ts';
 import { promptText, renderPrompt } from '../llm/prompts.ts';
 import type { Range } from '../media/sections.ts';
-import { tagger } from '../moments/tagged-transcript.ts';
 import { styleBlock } from '../style/prompt.ts';
 import type { WorkerContext } from '../worker.ts';
 import {
   candidatesFile,
   freshLog,
   LLM_SETTINGS,
-  loadTagInputs,
+  namedTagger,
   promptParams,
   TAG_INPUT_FILES,
 } from './discover.ts';
@@ -41,10 +43,7 @@ export const intentFile = (nn: string) => `shorts/${nn}.intent.json`;
 // The words Claude edits a moment from: its sentences ±30, each word with its global index.
 // The review step shows the same window, so a fix is checked against the same bounds.
 export async function momentWords(jobDir: string) {
-  const inputs = await loadTagInputs(jobDir);
-  const story = await readJson(join(jobDir, candidatesFile('story')), DiscoverOutputSchema);
-  const names = new Map(story.speakers.map((s) => [s.id, s.name]));
-  const text = tagger(inputs, names);
+  const { inputs, names, text } = await namedTagger(jobDir);
   const { sentences, words } = inputs.transcript;
   const around = (c: MergedCandidate) => {
     const from = Math.min(...c.ranges.map((r) => r.from));
@@ -81,8 +80,9 @@ export async function designWindows(jobDir: string): Promise<Range[]> {
 async function designer(jobDir: string, style: StyleProfile | null) {
   const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
   const { words, names, around } = await momentWords(jobDir);
-  const prompt = (c: MergedCandidate) => {
+  const prompt = (c: MergedCandidate, kind: MomentKind) => {
     const { from, to, first, last, text } = around(c);
+    const [shortest, longest] = KIND_LENGTH_S[kind];
     const rendered = renderPrompt('design', {
       title: metadata.title,
       channel: metadata.channel ?? 'unknown',
@@ -91,6 +91,8 @@ async function designer(jobDir: string, style: StyleProfile | null) {
       hook: c.hook,
       payoff: c.payoff,
       reasons: c.reasons.join(' / '),
+      kind,
+      length: `${shortest}–${longest} s`,
       from,
       to,
       firstWord: first,
@@ -125,21 +127,25 @@ export function pickDistinct(
   return chosen;
 }
 
-async function topCandidates(jobDir: string, top: number): Promise<MergedCandidate[]> {
+// The best-ranked moments graded strong, at most `top`; a moment the grades left out counts as weak.
+async function topCandidates(jobDir: string, top: number) {
   const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
   const { order } = await readJson(join(jobDir, 'ranking.json'), RankingSchema);
+  const { grades } = await readJson(join(jobDir, 'grades.json'), GradesSchema);
   // Speech length stands in for video length (transcript.json is already an input of this step).
   const { words } = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
   const byId = new Map(candidates.map((c) => [c.id, c]));
-  return pickDistinct(
-    order.flatMap((entry) => byId.get(entry.id) ?? []),
+  const strong = new Map(grades.filter((g) => g.grade === 'strong').map((g) => [g.id, g.kind]));
+  const chosen = pickDistinct(
+    order.flatMap((entry) => (strong.has(entry.id) ? (byId.get(entry.id) ?? []) : [])),
     top,
     words.at(-1)?.end ?? 0,
   );
+  return chosen.map((candidate) => ({ candidate, kind: strong.get(candidate.id) ?? 'talk' }));
 }
 
 // `style`: the niche's style profile; without one, the design prompt is niche-neutral.
-// `llm` and `top` come from the app's settings: the model, and how many Shorts per video.
+// `llm` and `top` come from the app's settings: the model, and at most how many Shorts per video.
 export function designStep(
   ctx: WorkerContext,
   style: StyleProfile | null = null,
@@ -149,12 +155,14 @@ export function designStep(
   const templates = ['design-system', 'design', ...(style ? ['design-style'] : [])];
   return {
     name: 'design',
-    version: 1,
+    // 2: only moments graded strong, with a length per kind.
+    version: 2,
     params: { ...promptParams(templates, llm), top, ...(style ? { style } : {}) },
     inputs: [
       'metadata.json',
       'merged.json',
       'ranking.json',
+      'grades.json',
       candidatesFile('story'),
       ...TAG_INPUT_FILES,
     ],
@@ -163,9 +171,9 @@ export function designStep(
       const { prompt, words } = await designer(jobDir, style);
       await mkdir(join(jobDir, 'shorts'), { recursive: true });
       const shorts: Shorts['shorts'] = [];
-      for (const [i, candidate] of (await topCandidates(jobDir, top)).entries()) {
+      for (const [i, { candidate, kind }] of (await topCandidates(jobDir, top)).entries()) {
         const nn = String(i + 1).padStart(2, '0');
-        const request = prompt(candidate);
+        const request = prompt(candidate, kind);
         try {
           const intent = await runLlm(
             {

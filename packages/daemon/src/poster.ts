@@ -16,6 +16,7 @@ import {
   readSecret,
   readSettings,
   updatePost,
+  waitingShorts,
 } from '@snipster/core';
 import { type DaemonEvent, GoogleClientSchema, type Job } from '@snipster/shared';
 import { uploadDue, verifyUploaded } from './poster-upload.ts';
@@ -42,8 +43,11 @@ const existing = (shorts: ReadonlyMap<string, ShortInfo>, db: DatabaseSync): Exi
     return { ...post, sourceId: short?.sourceId ?? null, spans: short?.spans ?? [] };
   });
 
+// What planning reads and writes: no YouTube calls.
+type PlanDeps = Pick<PosterDeps, 'db' | 'jobDir' | 'now' | 'tz'>;
+
 // Channels that can take posts now: connected, and not waiting out YouTube's upload limit.
-const openChannels = (deps: PosterDeps) =>
+const openChannels = (deps: PlanDeps) =>
   new Set(
     listChannels(deps.db)
       .filter((c) => c.status === 'connected')
@@ -71,21 +75,41 @@ function respaceMissed(deps: PosterDeps, shorts: ReadonlyMap<string, ShortInfo>,
   return missed.length > 0;
 }
 
-function planNew(deps: PosterDeps, shorts: ReadonlyMap<string, ShortInfo>, slots: string[]) {
+function planNew(deps: PlanDeps, shorts: ReadonlyMap<string, ShortInfo>, days?: number) {
   const planned = planPosts({
     candidates: [...shorts.values()],
     existing: existing(shorts, deps.db),
-    slots,
+    slots: readSettings(deps.db).posting.slots,
     channels: openChannels(deps),
     now: deps.now(),
     tz: deps.tz,
-    // Uploading everything at once (Settings › Posting): fill two weeks of slots, not two days.
-    ...(readSettings(deps.db).posting.uploadEarly ? { days: EARLY_DAYS } : {}),
+    ...(days ? { days } : {}),
   });
   for (const post of planned) {
     insertPost(deps.db, post);
   }
-  return planned.length > 0;
+  return planned.length;
+}
+
+// Posts › "waiting for a slot": cleared Shorts the plan's days had no room for, per channel.
+export async function waitingCount(deps: PlanDeps): Promise<Record<string, number>> {
+  const shorts = await gatherShorts(deps.db, deps.jobDir);
+  const waiting = waitingShorts({
+    candidates: [...shorts.values()],
+    existing: existing(shorts, deps.db),
+    channels: openChannels(deps),
+  });
+  const counts: Record<string, number> = {};
+  for (const short of waiting) {
+    counts[short.niche] = (counts[short.niche] ?? 0) + 1;
+  }
+  return counts;
+}
+
+// Posts › "Schedule them": the waiting Shorts take the free slots up to two weeks out, as with
+// uploadEarly, once. They upload a day before their slot as usual.
+export async function scheduleWaiting(deps: PlanDeps): Promise<number> {
+  return planNew(deps, await gatherShorts(deps.db, deps.jobDir), EARLY_DAYS);
 }
 
 export async function postingTick(deps: PosterDeps): Promise<void> {
@@ -96,7 +120,8 @@ export async function postingTick(deps: PosterDeps): Promise<void> {
   }
   const shorts = await gatherShorts(deps.db, deps.jobDir);
   const moved = respaceMissed(deps, shorts, posting.slots);
-  const added = planNew(deps, shorts, posting.slots);
+  // Uploading everything at once (Settings › Posting): fill two weeks of slots, not two days.
+  const added = planNew(deps, shorts, posting.uploadEarly ? EARLY_DAYS : undefined) > 0;
   if (moved || added) {
     deps.publish({ type: 'changed', what: 'posts' });
   }

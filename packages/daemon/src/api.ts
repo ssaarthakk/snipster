@@ -31,7 +31,15 @@ import {
   retryJob,
   startJob,
 } from './api-jobs.ts';
-import { cancelPost, dismiss, getAlerts, getPosts, retryPost } from './api-posts.ts';
+import {
+  cancelPost,
+  dismiss,
+  getAlerts,
+  getPosts,
+  getWaiting,
+  postWaiting,
+  retryPost,
+} from './api-posts.ts';
 import { createSource, frame, removeSource, updateSource } from './api-sources.ts';
 import { getStats, learnNow, putActiveStyle } from './api-stats.ts';
 import { freeLeftovers, freePublished, getStorage } from './api-storage.ts';
@@ -68,6 +76,8 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['GET', /^\/posts$/, getPosts],
   ['POST', /^\/posts\/([^/]+)\/cancel$/, cancelPost],
   ['POST', /^\/posts\/([^/]+)\/retry$/, retryPost],
+  ['GET', /^\/posts\/waiting$/, getWaiting],
+  ['POST', /^\/posts\/waiting\/schedule$/, postWaiting],
   ['GET', /^\/setup$/, (deps) => ok(deps.setup.state())],
   [
     'POST',

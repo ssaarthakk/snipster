@@ -1,7 +1,7 @@
-// New finished VODs and their clips on a Kick source (Phase 14), from Kick's website API. It is
+// New finished VODs, their clips and chat on a Kick source (Phase 14, 15), from Kick's website API. It is
 // unofficial (the official API has no VODs or clips), so every answer is checked with Zod. It needs
 // no login, and its VOD list marks the one still streaming, like Twitch's live check.
-import type { TwitchClips } from '@snipster/shared';
+import { type Chat, NO_CHAT, type TwitchClips } from '@snipster/shared';
 import { z } from 'zod';
 import { KickError } from '../errors.ts';
 import type { Http } from '../http.ts';
@@ -45,6 +45,7 @@ const utc = (time: string) => Date.parse(`${time.replace(' ', 'T')}Z`);
 const StreamsSchema = z.array(
   z.object({
     id: z.number(),
+    channel_id: z.number(),
     session_title: z.string(),
     is_live: z.boolean(),
     start_time: z.string(),
@@ -55,6 +56,11 @@ const StreamsSchema = z.array(
 type Stream = z.infer<typeof StreamsSchema>[number];
 
 const streamsOf = (http: Http, slug: string) => kick(http, `${slug}/videos`, StreamsSchema);
+
+// Null for a VOD gone from the channel's recent list (a pasted old link): clips and chat only add a
+// signal, so it gets none.
+const streamOf = async (http: Http, vod: KickVod) =>
+  (await streamsOf(http, vod.slug)).find((s) => s.video.uuid === vod.uuid) ?? null;
 
 type Query = { readonly slug: string; readonly since: Date };
 
@@ -99,10 +105,9 @@ function clipsIn(stream: Stream, clips: z.infer<typeof ClipsPageSchema>['clips']
     }));
 }
 
-// The clips viewers made of one VOD, read newest first back to the VOD's start. None for a VOD
-// gone from the channel's recent list (a pasted old link): clips only add a signal.
+// The clips viewers made of one VOD, read newest first back to the VOD's start.
 export async function kickVodClips(http: Http, vod: KickVod): Promise<TwitchClips> {
-  const stream = (await streamsOf(http, vod.slug)).find((s) => s.video.uuid === vod.uuid);
+  const stream = await streamOf(http, vod);
   if (!stream) {
     return [];
   }
@@ -118,4 +123,66 @@ export async function kickVodClips(http: Http, vod: KickVod): Promise<TwitchClip
     query.set('cursor', page.nextCursor);
   }
   return clips;
+}
+
+// Chat history: a page is the 25 messages before its cursor (a time in µs), newest first, and the
+// cursor of the next, older page. Calls go one at a time: 6 at once got HTTP 429 within minutes,
+// while 400 in a row (~1.3 s each) did not (2026-11-17).
+const ChatPageSchema = z.object({
+  data: z.object({
+    messages: z.array(z.object({ created_at: z.string() })),
+    cursor: z.string().nullish(),
+  }),
+});
+const CHAT_PAGE = 25;
+const CHAT_JUMP_S = 10;
+const MIN_SPAN_S = 0.1;
+
+type Walk = { readonly rate: number[]; readonly startMs: number };
+
+const secondOf = ({ startMs }: Walk, ms: number) => Math.floor((ms - startMs) / 1000);
+
+// Counts one page into the rate; the cursor of the page before it, or null at the VOD's start.
+// ponytail: when chat outruns a page (25 messages in under 10 s), the rest of those 10 s is filled
+// at the page's rate and skipped, so a call covers at least 10 s however busy chat is.
+function countPage(walk: Walk, cursorMs: number, page: z.infer<typeof ChatPageSchema>) {
+  const times = page.data.messages.map((m) => Date.parse(m.created_at));
+  for (const t of times.filter((t) => t >= walk.startMs)) {
+    const second = secondOf(walk, t);
+    walk.rate[second] = (walk.rate[second] ?? 0) + 1;
+  }
+  // The next cursor is the oldest message's time to the µs. created_at has whole seconds only: a
+  // full page read as 25 a second at most, so a 12 msg/s chat showed no spike (2026-11-17).
+  const next = page.data.cursor ? Number(page.data.cursor) / 1000 : null;
+  const oldest = next ?? times.reduce((min, t) => Math.min(min, t), cursorMs);
+  const spanS = (cursorMs - oldest) / 1000;
+  if (times.length === CHAT_PAGE && spanS < CHAT_JUMP_S) {
+    const jumpMs = cursorMs - CHAT_JUMP_S * 1000;
+    const perS = CHAT_PAGE / Math.max(MIN_SPAN_S, spanS);
+    for (let at = Math.max(jumpMs, walk.startMs); at < cursorMs; at += 1000) {
+      walk.rate[secondOf(walk, at)] = perS;
+    }
+    return jumpMs > walk.startMs ? jumpMs : null;
+  }
+  return times.length && next !== null && next > walk.startMs ? next : null;
+}
+
+// Messages per VOD second, read from the VOD's end back to its start: ~1 call per 20 s of a 1 msg/s
+// chat (xQc), at most 1 per 10 s of a busier one.
+export async function kickVodChat(http: Http, vod: KickVod): Promise<Chat> {
+  const stream = await streamOf(http, vod);
+  if (!stream) {
+    return NO_CHAT;
+  }
+  const startMs = utc(stream.start_time);
+  const walk: Walk = {
+    rate: Array.from({ length: Math.ceil(stream.duration / 1000) }, () => 0),
+    startMs,
+  };
+  let cursorMs: number | null = startMs + stream.duration;
+  while (cursorMs !== null) {
+    const path = `${stream.channel_id}/messages?cursor=${Math.round(cursorMs * 1000)}`;
+    cursorMs = countPage(walk, cursorMs, await kick(http, path, ChatPageSchema));
+  }
+  return { rate: walk.rate.map((n) => Math.round(n * 100) / 100) };
 }

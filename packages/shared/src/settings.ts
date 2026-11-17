@@ -65,7 +65,7 @@ export const SettingsSchema = z.object({
     review: StepModelSchema,
     judge: StepModelSchema,
   }),
-  // Top-ranked moments turned into Shorts per video.
+  // At most this many Shorts per video: the top-ranked moments graded strong (steps/grade.ts).
   shortsPerVideo: z.number().int().min(1).max(12),
   // Shorts the safety gate posts per video; the rest wait on hold.
   postsPerVideo: z.number().int().min(0).max(12),

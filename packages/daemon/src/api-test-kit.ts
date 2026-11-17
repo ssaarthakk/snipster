@@ -54,6 +54,8 @@ export const deps = () => {
         setupControl.retries += 1;
       },
     },
+    waiting: async () => ({}),
+    scheduleWaiting: async () => 0,
   };
   return Object.assign(d, { woken, cancelled, started, saved, healed, setupControl });
 };

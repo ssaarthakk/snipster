@@ -7,7 +7,15 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createServer as createNetServer } from 'node:net';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
-import { grabFrame, jobIdFor, openDb, readSettings, runChecks, runProcess } from '@snipster/core';
+import {
+  grabFrame,
+  jobIdFor,
+  localZone,
+  openDb,
+  readSettings,
+  runChecks,
+  runProcess,
+} from '@snipster/core';
 import { DAEMON_INFO_FILE, type DaemonInfo, type Settings } from '@snipster/shared';
 import { type Notify, raise } from './alerts.ts';
 import { type ApiDeps, handleRequest } from './api.ts';
@@ -21,6 +29,7 @@ import { createLearner } from './learner.ts';
 import { syncLoginItem } from './login-item.ts';
 import { startLoops } from './loops.ts';
 import { dataDir, jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
+import { scheduleWaiting, waitingCount } from './poster.ts';
 import { createSetup } from './setup.ts';
 import { listNiches } from './style.ts';
 
@@ -113,6 +122,11 @@ function apiDeps(
   learn: ReturnType<typeof createLearner>,
 ): ApiDeps {
   const tools = { run: runProcess, workerDir, ytDlp, log: () => {} };
+  const planning = {
+    ...base,
+    jobDir: (job: { url: string }) => jobDirOf(job.url),
+    tz: localZone(),
+  };
   return {
     db: base.db,
     token: randomBytes(24).toString('hex'),
@@ -143,6 +157,8 @@ function apiDeps(
     },
     ...createHealer(base, tools),
     setup: { state: setup.state, retry: () => void setup.start() },
+    waiting: () => waitingCount(planning),
+    scheduleWaiting: () => scheduleWaiting(planning),
   };
 }
 

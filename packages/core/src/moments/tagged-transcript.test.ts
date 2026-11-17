@@ -29,7 +29,7 @@ const events: AudioEvents = {
     { label: 'cheering', start: 18, end: 22, confidence: 0.5 },
   ],
 };
-const inputs: TagInputs = { transcript, signals, events, clips: [] };
+const inputs: TagInputs = { transcript, signals, events, clips: [], chat: { rate: [] } };
 
 describe('tagger', () => {
   const lines = tagger(inputs).full().split('\n');
@@ -84,6 +84,24 @@ describe('tagger with Twitch clips', () => {
 
   it('ignores clips below the VOD’s median views', () => {
     expect(clipped.range({ from: 3, to: 3 })).not.toContain('CLIPPED');
+  });
+});
+
+describe('tagger with chat spikes', () => {
+  // Ten minutes of chat at 1 message a second, with a burst of 6 a second at `atS`.
+  const spikeAt = (atS: number) => {
+    const rate = Array.from({ length: 600 }, () => 1);
+    rate.fill(6, atS, atS + 10);
+    return tagger({ ...inputs, chat: { rate } }).full();
+  };
+
+  it('does tag the last sentence in the 15 s before chat spiked', () => {
+    expect(spikeAt(30)).toContain('We did it anyway. [CHAT ×6] [LOW-CONF]');
+    expect(spikeAt(20)).toContain('No way. [LAUGHTER 1.8s] [CHAT ×6]');
+  });
+
+  it('does not tag a sentence when chat spiked over 15 s after it', () => {
+    expect(spikeAt(50)).not.toContain('CHAT');
   });
 });
 

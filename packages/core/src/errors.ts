@@ -67,7 +67,7 @@ export class AuthExpiredError extends Error {
   override readonly name: string = 'AuthExpiredError';
 }
 
-// A Twitch Helix call failed (the app's credentials, or the channel).
+// A Twitch Helix or GQL call failed (the app's credentials, or the channel).
 export class TwitchError extends Error {
   override readonly name: string = 'TwitchError';
 }

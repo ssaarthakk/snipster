@@ -38,6 +38,9 @@ export type ApiDeps = {
   readonly healing: (jobId: string, nn: string) => boolean;
   // First-run setup of the installed app (Phase 12): how it's going, and trying it again.
   readonly setup: { readonly state: () => SetupState; readonly retry: () => void };
+  // Posts screen: cleared Shorts with no slot yet (per channel), and giving them the free slots.
+  readonly waiting: () => Promise<Record<string, number>>;
+  readonly scheduleWaiting: () => Promise<number>;
 };
 
 export type ApiRequest = {

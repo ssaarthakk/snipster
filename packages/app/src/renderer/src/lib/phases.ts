@@ -7,9 +7,18 @@ export const PHASES = [
   {
     label: 'Understand',
     // metadata (the stream's title and description) runs after the transcript since Phase 9.
-    steps: ['transcribe', 'diarize', 'transcript', 'audio-events', 'clips', 'signals', 'metadata'],
+    steps: [
+      'transcribe',
+      'diarize',
+      'transcript',
+      'audio-events',
+      'clips',
+      'chat',
+      'signals',
+      'metadata',
+    ],
   },
-  { label: 'Find moments', steps: ['discover', 'merge', 'rank'] },
+  { label: 'Find moments', steps: ['discover', 'merge', 'rank', 'grade'] },
   { label: 'Edit', steps: ['design', 'fetch-video', 'shots', 'faces', 'speakers', 'render'] },
   { label: 'Check', steps: ['review', 'judge'] },
 ] as const;

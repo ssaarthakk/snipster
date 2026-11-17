@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { EdlIntentSchema, ShortsSchema } from '@snipster/shared';
+import { EdlIntentSchema, type GRADES, type MOMENT_KINDS, ShortsSchema } from '@snipster/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeJson } from '../json-file.ts';
 import type { Row } from '../test-transcript.ts';
@@ -43,6 +43,12 @@ const intent = (
   why: 'Strong hook.',
 });
 
+type Graded = [string, (typeof GRADES)[number], (typeof MOMENT_KINDS)[number]];
+const writeGrades = (...grades: Graded[]) =>
+  writeJson(join(jobDir, 'grades.json'), {
+    grades: grades.map(([id, grade, kind]) => ({ id, grade, kind, reason: `${grade} ${kind}` })),
+  });
+
 let jobDir = '';
 beforeEach(async () => {
   jobDir = await jobWithAnalysis(rows);
@@ -59,6 +65,7 @@ beforeEach(async () => {
   });
   await mkdir(join(jobDir, 'candidates'));
   await writeJson(join(jobDir, 'candidates', 'story.json'), { speakers: [], candidates: [] });
+  await writeGrades(['c01', 'strong', 'talk'], ['c02', 'strong', 'talk']);
 });
 afterEach(async () => {
   await rm(jobDir, { recursive: true, force: true });
@@ -159,6 +166,36 @@ describe('designStep settings', () => {
     const { run } = fakeClaude([intent([{ from: 100, to: 114 }])]);
     await designStep(stepContext(run), null, undefined, 1).run(jobDir);
     expect((await readShorts()).shorts.map((s) => s.candidateId)).toEqual(['c02']);
+  });
+});
+
+describe('designStep grades', () => {
+  const designed = async (answers: unknown[]) => {
+    const claude = fakeClaude(answers);
+    await designStep(stepContext(claude.run)).run(jobDir);
+    return { ids: (await readShorts()).shorts.map((s) => s.candidateId), prompts: claude.prompts };
+  };
+
+  it('designs only the moments graded strong, in ranking order', async () => {
+    await writeGrades(['c01', 'strong', 'chaos'], ['c02', 'maybe', 'talk']);
+    expect((await designed([intent()])).ids).toEqual(['c01']);
+  });
+
+  it('makes no Short when no moment is graded strong', async () => {
+    await writeGrades(['c01', 'weak', 'talk'], ['c02', 'maybe', 'rp']);
+    expect(await designed([])).toEqual({ ids: [], prompts: [] });
+  });
+
+  it('counts a moment the grades left out as weak', async () => {
+    await writeGrades(['c01', 'strong', 'chaos']);
+    expect((await designed([intent()])).ids).toEqual(['c01']);
+  });
+
+  it('gives Claude the length its kind of moment aims for', async () => {
+    await writeGrades(['c01', 'strong', 'chaos'], ['c02', 'strong', 'rp']);
+    const { prompts } = await designed([intent([{ from: 100, to: 114 }]), intent()]);
+    expect(prompts[0]).toContain('Kind: rp (aim for 30–45 s)');
+    expect(prompts[1]).toContain('Kind: chaos (aim for 12–30 s)');
   });
 });
 

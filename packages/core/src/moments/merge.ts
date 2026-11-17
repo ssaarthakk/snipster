@@ -10,6 +10,7 @@ import type {
   Transcript,
   TwitchClips,
 } from '@snipster/shared';
+import { type ChatSpike, spikeSpan } from './chat-spikes.ts';
 import { hotClips } from './tagged-transcript.ts';
 
 // Speech span before S8 tightens it (filler and pause cuts shorten a clip by 10–20%).
@@ -19,8 +20,8 @@ const MAX_LOW_CONFIDENCE = 1 / 3;
 const SAME_MOMENT = 0.5;
 const CONSENSUS_BONUS = 10;
 const KEEP = 16;
-// A third of KEEP (as in openshorts) goes to the moments chat clipped most, so a low score can't drop
-// them before the tournament sees them.
+// A third of KEEP (as in openshorts) goes to the moments chat clipped most, then to the ones chat
+// spiked on (Phase 15), so a low score can't drop them before the tournament sees them.
 const CLIPPED_SLOTS = 5;
 
 type Pass = { readonly lens: Lens; readonly candidates: readonly Candidate[] };
@@ -120,8 +121,13 @@ function toMerged(members: readonly Found[]): Ranked {
 
 const byScore = (a: Ranked, b: Ranked) => b.score - a.score || startOf(a.spans) - startOf(b.spans);
 
-// The CLIPPED_SLOTS moments with the most hot-clip views first, then the best scores.
-function keep(merged: readonly Ranked[], clips: TwitchClips): Ranked[] {
+// The CLIPPED_SLOTS moments with the most hot-clip views first, then the strongest chat spikes, then
+// the best scores.
+function keep(
+  merged: readonly Ranked[],
+  clips: TwitchClips,
+  spikes: readonly ChatSpike[],
+): Ranked[] {
   const hot = hotClips(clips);
   const views = (m: Ranked) =>
     hot
@@ -131,14 +137,23 @@ function keep(merged: readonly Ranked[], clips: TwitchClips): Ranked[] {
     .filter((m) => views(m) > 0)
     .sort((a, b) => views(b) - views(a) || byScore(a, b))
     .slice(0, CLIPPED_SLOTS);
-  const rest = merged.filter((m) => !clipped.includes(m)).sort(byScore);
-  return [...clipped, ...rest].slice(0, KEEP);
+  // The strongest chat spike just after a moment; 0 for none.
+  const ratio = (m: Ranked) =>
+    Math.max(0, ...spikes.filter((s) => overlap(m.spans, [spikeSpan(s)]) > 0).map((s) => s.ratio));
+  const chatted = merged
+    .filter((m) => !clipped.includes(m) && ratio(m) > 0)
+    .sort((a, b) => ratio(b) - ratio(a) || byScore(a, b))
+    .slice(0, CLIPPED_SLOTS - clipped.length);
+  const slotted = [...clipped, ...chatted];
+  const rest = merged.filter((m) => !slotted.includes(m)).sort(byScore);
+  return [...slotted, ...rest].slice(0, KEEP);
 }
 
 export function mergeCandidates(
   transcript: Transcript,
   passes: readonly Pass[],
   clips: TwitchClips = [],
+  spikes: readonly ChatSpike[] = [],
 ): Merged {
   const all = passes.flatMap((pass) =>
     pass.candidates.map((candidate) => ({
@@ -150,7 +165,7 @@ export function mergeCandidates(
   const drops = all.map((item) => dropReason(transcript, item));
   const found = all.filter((_, i) => drops[i] === null);
   const dropped = (reason: Drop) => drops.filter((d) => d === reason).length;
-  const best = keep(cluster(found).map(toMerged), clips).sort(
+  const best = keep(cluster(found).map(toMerged), clips, spikes).sort(
     (a, b) => startOf(a.spans) - startOf(b.spans),
   );
   return {

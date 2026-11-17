@@ -4,6 +4,7 @@ import { join, parse } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Metadata } from '@snipster/shared';
 import { z } from 'zod';
+import { isYouTube } from '../discovery/youtube.ts';
 import { ProcessError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { writeJson } from '../json-file.ts';
@@ -41,7 +42,6 @@ const liveDeps: MetadataDeps = {
 // When YouTube blocks yt-dlp ("confirm you're not a bot", lasting 429s), its public oEmbed
 // endpoint still gives the title and channel: enough for discovery (no description).
 const OEmbedSchema = z.looseObject({ title: z.string(), author_name: z.string() });
-const isYouTube = (url: string) => /(^|\.)(youtube\.com|youtu\.be)$/i.test(new URL(url).hostname);
 
 async function oEmbedMetadata(url: string, deps: MetadataDeps): Promise<Metadata> {
   const endpoint = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`;

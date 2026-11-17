@@ -52,6 +52,7 @@ export {
   kickFollowers,
   kickSlug,
   kickVod,
+  kickVodChat,
   kickVodClips,
 } from './discovery/kick.ts';
 export { type Creator, type FoundStream, orderFound } from './discovery/order.ts';
@@ -67,12 +68,15 @@ export {
   twitchVodId,
   vodClips,
 } from './discovery/twitch.ts';
+export { twitchVodChat } from './discovery/twitch-chat.ts';
 export {
   type FoundVideo,
   finishedVideos,
+  isYouTube,
   resolveChannelId,
   youtubeSubscribers,
 } from './discovery/youtube.ts';
+export { youtubeVodChat } from './discovery/youtube-chat.ts';
 export { dueUploads, MAX_DRIVE_TRIES } from './drive/due.ts';
 export { driveAuthUrl } from './drive/oauth.ts';
 export { uploadShort } from './drive/upload.ts';
@@ -82,6 +86,7 @@ export {
   ProcessError,
   QuotaError,
   QuotaExceededError,
+  RateLimitError,
   UploadLimitError,
   YouTubeError,
 } from './errors.ts';
@@ -113,6 +118,7 @@ export {
   freeSlots,
   LEAD_MS,
   planPosts,
+  waitingShorts,
 } from './posting/plan.ts';
 export { inWindow, localDate, localZone, pacificDay } from './posting/time.ts';
 export { type Runner, runChecked, runProcess, startProcess } from './proc.ts';

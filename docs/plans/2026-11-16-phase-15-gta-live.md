@@ -29,7 +29,7 @@ Starts Phase 15 (14b and 14c stay deferred).
 - Installer 1.7.2. Commit the version bump with the build this time (git was showing 1.7.0 while 1.7.1
   was installed).
 
-### [ ] 15b. Chat spikes as a moment signal on VODs (before Nov 18 if the probes pass)
+### [x] 15b. Chat spikes as a moment signal on VODs (before Nov 18 if the probes pass)
 **Probe first (half a day, a scratch script, no product code):**
 - Twitch: GQL `VideoCommentsByOffsetOrCursor` in offset mode on a real GTA VOD. Check: the current hash,
   no integrity error, and how long a full VOD takes. Unofficial and fragile (TwitchDownloader says Twitch
@@ -64,6 +64,9 @@ Starts Phase 15 (14b and 14c stay deferred).
   after the clipped ones, strongest ratio first. `mergeStep` version 3, with `chat.json` as an input.
 - Tests (`write-tests` skill): spike finding from a fixture array, tag placement with the lag, the merge
   slots, and each reader against a recorded fixture in `fixtures/twitch/`, `fixtures/youtube/`.
+
+### [x] 15e. A quality bar instead of 6 Shorts per VOD (user request 2026-11-17, before launch)
+Plan: docs/plans/2026-11-17-quality-bar.md. Built ahead of 15c and 15d, which come after launch.
 
 ### [ ] 15c. Live watcher, detection only (after launch, a dry run on real streams)
 - `daemon/live.ts`: every 2 min, find allowed Twitch and Kick sources that are live in the focus game

@@ -1,0 +1,10 @@
+{
+  "errors": [
+    {
+      "message": "failed integrity check",
+      "path": ["video", "comments"],
+      "extensions": { "code": "IntegrityCheckFailed" }
+    }
+  ],
+  "data": { "video": { "id": "2930897320", "comments": null } }
+}

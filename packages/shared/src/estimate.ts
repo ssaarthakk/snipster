@@ -19,11 +19,15 @@ export const STEP_COSTS: readonly StepCost[] = [
   cost('transcript', 0, 1),
   cost('audio-events', 120),
   cost('clips', 0, 2),
+  // Chat replay (Phase 15): YouTube ~45 s per hour (yt-dlp); Kick up to ~11 min per hour of a busy
+  // chat (one call per 10 s, ~1.6 s each); Twitch up to ~3 min (one per 10 s, ~0.5 s each).
+  cost('chat', 300),
   cost('signals', 10),
   cost('metadata', 0, 5),
   ...LENSES.map((lens) => cost(`discover-${lens}`, 20, 60)),
   cost('merge', 0, 1),
   cost('rank', 0, 100),
+  cost('grade', 0, 60),
   cost('design', 0, 100),
   cost('fetch-video', 0, 600),
   // On the downloaded sections only: about 25 min of video, whatever the stream's length.

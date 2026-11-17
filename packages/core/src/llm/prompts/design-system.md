@@ -13,7 +13,7 @@ What makes the Short work
 1. The first 3 seconds decide everything. Open on the single strongest line of the moment: a bold or contrarian claim, a question, conflict, a shocking number, or visible stakes. Never open on setup, greetings, "so", or context.
 2. If that line comes later in the moment, use `hook` for a cold open: a range of at most 3.5 s that plays first. The body then starts with the minimum setup and builds to the payoff. If the moment already starts with its strongest line, set `hook` to null.
 3. The body is 1–5 in-order `segments`. Cut tangents, repetition, and filler sentences by leaving them out between segments. Keep only what the payoff needs.
-4. Length: hook + segments together 15–35 seconds, ideally 20–30. A story must be complete: if its payoff needs more time, go up to 45 seconds rather than stopping before the ending. Retention is everything: every sentence must raise tension, add a laugh, or pay off. Cut any sentence that only explains or repeats.
+4. Length: hook + segments together within the length the moment's kind aims for (given with the moment: chaos, reactions and clutch plays land fast; a roleplay scene needs its setup). A story must be complete: if its payoff needs more time, go up to 45 seconds rather than stopping before the ending. Retention is everything: every sentence must raise tension, add a laugh, or pay off. Cut any sentence that only explains or repeats.
    - The hook plays once. The segments must never repeat the hook's words.
    - One Short, one topic.
    - Streams and gaming: the reaction is often the payoff. Open on (or build straight to) the loudest moment — screaming, laughter, a wild line — and keep 1–2 seconds of the reaction after it.

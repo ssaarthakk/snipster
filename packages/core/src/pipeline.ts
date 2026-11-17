@@ -20,12 +20,14 @@ import {
   transcriptStep,
 } from './steps/analysis.ts';
 import { audioStep } from './steps/audio.ts';
+import { type ChatOfVod, chatStep } from './steps/chat.ts';
 import { type ClipsOfVod, clipsStep } from './steps/clips.ts';
 import { designStep } from './steps/design.ts';
 import { discoverStep, mergeStep } from './steps/discover.ts';
 import { fetchStep, isUrl } from './steps/fetch.ts';
 import { fetchAudioStep } from './steps/fetch-audio.ts';
 import { fetchVideoStep } from './steps/fetch-video.ts';
+import { gradeStep } from './steps/grade.ts';
 import { judgeStep } from './steps/judge.ts';
 import { metadataStep } from './steps/metadata.ts';
 import { rankStep } from './steps/rank.ts';
@@ -52,6 +54,8 @@ type PipelineOptions = {
   readonly full?: boolean;
   // Twitch clips of a VOD (the daemon's Helix call); without it a job has no clips.
   readonly clipsOfVod?: ClipsOfVod;
+  // A VOD's chat rate (the daemon's readers); without it a job has no chat.
+  readonly chatOfVod?: ChatOfVod;
 };
 
 // A link (Phase 9): the audio first, the Shorts designed from it, then only the video they can use.
@@ -65,6 +69,7 @@ export async function pipelineSteps(
     settings = DEFAULT_SETTINGS,
     full = false,
     clipsOfVod,
+    chatOfVod,
   }: PipelineOptions = {},
 ): Promise<Step[]> {
   const mode: VideoMode = full || !isUrl(source) ? 'full' : 'sections';
@@ -76,11 +81,14 @@ export async function pipelineSteps(
     transcriptStep,
     audioEventsStep(ctx),
     clipsStep(source, clipsOfVod),
+    chatStep(source, chatOfVod),
     signalsStep(ctx, mode),
     metadataStep(source, ctx),
     ...LENSES.map((lens) => discoverStep(lens, ctx, style, settings.models.discover)),
     mergeStep,
     rankStep(ctx, settings.models.rank),
+    // The rank model: grading is the same kind of judgment, so it has no setting of its own.
+    gradeStep(ctx, settings.models.rank),
     designStep(ctx, style, settings.models.design, settings.shortsPerVideo),
     ...(mode === 'sections' ? [fetchVideoStep(source, ctx)] : []),
     shotsStep(ctx, mode),

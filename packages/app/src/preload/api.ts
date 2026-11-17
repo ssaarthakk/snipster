@@ -64,6 +64,9 @@ export type DaemonCalls = {
   readonly cancelPost: (id: string) => Promise<Post>;
   // Schedules a failed post again (the poster gives it the next free slot).
   readonly retryPost: (id: string) => Promise<Post>;
+  // Cleared Shorts with no slot yet, per channel niche; and giving them the free slots (how many got one).
+  readonly waiting: () => Promise<Record<string, number>>;
+  readonly scheduleWaiting: () => Promise<number>;
   readonly alerts: () => Promise<Alert[]>;
   readonly dismissAlert: (id: number) => Promise<void>;
   // Phase 8: posted Shorts' stats and the style versions learned from them.

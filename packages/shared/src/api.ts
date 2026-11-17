@@ -140,4 +140,7 @@ export type Freeable = z.infer<typeof FreeableSchema>;
 export type Storage = z.infer<typeof StorageSchema>;
 export const ChannelsResponseSchema = z.object({ channels: z.array(ChannelSchema) });
 export const PostsResponseSchema = z.object({ posts: z.array(PostSchema) });
+// Cleared Shorts with no slot yet, per channel niche; and how many "Schedule them" gave a slot.
+export const WaitingResponseSchema = z.object({ waiting: z.record(z.string(), z.number().int()) });
+export const ScheduledResponseSchema = z.object({ scheduled: z.number().int() });
 export const AlertsResponseSchema = z.object({ alerts: z.array(AlertSchema) });

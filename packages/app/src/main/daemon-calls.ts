@@ -15,6 +15,7 @@ import {
   NichesResponseSchema,
   PostSchema,
   PostsResponseSchema,
+  ScheduledResponseSchema,
   SettingsSchema,
   SetupStateSchema,
   SourceSchema,
@@ -22,6 +23,7 @@ import {
   StatsResponseSchema,
   StatusResponseSchema,
   StorageSchema,
+  WaitingResponseSchema,
 } from '@snipster/shared';
 import type { DaemonCalls } from '../preload/api.ts';
 import { callDaemon, type Launch } from './daemon-client.ts';
@@ -39,6 +41,8 @@ type YoutubeCalls = Pick<
   | 'posts'
   | 'cancelPost'
   | 'retryPost'
+  | 'waiting'
+  | 'scheduleWaiting'
   | 'alerts'
   | 'dismissAlert'
   | 'stats'
@@ -66,6 +70,9 @@ function youtubeCalls(call: Call): YoutubeCalls {
       PostSchema.parse(await call('POST', `/posts/${encodeURIComponent(id)}/cancel`)),
     retryPost: async (id) =>
       PostSchema.parse(await call('POST', `/posts/${encodeURIComponent(id)}/retry`)),
+    waiting: async () => WaitingResponseSchema.parse(await call('GET', '/posts/waiting')).waiting,
+    scheduleWaiting: async () =>
+      ScheduledResponseSchema.parse(await call('POST', '/posts/waiting/schedule')).scheduled,
     alerts: async () => AlertsResponseSchema.parse(await call('GET', '/alerts')).alerts,
     dismissAlert: async (id) => {
       await call('POST', `/alerts/${id}/dismiss`);

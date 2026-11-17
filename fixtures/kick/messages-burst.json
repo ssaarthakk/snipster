@@ -1,0 +1,213 @@
+{
+  "status": {
+    "error": false,
+    "code": 200,
+    "message": "SUCCESS"
+  },
+  "data": {
+    "messages": [
+      {
+        "id": "1251de32-0016-4f5d-9a16-0aa06579ba77",
+        "chat_id": 668,
+        "content": "[emote:5748001:collectiblesGoldenKEKWIDE]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699719196\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "562a9375-d47d-4bc3-a628-43a0f51b5b4c",
+        "chat_id": 668,
+        "content": "it is",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699719838\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "e6571728-2d84-4a8f-bc26-76dc0f9d465a",
+        "chat_id": 668,
+        "content": "TheReality reverse the roles",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699718221\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "40f8535f-9462-479a-9de9-0ac2345b459c",
+        "chat_id": 668,
+        "content": "[emote:5756675:peepoRiot]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699718183\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "685c26dc-3c1d-4401-8d01-ecf5e9ec710a",
+        "chat_id": 668,
+        "content": "[emote:37226:KEKW]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699595948\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "253f9765-7dd3-4b1d-a8b2-ac8786dd6280",
+        "chat_id": 668,
+        "content": "[emote:6316000:collectiblesCatDracular]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699717260\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "0bda9ecd-1b93-4c50-9593-6a3676953468",
+        "chat_id": 668,
+        "content": "LOL",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699716704\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "9e9c3857-9b93-42bd-ad0c-06f3705ef797",
+        "chat_id": 668,
+        "content": "kai merch type thing mhm",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699716665\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "d68d873a-403b-43af-ae95-5cf4ce8af42b",
+        "chat_id": 668,
+        "content": "100 percent",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699716007\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "5d1007cf-a8b4-414b-ac74-acda2468f4c7",
+        "chat_id": 668,
+        "content": "hesRight",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699716749\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "fbafa0e1-45a9-4feb-be83-31d36cd84a98",
+        "chat_id": 668,
+        "content": "it’s just an ugly car named a truck",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699714217\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "f8952a02-1cab-4bf0-8eba-6ec2339edebf",
+        "chat_id": 668,
+        "content": "true",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699713990\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "0ed539b9-e68d-480f-9ca8-827155160ea2",
+        "chat_id": 668,
+        "content": "india's garbage truck look it up",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699709422\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "ed5729d3-271d-4067-8f37-38f56b30e6ec",
+        "chat_id": 668,
+        "content": "yep",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699709141\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "ddecef6a-38ca-4f64-9e8d-9debb26d3974",
+        "chat_id": 668,
+        "content": "Ye?",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699708475\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "48dc8e3b-7ecc-4a14-ad3d-abca6757f5c3",
+        "chat_id": 668,
+        "content": "i see them everywhere",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699704287\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "cbe89a7a-a6d9-440b-b578-7507686602a5",
+        "chat_id": 668,
+        "content": "NAHH fridge on wheels",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699701919\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "c303b017-f3a7-4cab-b75c-e22ba2d9b37e",
+        "chat_id": 668,
+        "content": "[emote:37226:KEKW]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699700958\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "b0edb1c4-d787-40b2-bdc0-501086cc0d72",
+        "chat_id": 668,
+        "content": "[emote:5748031:collectibleswideKEKW]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699702198\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "8e64853a-308a-4237-91c3-ec98dcbe4a16",
+        "chat_id": 668,
+        "content": "looks like a roblox truck mhm",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699700299\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "2b592c0b-317a-4845-b85e-ea1a593100a2",
+        "chat_id": 668,
+        "content": "what about the semi [emote:5748045:collectiblesAYOOO] LOL",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699701582\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "44db11a6-d904-4717-af36-99563013e82b",
+        "chat_id": 668,
+        "content": "[emote:5470844:kickclassic]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699696965\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "f0b8450b-eaec-4d41-933f-13248c413deb",
+        "chat_id": 668,
+        "content": "cyberfucked",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699696095\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "5eaff5a0-9fbe-4428-ad3e-7a825d6ce83c",
+        "chat_id": 668,
+        "content": "now throw a rock LOL",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699696880\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      },
+      {
+        "id": "f4269f5d-8b49-4093-bea5-b7d5782ba7ce",
+        "chat_id": 668,
+        "content": "[emote:37225:KEKLEO]",
+        "type": "message",
+        "metadata": "{\"message_ref\":\"1794699695769\"}",
+        "created_at": "2026-11-11T20:09:59Z"
+      }
+    ],
+    "cursor": "1794427799500000",
+    "pinned_message": null
+  }
+}

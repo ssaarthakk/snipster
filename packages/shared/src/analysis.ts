@@ -99,6 +99,16 @@ export const TwitchClipsSchema = z.array(
 );
 export type TwitchClips = z.infer<typeof TwitchClipsSchema>;
 
+// chat.json (Phase 15): chat messages per VOD second (empty when the platform's chat can't be read).
+export const ChatSchema = z.object({ rate: z.array(z.number()) });
+export type Chat = z.infer<typeof ChatSchema>;
+export const NO_CHAT: Chat = { rate: [] };
+// A spike is chat running this many times its rolling median over CHAT_BASE_S. Chat reacts up to
+// CHAT_LAG_S after the moment: the stream delay plus typing.
+export const CHAT_SPIKE = 3;
+export const CHAT_BASE_S = 600;
+export const CHAT_LAG_S = 15;
+
 export const SignalsSchema = z.object({
   sentences: z.array(
     z.object({

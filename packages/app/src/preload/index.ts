@@ -39,6 +39,8 @@ const api: Api = {
   posts: call('posts'),
   cancelPost: call('cancelPost'),
   retryPost: call('retryPost'),
+  waiting: call('waiting'),
+  scheduleWaiting: call('scheduleWaiting'),
   alerts: call('alerts'),
   dismissAlert: call('dismissAlert'),
   stats: call('stats'),

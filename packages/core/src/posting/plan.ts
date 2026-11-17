@@ -69,7 +69,7 @@ function overlaps(a: Pick<Candidate, 'jobId' | 'spans'>, b: Pick<Candidate, 'job
   return a.jobId === b.jobId && shortest > 0 && shared(a.spans, b.spans) / shortest > MAX_OVERLAP;
 }
 
-const postable = (c: Candidate, input: PlanInput) =>
+const postable = (c: Candidate, input: Pick<PlanInput, 'channels'>) =>
   c.allowed &&
   c.post &&
   input.channels.has(c.niche) &&
@@ -112,10 +112,11 @@ export function freeSlots(
   return upcomingSlots(input).filter((slot) => !taken.has(slot));
 }
 
-export function planPosts(input: PlanInput): Planned[] {
-  const active = input.existing.filter(isActive);
-  const placed: Existing[] = [...active];
-  const queue = input.candidates
+type QueueInput = Pick<PlanInput, 'candidates' | 'existing' | 'channels'>;
+
+// Postable Shorts that never had a post, in the order they get slots.
+const queueOf = (input: QueueInput) =>
+  input.candidates
     .filter((c) => postable(c, input))
     .filter((c) => !input.existing.some((p) => p.jobId === c.jobId && p.nn === c.nn))
     .sort(
@@ -124,6 +125,17 @@ export function planPosts(input: PlanInput): Planned[] {
         b.streamAt.localeCompare(a.streamAt) ||
         a.nn.localeCompare(b.nn),
     );
+
+// Shorts that would get a slot if one were free (Posts › "waiting for a slot"). One that repeats a
+// posted Short never gets one, so it doesn't wait.
+export function waitingShorts(input: QueueInput): Candidate[] {
+  const active = input.existing.filter(isActive);
+  return queueOf(input).filter((c) => !active.some((p) => overlaps(c, p)));
+}
+
+export function planPosts(input: PlanInput): Planned[] {
+  const placed: Existing[] = input.existing.filter(isActive);
+  const queue = queueOf(input);
   const planned: Planned[] = [];
   for (const slotAt of upcomingSlots(input)) {
     for (const niche of input.channels) {

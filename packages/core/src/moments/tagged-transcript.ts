@@ -2,10 +2,11 @@
 //   [143] (12:09–12:15) SPEAKER_01: The first ten investors all said no. [LOUD]
 //   [—] (12:15–12:22) no speech: cheering
 // Non-speech lines keep action-driven videos (stunts, reveals) visible to a text-only reader. Tags come
-// from the audio and the VOD's Twitch clips (Phase 9, 13): moments are found before any video is
-// downloaded.
+// from the audio, the VOD's clips and its chat (Phase 9, 13, 15): moments are found before any video
+// is downloaded.
 import {
   type AudioEvents,
+  type Chat,
   GAME_EVENT_LEAD_S,
   GAME_EVENTS,
   type Sentence,
@@ -14,18 +15,20 @@ import {
   type Transcript,
   type TwitchClips,
 } from '@snipster/shared';
+import { chatSpikes, spikeSpan } from './chat-spikes.ts';
 
 export type TagInputs = {
   readonly transcript: Transcript;
   readonly signals: Signals;
   readonly events: AudioEvents;
   readonly clips: TwitchClips;
+  readonly chat: Chat;
 };
 
 // Bump when the line format or a threshold changes: the Claude steps that read it then re-run.
 // 2: no expression or cut tags (Phase 9). 3: [CLIPPED] tags, and game sounds on the sentence after
-// them (Phase 13).
-export const TAGGER_VERSION = 3;
+// them (Phase 13). 4: [CHAT ×n] tags (Phase 15).
+export const TAGGER_VERSION = 4;
 
 const LOUD_LU = 6;
 const EVENT_AFTER_S = 1.5;
@@ -95,6 +98,21 @@ function clipTagsBySentence({ clips, transcript }: TagInputs): Map<number, strin
   return tags;
 }
 
+// A spike is tagged on the last sentence in the stretch before it: chat reacts after the moment.
+function chatTagsBySentence({ chat, transcript }: TagInputs): Map<number, string[]> {
+  const tags = new Map<number, string[]>();
+  for (const spike of chatSpikes(chat)) {
+    const span = spikeSpan(spike);
+    const sentence = transcript.sentences.findLast(
+      (s) => s.start <= span.end && s.end >= span.start,
+    );
+    if (sentence) {
+      tags.set(sentence.index, [`[CHAT ×${Math.round(spike.ratio)}]`]);
+    }
+  }
+  return tags;
+}
+
 function gapLine(inputs: TagInputs, start: number, end: number): string {
   const labels = new Set(
     inputs.events.events.filter((e) => e.start < end && e.end > start).map((e) => e.label),
@@ -110,6 +128,7 @@ type Context = {
   readonly loudAt: number;
   readonly events: ReadonlyMap<number, string[]>;
   readonly clips: ReadonlyMap<number, string[]>;
+  readonly chat: ReadonlyMap<number, string[]>;
 };
 
 function tags(ctx: Context, s: Sentence): string[] {
@@ -119,6 +138,7 @@ function tags(ctx: Context, s: Sentence): string[] {
     ...(loud ? ['[LOUD]'] : []),
     ...(ctx.events.get(s.index) ?? []),
     ...(ctx.clips.get(s.index) ?? []),
+    ...(ctx.chat.get(s.index) ?? []),
     ...(s.lowConfidence ? ['[LOW-CONF]'] : []),
   ];
 }
@@ -167,6 +187,7 @@ export function tagger(inputs: TagInputs, names: ReadonlyMap<string, string> = n
     loudAt: (median(loudness) ?? Number.POSITIVE_INFINITY) + LOUD_LU,
     events: eventTagsBySentence(inputs),
     clips: clipTagsBySentence(inputs),
+    chat: chatTagsBySentence(inputs),
   };
   return {
     range: (range: SentenceRange) => rangeLines(ctx, range).join('\n'),
