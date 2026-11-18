@@ -24,6 +24,9 @@ function compile(lines: NarrationLine[], spoken: SpokenLine[]) {
   const intent: EdlIntent = {
     hook: null,
     segments: [{ from: 10, to: 49 }],
+    hookOptions: [],
+    format: 'single' as const,
+    freezeAt: null,
     hookText: null,
     skip: null,
     keepPauses: [],

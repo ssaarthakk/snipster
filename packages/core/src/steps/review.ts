@@ -36,11 +36,12 @@ import { edlFile, fixFile, SHORTS_LISTS, shortRenderer } from './shorts.ts';
 const MAX_ROUNDS = 3;
 
 // The edit a finished Short was rendered from: the review's fix, or the design.
-export async function finalIntent(jobDir: string, nn: string): Promise<EdlIntent> {
+export function intentPath(jobDir: string, nn: string): string {
   const fixed = join(jobDir, fixFile(nn));
-  const file = existsSync(fixed) ? fixed : join(jobDir, intentFile(nn));
-  return readJson(file, EdlIntentSchema);
+  return existsSync(fixed) ? fixed : join(jobDir, intentFile(nn));
 }
+export const finalIntent = (jobDir: string, nn: string): Promise<EdlIntent> =>
+  readJson(intentPath(jobDir, nn), EdlIntentSchema);
 
 // One review question: render the images of the Short's latest render and ask Claude.
 async function reviewAsker(ctx: WorkerContext, jobDir: string, llm: StepModel) {

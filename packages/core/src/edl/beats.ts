@@ -1,6 +1,12 @@
 // Animated punch-in on an action Short's beats (13j, ported from openshorts' punch_in.py). Pure. The
 // beats are its game sounds, else its loudest sentences; code places them, not Claude (ADR-0004).
-import { type AudioEvents, GAME_EVENTS, type Piece, type RenderEdl } from '@snipster/shared';
+import {
+  type AudioEvents,
+  GAME_EVENTS,
+  type Piece,
+  pieceS,
+  type RenderEdl,
+} from '@snipster/shared';
 import { median } from '../analysis/mean.ts';
 
 // Fast in, hold, slow out: reads as intent, not drift. 1.12 stays short of cropping a head.
@@ -23,7 +29,7 @@ function pieceStarts(pieces: readonly Piece[]): number[] {
   let offset = 0;
   return pieces.map((p) => {
     const start = offset;
-    offset += p.srcEnd - p.srcStart;
+    offset += pieceS(p);
     return start;
   });
 }
@@ -31,8 +37,9 @@ function pieceStarts(pieces: readonly Piece[]): number[] {
 // Short time where a source span first shows on a game panel (the hook plays first, out of source
 // order). A beat elsewhere would never show, yet keep a real one out.
 function outputTime(pieces: readonly Piece[], starts: readonly number[], c: Candidate) {
+  // A reveal's tease plays the payoff blurred first: the punch-in waits for it to show clear.
   const i = pieces.findIndex(
-    (p) => p.layout === 'stream' && c.start < p.srcEnd && c.end > p.srcStart,
+    (p) => !p.blur && p.layout === 'stream' && c.start < p.srcEnd && c.end > p.srcStart,
   );
   const p = pieces[i];
   return p ? (starts[i] ?? 0) + Math.max(c.start, p.srcStart) - p.srcStart : null;

@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { listJobs, listPosts, shortFile } from '@snipster/core';
+import { cleanFile, listJobs, listPosts, shortFile } from '@snipster/core';
 import type { Storage } from '@snipster/shared';
 import { type ApiDeps, type Handler, ok } from './api-http.ts';
 import { NOT_APP_JOBS } from './paths.ts';
@@ -20,14 +20,16 @@ async function sizeOf(path: string): Promise<number> {
   return sizes.reduce((sum, n) => sum + n, 0);
 }
 
-// The video files of Shorts that are public on YouTube and still on disk.
+// The video files of Shorts that are public on YouTube and still on disk, with their clean copies
+// (16e: a compilation can't use that Short any more).
 function publishedVideos(deps: ApiDeps): string[] {
   const jobs = new Map(listJobs(deps.db).map((j) => [j.id, j]));
   return listPosts(deps.db)
     .filter((p) => p.state === 'published')
     .flatMap((p) => {
       const job = jobs.get(p.jobId);
-      return job ? [join(deps.jobsDir(), deps.jobFolder(job.url), shortFile(p.nn))] : [];
+      const dir = job ? join(deps.jobsDir(), deps.jobFolder(job.url)) : null;
+      return dir ? [shortFile(p.nn), cleanFile(p.nn)].map((file) => join(dir, file)) : [];
     })
     .filter((path) => existsSync(path));
 }

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -85,6 +86,7 @@ const edl: RenderEdl = {
   ],
   hookText: 'Watch what happens',
   narration: [],
+  overlays: [],
   durationS: 7,
   thumbnailS: 0.5,
   meta: { title: 'T', description: '', hashtags: [] },
@@ -149,6 +151,8 @@ describe.runIf(available)('renderShort (ffmpeg)', () => {
     expect(video).toMatchObject({ width: 1080, height: 1920, r_frame_rate: '30/1' });
     expect(info.streams.some((s: { codec_type: string }) => s.codec_type === 'audio')).toBe(true);
     expect(Number(info.format.duration)).toBeCloseTo(7, 0);
+    // The clean copy (16e) comes out of the same run.
+    expect(existsSync(join(jobDir, 'shorts', '01.clean.mp4'))).toBe(true);
   }, 180_000);
 
   it('does mix a narration clip over the ducked stream and keeps the planned length', async () => {
@@ -176,5 +180,27 @@ describe.runIf(available)('renderShort (ffmpeg)', () => {
       join(jobDir, 'shorts', '03.mp4'),
     ]);
     expect(Number(JSON.parse(probe.stdout).format.duration)).toBeCloseTo(7, 0);
+  }, 180_000);
+
+  it('does blur a tease and hold a frozen frame in silence, both streams 1.5 s longer', async () => {
+    const ctx = { run: runProcess, workerDir: '', ytDlp: '', log: () => {} };
+    const [tease, setup, ...rest] = edl.pieces;
+    if (!tease || !setup) {
+      throw new Error('the test EDL has pieces');
+    }
+    const formatted = {
+      ...edl,
+      pieces: [{ ...tease, blur: true }, { ...setup, freezeS: 1.5 }, ...rest],
+      durationS: 8.5,
+    };
+    await renderShort(ctx, jobDir, '04', formatted);
+    const probe = await runProcess('ffprobe', [
+      ...['-v', 'error', '-of', 'json', '-show_entries', 'stream=codec_type,duration'],
+      join(jobDir, 'shorts', '04.mp4'),
+    ]);
+    const streams: { duration: string }[] = JSON.parse(probe.stdout).streams;
+    for (const stream of streams) {
+      expect(Number(stream.duration)).toBeCloseTo(8.5, 0);
+    }
   }, 180_000);
 });

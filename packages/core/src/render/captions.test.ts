@@ -30,6 +30,7 @@ const edl = (captions: CaptionWord[], captionY = 1340): RenderEdl => ({
   captions,
   hookText: 'He {said} what?',
   narration: [],
+  overlays: [],
   durationS: 20,
   thumbnailS: 1,
   meta: { title: 'T', description: '', hashtags: [] },
@@ -63,6 +64,18 @@ describe('buildAss', () => {
   it('shows the hook text for the first 3 s on the chest of a single speaker, without override characters', () => {
     expect(ass).toContain(
       'Dialogue: 0,0:00:00.00,0:00:03.00,Hook,,0,0,0,,{\\an8\\pos(540,1060)}HE SAID WHAT?',
+    );
+  });
+
+  it('does ask what happens next over a guess’s frozen frame', () => {
+    const base = edl([]);
+    const pieces = [
+      { ...base.pieces[0], srcEnd: 8, freezeS: 2 },
+      { ...base.pieces[0], srcStart: 8 },
+    ];
+    const ass = buildAss({ ...base, hookText: null, pieces } as RenderEdl);
+    expect(ass).toContain(
+      'Dialogue: 0,0:00:08.00,0:00:10.00,Hook,,0,0,0,,{\\an8\\pos(540,1060)}WHAT HAPPENS NEXT?',
     );
   });
 

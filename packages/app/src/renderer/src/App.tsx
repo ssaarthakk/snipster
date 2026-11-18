@@ -10,6 +10,7 @@ import { dialogOpen, inField } from './lib/shortcuts.ts';
 import { Home } from './screens/home/Home.tsx';
 import { Posts } from './screens/posts/Posts.tsx';
 import { Queue } from './screens/queue/Queue.tsx';
+import { Research } from './screens/research/Research.tsx';
 import { Review } from './screens/review/Review.tsx';
 import { Settings } from './screens/settings/Settings.tsx';
 import { Sources } from './screens/sources/Sources.tsx';
@@ -34,6 +35,8 @@ function Content({ screen, section, go, onClip }: ContentProps) {
       return <Posts go={go} />;
     case 'stats':
       return <Stats go={go} />;
+    case 'research':
+      return <Research />;
     case 'sources':
       return <Sources />;
     case 'settings':

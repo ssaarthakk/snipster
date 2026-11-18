@@ -32,6 +32,19 @@ const FocusGameSchema = z.object({
 export type FocusGame = z.infer<typeof FocusGameSchema>;
 const NO_FOCUS: FocusGame = { twitchName: '', titleWords: [], only: false };
 
+// What a Short is to the posting rotation (16h): a single moment, a twist (a reveal or a guess,
+// 16d) or a compilation (16e).
+export type FormatFamily = 'single' | 'twist' | 'compilation';
+
+// Format mix (16h): at most this many twists and compilations post per channel each day; singles
+// fill the other slots. 0 compilations also stops making them.
+const FormatMixSchema = z.object({
+  twists: z.number().int().min(0).max(3),
+  compilations: z.number().int().min(0).max(2),
+});
+export type FormatMix = z.infer<typeof FormatMixSchema>;
+export const DEFAULT_MIX: FormatMix = { twists: 1, compilations: 1 };
+
 // New videos from allowed sources become jobs; those run only in the nightly window (a job you
 // start yourself runs at once).
 const AutonomySchema = z.object({
@@ -45,6 +58,7 @@ const AutonomySchema = z.object({
   // Shorts (about 2 h each on this PC); the newest of each creator go first.
   jobsPerNight: z.number().int().min(1).max(10).default(3),
   focusGame: FocusGameSchema.default(NO_FOCUS),
+  formatMix: FormatMixSchema.default(DEFAULT_MIX),
 });
 const DEFAULT_POSTING = { slots: ['12:00', '19:00'], paused: false, uploadEarly: false };
 const DEFAULT_AUTONOMY = {
@@ -54,6 +68,7 @@ const DEFAULT_AUTONOMY = {
   checkEveryHours: 6,
   jobsPerNight: 3,
   focusGame: NO_FOCUS,
+  formatMix: DEFAULT_MIX,
 };
 
 export const SettingsSchema = z.object({

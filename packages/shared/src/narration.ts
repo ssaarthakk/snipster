@@ -31,9 +31,13 @@ type NarrationAnchor = NarrationLine['at'];
 
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
-// The source seconds a line has: a word anchor gets the silence after its word.
-function roomOf(words: readonly Word[], at: NarrationAnchor): number {
-  if (typeof at !== 'number') {
+// Where a Short's lines may go: its hook and segments, and a guess's freeze word (16d).
+type Anchors = { readonly ranges: readonly Range[]; readonly frozen: number | null };
+
+// The source seconds a line has: a word anchor gets the silence after its word; the freeze word
+// gets a held frame as long as its line.
+function roomOf(words: readonly Word[], at: NarrationAnchor, frozen: number | null): number {
+  if (typeof at !== 'number' || at === frozen) {
     return NARRATION_MAX_S;
   }
   const word = words[at];
@@ -46,12 +50,12 @@ function roomOf(words: readonly Word[], at: NarrationAnchor): number {
 
 const anchorName = (at: NarrationAnchor) => (typeof at === 'number' ? `word ${at}` : `"${at}"`);
 
-function lineErrors(words: readonly Word[], line: NarrationLine, ranges: readonly Range[]) {
+function lineErrors(words: readonly Word[], line: NarrationLine, { ranges, frozen }: Anchors) {
   const { at } = line;
   if (typeof at === 'number' && !ranges.some((r) => at >= r.from && at <= r.to)) {
     return [`narration at word ${at}: that word is not in the Short's hook or segments`];
   }
-  const room = roomOf(words, at);
+  const room = roomOf(words, at, frozen);
   const fits = Math.floor(room * NARRATION_WPS);
   if (fits < MIN_WORDS) {
     return [
@@ -69,14 +73,14 @@ function lineErrors(words: readonly Word[], line: NarrationLine, ranges: readonl
 export function checkNarration(
   words: readonly Word[],
   lines: readonly NarrationLine[],
-  ranges: readonly Range[],
+  anchors: Anchors,
 ): string[] {
   const errors = lines.length ? [] : ['write 1–4 narration lines'];
-  const anchors = lines.map((l) => l.at);
-  if (new Set(anchors).size < anchors.length) {
+  const used = lines.map((l) => l.at);
+  if (new Set(used).size < used.length) {
     errors.push('narration: one line per anchor');
   }
-  return [...errors, ...lines.flatMap((line) => lineErrors(words, line, ranges))];
+  return [...errors, ...lines.flatMap((line) => lineErrors(words, line, anchors))];
 }
 
 // narration.json (the narrate step): every spoken line of the job's Shorts, with its clip, its

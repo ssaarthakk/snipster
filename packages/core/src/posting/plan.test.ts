@@ -19,6 +19,7 @@ const short = (overrides: Partial<Candidate> = {}): Candidate => {
     streamAt: '2026-10-02T00:00:00Z',
     spans: [{ start: n * 100, end: n * 100 + 30 }],
     title: `Short ${n}`,
+    format: 'single',
     ...overrides,
   };
 };
@@ -120,6 +121,49 @@ describe('planPosts', () => {
       { ...cancelled, slotAt: '2026-10-03T12:00:00.000Z', state: 'cancelled' },
     ];
     expect(plan([cancelled], existing)).toEqual([]);
+  });
+});
+
+describe('planPosts format rotation (16h)', () => {
+  it('does never post two twists in a row, putting a single between them', () => {
+    const shorts = [short({ format: 'twist' }), short({ format: 'twist' }), short(), short()];
+    const mix = { twists: 2, compilations: 1 };
+    expect(plan(shorts, [], { mix }).map((p) => p.nn)).toEqual([
+      shorts[0]?.nn,
+      shorts[2]?.nn,
+      shorts[1]?.nn,
+      shorts[3]?.nn,
+    ]);
+  });
+
+  it('does keep each format to its daily cap per channel', () => {
+    const shorts = [short({ format: 'compilation' }), short(), short({ format: 'compilation' })];
+    const slots = ['10:00', '12:00', '19:00'];
+    const days = plan(shorts, [], { slots }).map((p) => [p.nn, p.slotAt.slice(0, 13)]);
+    // Today's 19:00 could take it after a single, but the second compilation waits for tomorrow.
+    expect(days).toEqual([
+      [shorts[0]?.nn, '2026-10-03T10'],
+      [shorts[1]?.nn, '2026-10-03T12'],
+      [shorts[2]?.nn, '2026-10-04T10'],
+    ]);
+  });
+
+  it('does not put a twist right before a twist already scheduled', () => {
+    const later = short({ format: 'twist' });
+    const existing: Existing[] = [
+      { ...later, slotAt: '2026-10-03T19:00:00.000Z', state: 'scheduled' },
+    ];
+    const shorts = [short({ format: 'twist' }), short()];
+    expect(plan(shorts, existing)[0]).toMatchObject({
+      nn: shorts[1]?.nn,
+      slotAt: '2026-10-03T12:00:00.000Z',
+    });
+  });
+
+  it('does not post a format whose cap is 0', () => {
+    expect(plan([short({ format: 'twist' })], [], { mix: { twists: 0, compilations: 1 } })).toEqual(
+      [],
+    );
   });
 });
 

@@ -191,6 +191,63 @@ describe('Fix & recheck', () => {
   });
 });
 
+describe('Review edits', () => {
+  const intent = {
+    skip: null,
+    hook: null,
+    segments: [{ from: 0, to: 9 }],
+    hookOptions: ['Cop meets mime', 'He robbed 3 banks?'],
+    hookText: 'He robbed 3 banks?',
+    keepPauses: [],
+    meta: { title: 'T', description: '', hashtags: [] },
+    thumbnailWord: 0,
+    why: '',
+  };
+
+  it('does render a Short again with one of its hook options, and no other text', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
+      .body as { id: string };
+    await finishedJob(d, 'https://youtu.be/v1');
+    await writeFile(
+      join(jobsRoot(), 'folder-v1', 'shorts', '02.intent.json'),
+      JSON.stringify(intent),
+    );
+    const { clips } = (await call(d, 'GET', '/clips')).body as { clips: unknown[] };
+    expect(clips[1]).toMatchObject({
+      hookText: 'He robbed 3 banks?',
+      hookOptions: intent.hookOptions,
+    });
+    const pick = (hookText: string) => call(d, 'POST', `/clips/${job.id}/02/hook`, { hookText });
+    expect((await pick('Cop meets mime')).status).toBe(202);
+    expect((await pick('Something else')).status).toBe(409);
+    expect(d.healed).toEqual([`${job.id}/02: Cop meets mime [{"from":0,"to":9}]`]);
+  });
+
+  it('does refuse to trim a Short you already decided on', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
+      .body as { id: string };
+    await finishedJob(d, 'https://youtu.be/v1');
+    await writeFile(
+      join(jobsRoot(), 'folder-v1', 'shorts', '02.intent.json'),
+      JSON.stringify(intent),
+    );
+    await call(d, 'POST', `/clips/${job.id}/02`, { decision: 'approved' });
+    const trim = await call(d, 'POST', `/clips/${job.id}/02/trim`, { edge: 'end', by: -1 });
+    expect(trim).toMatchObject({
+      status: 409,
+      body: { error: 'you already decided on this Short' },
+    });
+    expect((await call(d, 'POST', `/clips/${job.id}/02/trim`, { edge: 'end', by: 2 })).status).toBe(
+      400,
+    );
+    expect(d.healed).toEqual([]);
+  });
+});
+
 describe('freeing source files', () => {
   // A finished job (see finishedJob: Shorts 01 and 02) with its source video still on disk.
   async function doneJob(d: ReturnType<typeof deps>) {

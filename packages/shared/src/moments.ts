@@ -120,7 +120,7 @@ export type Ranking = z.infer<typeof RankingSchema>;
 // The grade step (docs/plans/2026-11-17-quality-bar.md): an absolute bar after the tournament's
 // relative order. Only `strong` moments become Shorts.
 export const GRADES = ['strong', 'maybe', 'weak'] as const;
-export const MOMENT_KINDS = ['chaos', 'reaction', 'rp', 'clutch', 'talk'] as const;
+export const MOMENT_KINDS = ['chaos', 'reaction', 'rp', 'clutch', 'discovery', 'talk'] as const;
 export type MomentKind = (typeof MOMENT_KINDS)[number];
 // The length a Short of each kind aims for (docs/research/2026-11-17-gaming-shorts.md): chaos and
 // reactions land fast, a roleplay scene needs its setup, talk keeps the general 15–35 s.
@@ -129,6 +129,8 @@ export const KIND_LENGTH_S: Record<MomentKind, readonly [number, number]> = {
   reaction: [12, 30],
   clutch: [12, 30],
   rp: [30, 45],
+  // A first look (16d): the streamer finds a mechanic or a detail, and the reveal needs its build-up.
+  discovery: [15, 35],
   talk: [15, 35],
 };
 

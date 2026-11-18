@@ -17,6 +17,9 @@ const words: Word[] = Array.from({ length: 100 }, (_, i) => ({
 const intent = (overrides: Partial<EdlIntent> = {}): EdlIntent => ({
   hook: null,
   segments: [{ from: 10, to: 49 }],
+  hookOptions: [],
+  format: 'single' as const,
+  freezeAt: null,
   hookText: 'He said what?',
   skip: null,
   keepPauses: [],
@@ -119,5 +122,52 @@ describe('compileIntent', () => {
     });
     expect(edl.inputs).toHaveLength(1);
     expect(edl.pieces.every((p) => p.input === 0)).toBe(true);
+  });
+});
+
+describe('compileIntent formats (16d)', () => {
+  it('does blur a reveal’s tease and nothing after it', () => {
+    const edl = compileIntent(
+      input(intent({ format: 'reveal', hook: { from: 40, to: 44 }, thumbnailWord: 42 })),
+    );
+    expect(edl.pieces.filter((p) => p.blur).map((p) => p.input)).toEqual([0]);
+    // The thumbnail word is in the payoff: shown clear, after the tease.
+    expect(edl.thumbnailS).toBeGreaterThan(3);
+    // No captions over the tease: they would spell out the payoff.
+    expect(edl.captions[0]?.text).toBe('w10');
+  });
+
+  it('does hold a guess’s frame after the setup for its narration line, then play the payoff', () => {
+    const guess = intent({
+      format: 'guess',
+      segments: [
+        { from: 10, to: 29 },
+        { from: 30, to: 49 },
+      ],
+      freezeAt: 29,
+      narration: [{ at: 29, text: 'Does he make it?' }],
+    });
+    const spoken = { text: 'Does he make it?', file: 'narration/a.flac', durationS: 2, words: [] };
+    const single = compileIntent(input({ ...guess, format: 'single', freezeAt: null }));
+    const edl = compileIntent({ ...input(guess), narration: [spoken] });
+    const frozen = edl.pieces.filter((p) => p.freezeS);
+    // The line (2 s) and 0.6 s, on the 30 fps grid.
+    expect(frozen.map((p) => p.freezeS)).toEqual([78 / 30]);
+    expect(edl.durationS).toBeCloseTo(single.durationS + 78 / 30, 3);
+    const w30At = (e: typeof edl) => e.captions.find((c) => c.text === 'w30')?.start ?? 0;
+    expect(w30At(edl) - w30At(single)).toBeCloseTo(78 / 30, 3);
+    expect(edl.narration[0]?.start).toBeLessThan(w30At(edl));
+  });
+
+  it('does hold a guess 1.5 s without a narration line', () => {
+    const guess = intent({
+      format: 'guess',
+      segments: [
+        { from: 10, to: 29 },
+        { from: 30, to: 49 },
+      ],
+      freezeAt: 29,
+    });
+    expect(compileIntent(input(guess)).pieces.map((p) => p.freezeS ?? 0)).toContain(1.5);
   });
 });

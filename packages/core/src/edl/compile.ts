@@ -19,6 +19,8 @@ import {
   holdsOf,
   type Narrated,
   narratedCaptions,
+  type Placed,
+  placedS,
   placeNarration,
   spokenLines,
   withEdges,
@@ -37,6 +39,10 @@ const END_HOLD_S = 0.4;
 // Camera cuts this close to a piece edge are not worth a separate piece.
 const SLIVER_S = 0.5;
 const LINE_GAP_S = 0.25;
+// A guess holds its frame for its narration line (which starts a beat into the hold) and half a
+// second after it, or this long without one.
+const FREEZE_MIN_S = 1.5;
+const FREEZE_PAD_S = 0.6;
 const MIN_CAPTION_CONFIDENCE = 0.45;
 
 export type CompileInput = {
@@ -50,17 +56,30 @@ export type CompileInput = {
 };
 
 type Span = { srcStart: number; srcEnd: number };
-type Placed = { input: number; run: Run };
 
 function placedRuns(input: CompileInput, lines: readonly Narrated[], fps: number): Placed[] {
   const { intent, words, events } = input;
-  const options = { keepPauses: new Set(intent.keepPauses), holds: holdsOf(lines), events, fps };
-  const ranges = [...(intent.hook ? [intent.hook] : []), ...intent.segments];
+  // A guess's line plays in its freeze, not in a kept pause.
+  const holds = holdsOf(lines.filter((l) => l.at !== intent.freezeAt));
+  const options = { keepPauses: new Set(intent.keepPauses), holds, events, fps };
+  const tease = intent.format === 'reveal';
+  const ranges = [
+    ...(intent.hook ? [{ range: intent.hook, blur: tease }] : []),
+    ...intent.segments.map((range) => ({ range, blur: false })),
+  ];
+  // A guess (16d) holds the frame after its setup's last word, on the frame grid. Never the last
+  // run (checkFormat), so the ending's hold and tail keep it.
+  const line = lines.find((l) => l.at === intent.freezeAt)?.spoken.durationS;
+  const freezeS = Math.ceil(Math.max(FREEZE_MIN_S, (line ?? 0) + FREEZE_PAD_S) * fps) / fps;
+  const extras = (run: Run, blur: boolean) => ({
+    ...(blur && { blur }),
+    ...(run.words.at(-1)?.index === intent.freezeAt && { freezeS }),
+  });
   // Inputs are numbered after dropping ranges that were only filler.
   return ranges
-    .map((range) => tightenRange(words, range, options))
-    .filter((runs) => runs.length > 0)
-    .flatMap((runs, input) => runs.map((run) => ({ input, run })));
+    .map(({ range, blur }) => ({ runs: tightenRange(words, range, options), blur }))
+    .filter(({ runs }) => runs.length > 0)
+    .flatMap(({ runs, blur }, input) => runs.map((run) => ({ input, run, ...extras(run, blur) })));
 }
 
 function splitAt(span: Span, cuts: readonly number[]): Span[] {
@@ -103,24 +122,28 @@ export const shotAt = (shots: Shots, t: number) =>
 
 function buildPieces({ words, shots, frame }: CompileInput, placed: readonly Placed[]): Piece[] {
   const cuts = shots.shots.map((s) => s.start);
-  const spans = placed.flatMap(({ input, run }) =>
-    splitAt(run, cuts)
-      .flatMap((s) => splitLong(s, run.words))
-      .map((span) => {
-        const shot = shotAt(shots, span.srcStart);
-        const framing = frameFor(frame, { ...span, speaker: speakerOf(span, words), shot });
-        return { input, ...span, shot, framing };
-      }),
-  );
+  const spans = placed.flatMap(({ input, run, blur, freezeS }) => {
+    const split = splitAt(run, cuts).flatMap((s) => splitLong(s, run.words));
+    return split.map((span, k) => {
+      const shot = shotAt(shots, span.srcStart);
+      const framing = frameFor(frame, { ...span, speaker: speakerOf(span, words), shot });
+      // The freeze holds the run's last piece.
+      const extras = {
+        ...(blur && { blur }),
+        ...(freezeS && k === split.length - 1 && { freezeS }),
+      };
+      return { input, ...span, shot, framing, extras };
+    });
+  });
   const pieces: Piece[] = [];
-  steadyFramings(spans).forEach(({ input, srcStart, srcEnd, shot, framing }, i) => {
+  steadyFramings(spans).forEach(({ input, srcStart, srcEnd, shot, framing, extras }, i) => {
     const previous = pieces.at(-1);
     // Alternate the punch-in within one camera shot and layout; reset it at a camera cut. An
     // action Short pushes in on its beats instead (edl/beats.ts).
     const sameShot =
       previous !== undefined && spans[i - 1]?.shot === shot && previous.layout === framing.layout;
     const zoom = !frame.gameFirst && sameShot && previous.zoom === 1 ? PUNCH_IN : 1;
-    pieces.push({ input, srcStart, srcEnd, ...framing, zoom });
+    pieces.push({ input, srcStart, srcEnd, ...framing, zoom, ...extras });
   });
   return pieces;
 }
@@ -129,7 +152,8 @@ function captionsOf(intent: EdlIntent, placed: readonly Placed[]) {
   const captions: CaptionWord[] = [];
   let offset = 0;
   let thumbnailS: number | null = null;
-  for (const { run } of placed) {
+  for (const p of placed) {
+    const { run } = p;
     for (const word of run.words) {
       const start = offset + Math.max(0, word.start - run.srcStart);
       const end = offset + Math.min(run.srcEnd, word.end) - run.srcStart;
@@ -137,15 +161,17 @@ function captionsOf(intent: EdlIntent, placed: readonly Placed[]) {
       const lineStart =
         !previous || SENTENCE_END.test(previous.text) || start - previous.end > LINE_GAP_S;
       const text = censorWord(word.text);
-      // Unsure words (a language switch, mumbling) would show wrong text: better no caption.
-      if (word.confidence >= MIN_CAPTION_CONFIDENCE) {
+      // Unsure words (a language switch, mumbling) would show wrong text: better no caption. A
+      // reveal's tease shows none either: they would spell out the payoff.
+      if (!p.blur && word.confidence >= MIN_CAPTION_CONFIDENCE) {
         captions.push({ text, start, end, lineStart });
       }
-      if (word.index === intent.thumbnailWord && thumbnailS === null) {
+      // Never a reveal's blurred tease.
+      if (!p.blur && word.index === intent.thumbnailWord && thumbnailS === null) {
         thumbnailS = start;
       }
     }
-    offset += run.srcEnd - run.srcStart;
+    offset += placedS(p);
   }
   return { captions, thumbnailS: thumbnailS ?? Math.min(1, offset), durationS: offset };
 }
@@ -191,6 +217,7 @@ export function compileIntent(input: CompileInput): RenderEdl {
     captions: narratedCaptions(captions, voices),
     hookText: input.intent.hookText,
     narration: voices.map(({ words: _words, ...line }) => line),
+    overlays: [],
     durationS: Math.round(durationS * 1000) / 1000,
     thumbnailS,
     meta: input.intent.meta,

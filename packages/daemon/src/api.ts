@@ -1,5 +1,6 @@
 // Routes of the daemon's local HTTP API. Pure request → response, so it is tested without a socket.
 // (The live event stream, /events, is served in main.ts.)
+
 import { listJobs, listSources, readSettings, writeSettings } from '@snipster/core';
 import { SettingsSchema } from '@snipster/shared';
 import {
@@ -11,6 +12,7 @@ import {
   putGoogleClient,
   putTwitchClient,
 } from './api-channels.ts';
+import { hookClip, trimClip } from './api-edits.ts';
 import {
   type ApiDeps,
   type ApiRequest,
@@ -41,6 +43,7 @@ import {
   retryPost,
   scheduleClip,
 } from './api-posts.ts';
+import { research } from './api-research.ts';
 import { createSource, frame, removeSource, updateSource } from './api-sources.ts';
 import { getStats, learnNow, putActiveStyle } from './api-stats.ts';
 import { freeLeftovers, freePublished, getStorage } from './api-storage.ts';
@@ -68,6 +71,8 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['GET', /^\/clips$/, listClips],
   ['POST', /^\/clips\/([^/]+)\/([^/]+)$/, decide],
   ['POST', /^\/clips\/([^/]+)\/([^/]+)\/heal$/, healClip],
+  ['POST', /^\/clips\/([^/]+)\/([^/]+)\/hook$/, hookClip],
+  ['POST', /^\/clips\/([^/]+)\/([^/]+)\/trim$/, trimClip],
   ['POST', /^\/clips\/([^/]+)\/([^/]+)\/schedule$/, scheduleClip],
   ['GET', /^\/channels$/, getChannels],
   ['POST', /^\/channels\/connect$/, connectChannel],
@@ -96,6 +101,7 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['GET', /^\/alerts$/, getAlerts],
   ['POST', /^\/alerts\/(\d+)\/dismiss$/, dismiss],
   ['GET', /^\/stats$/, getStats],
+  ['POST', /^\/research$/, research],
   ['PUT', /^\/styles\/([^/]+)\/active$/, putActiveStyle],
   ['POST', /^\/styles\/([^/]+)\/learn$/, learnNow],
   ['GET', /^\/voice$/, getVoice],

@@ -1,17 +1,29 @@
 import { readFile } from 'node:fs/promises';
 import {
+  CompCandidateSchema,
+  compilationSchema,
   discoverSchema,
   EdlIntentSchema,
   gradesSchema,
   pairVerdictsSchema,
 } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
+import { bestHook } from '../edl/hook-score.ts';
 
 // Real structured outputs (fixtures/llm/README.md). If a schema change breaks them, re-record.
 const fixture = async (name: string): Promise<unknown> =>
   JSON.parse(await readFile(new URL(`../../../../fixtures/llm/${name}`, import.meta.url), 'utf8'));
 
 describe('recorded Claude answers', () => {
+  it('parses a compilation pick from 5 real Shorts: a ranking, counting down', async () => {
+    const candidates = CompCandidateSchema.array().parse(
+      await fixture('compile.streamers.candidates.json'),
+    );
+    const answer = compilationSchema(candidates).parse(await fixture('compile.streamers.json'));
+    expect(answer.kind).toBe('ranking');
+    expect(answer.clips[0]?.narration).toMatch(/^Number five/);
+  });
+
   it('parses the discovery answer of a 2.6 h podcast (3065 sentences), including a montage', async () => {
     const answer = discoverSchema(3065).parse(await fixture('discover-story.podcast.json'));
     expect(answer.speakers.map((s) => s.name)).toEqual(['David Goggins', 'Andrew Huberman']);
@@ -41,5 +53,12 @@ describe('recorded Claude answers', () => {
   it('parses a narrated design answer for a game stream, with a start and an end line', async () => {
     const intent = EdlIntentSchema.parse(await fixture('design.game-stream.json'));
     expect(intent.narration.map((line) => line.at)).toEqual(['start', 'end']);
+  });
+
+  it('does give 3 hook options for the scorer to pick from', async () => {
+    const intent = EdlIntentSchema.parse(await fixture('design.game-stream.json'));
+    expect(intent.hookOptions).toHaveLength(3);
+    expect(bestHook(intent.hookOptions)).toBe('Is this the best combat ever?');
+    expect([intent.format, intent.freezeAt]).toEqual(['single', null]);
   });
 });

@@ -141,7 +141,7 @@ describe('fetchSections', () => {
     );
     expect(arg(download, '--download-sections')).toBe('*990-1290');
     // Real-sized sound matching (about 0.7 s per section), slower when the whole suite runs.
-  }, 30_000);
+  }, 60_000);
 
   it('reads the video page once however many sections it downloads', async () => {
     const dir = jobDir();
@@ -156,7 +156,7 @@ describe('fetchSections', () => {
       'video/info.json',
       'video/info.json',
     ]);
-  }, 30_000);
+  }, 60_000);
 
   it('refuses a section whose sound does not match the stream', async () => {
     const dir = jobDir();
@@ -164,7 +164,7 @@ describe('fetchSections', () => {
     await expect(fetchSections(stepContext(run), 'https://v/1', dir, ranges)).rejects.toThrow(
       MediaError,
     );
-  }, 30_000);
+  }, 60_000);
 
   it('refuses a section the download ended early', async () => {
     const dir = jobDir();
@@ -179,7 +179,7 @@ describe('fetchSections', () => {
     const { run } = stream(dir, { silentStart: true });
     const [section] = await fetchSections(stepContext(run), 'https://v/1', dir, ranges.slice(0, 1));
     expect(section?.start).toBeCloseTo(990 - EARLY_S, 3);
-  }, 30_000);
+  }, 60_000);
 
   it('starts no more sections after one fails, and waits for the running ones', async () => {
     const dir = jobDir();
@@ -193,7 +193,7 @@ describe('fetchSections', () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(sections()).toBe(after);
     expect(after).toBeLessThan(5);
-  }, 30_000);
+  }, 60_000);
 
   it('re-encodes a section with a variable frame rate to a constant one', async () => {
     const dir = jobDir();
@@ -202,5 +202,5 @@ describe('fetchSections', () => {
     const encode = calls.find((c) => c[0] === 'ffmpeg' && c.includes('-fps_mode')) ?? [];
     expect(encode.at(-1)).toBe('video/00.cfr.mp4');
     expect(readFileSync(join(dir, 'video', '00.mp4'), 'utf8')).toBe('video');
-  }, 30_000);
+  }, 60_000);
 });

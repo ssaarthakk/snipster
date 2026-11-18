@@ -41,7 +41,8 @@ const MISSED_DAYS = 7;
 const existing = (shorts: ReadonlyMap<string, ShortInfo>, db: DatabaseSync): Existing[] =>
   listPosts(db).map((post) => {
     const short = shorts.get(shortKey(post.jobId, post.nn));
-    return { ...post, sourceId: short?.sourceId ?? null, spans: short?.spans ?? [] };
+    const format = short?.format ?? 'single';
+    return { ...post, sourceId: short?.sourceId ?? null, spans: short?.spans ?? [], format };
   });
 
 // What planning reads and writes: no YouTube calls.
@@ -76,12 +77,17 @@ function respaceMissed(deps: PosterDeps, shorts: ReadonlyMap<string, ShortInfo>,
   return missed.length > 0;
 }
 
-const planBase = (deps: PlanDeps) => ({
-  slots: readSettings(deps.db).posting.slots,
-  channels: openChannels(deps),
-  now: deps.now(),
-  tz: deps.tz,
-});
+const planBase = (deps: PlanDeps) => {
+  const { posting, autonomy } = readSettings(deps.db);
+  const now = deps.now();
+  return {
+    slots: posting.slots,
+    mix: autonomy.formatMix,
+    channels: openChannels(deps),
+    now,
+    tz: deps.tz,
+  };
+};
 
 function planNew(deps: PlanDeps, shorts: ReadonlyMap<string, ShortInfo>, days?: number) {
   const planned = planPosts({

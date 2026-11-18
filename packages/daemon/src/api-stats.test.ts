@@ -35,6 +35,8 @@ const deps = () => {
     settingsSaved: () => {},
     learn: (niche) => learning.push(niche),
     heal: () => {},
+    refix: () => {},
+    research: async () => [],
     healing: () => false,
     setup: { state: () => SETUP_READY, retry: () => {} },
     waiting: async () => ({}),

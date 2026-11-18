@@ -56,6 +56,7 @@ export {
   type Freeable,
   FreeableSchema,
   FreeResponseSchema,
+  HookRequestSchema,
   type JobLog,
   JobLogSchema,
   JobsResponseSchema,
@@ -70,20 +71,33 @@ export {
   type StepProgress,
   type Storage,
   StorageSchema,
+  type TrimEdit,
+  TrimEditSchema,
   type VoiceState,
   VoiceStateSchema,
   WaitingResponseSchema,
 } from './api.ts';
 export {
+  type ClipWord,
+  type CompCandidate,
+  CompCandidateSchema,
+  type CompFile,
+  CompFileSchema,
+  compilationSchema,
+} from './compilation.ts';
+export {
   type Box,
   type CaptionWord,
+  checkFormat,
   designSchema,
   type EdlIntent,
   EdlIntentSchema,
   type Layout,
   MotionFileSchema,
+  type Overlay,
   type PanKey,
   type Piece,
+  pieceS,
   type RenderEdl,
   RenderEdlSchema,
   SENTENCE_END,
@@ -188,12 +202,21 @@ export {
   type TwitchClient,
   TwitchClientSchema,
 } from './posting.ts';
+export {
+  type ResearchQuery,
+  ResearchQuerySchema,
+  ResearchResponseSchema,
+  type ResearchShort,
+} from './research.ts';
 export { reviewSchema } from './review.ts';
 export {
   type ClaudeStep,
+  DEFAULT_MIX,
   DEFAULT_SETTINGS,
   EFFORTS,
   type FocusGame,
+  type FormatFamily,
+  type FormatMix,
   type Settings,
   SettingsSchema,
   type StepModel,

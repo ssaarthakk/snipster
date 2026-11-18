@@ -94,16 +94,27 @@ async function speakLines(
   });
 }
 
+// Where a job's lines come from: the designed Shorts, or a compilation's pick (16e).
+export type LinesSource = {
+  readonly inputs: readonly string[];
+  readonly texts: (jobDir: string) => Promise<string[]>;
+};
+const DESIGNED: LinesSource = { inputs: ['shorts/index.json'], texts: designedLines };
+
 // `narrator` null (no voice picked, or narration off in Settings): the Shorts stay unnarrated.
-export function narrateStep(ctx: WorkerContext, narrator: Narrator | null): Step {
+export function narrateStep(
+  ctx: WorkerContext,
+  narrator: Narrator | null,
+  source: LinesSource = DESIGNED,
+): Step {
   return {
     name: 'narrate',
     version: 1,
     params: { voice: narrator?.voice.key ?? null },
-    inputs: ['shorts/index.json'],
+    inputs: [...source.inputs],
     outputs: [NARRATION_FILE],
     run: async (jobDir) => {
-      const texts = narrator ? await designedLines(jobDir) : [];
+      const texts = narrator ? await source.texts(jobDir) : [];
       if (!narrator || !texts.length) {
         await writeJson(join(jobDir, NARRATION_FILE), { lines: [] });
         return;

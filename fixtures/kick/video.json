@@ -1,0 +1,12 @@
+{
+  "id": 133923529,
+  "uuid": "903f5775-8dd3-47b2-bcfb-d2d018e677d7",
+  "source": "https://stream.kick.com/abc/ivs/v1/1/xyz/2026/11/11/20/00/abc/media/hls/master.m3u8",
+  "livestream": {
+    "session_title": "GTA 6 RP day 3",
+    "start_time": "2026-11-11T20:00:00+00:00",
+    "is_live": false,
+    "duration": 600000,
+    "channel": { "slug": "streamer", "user": { "username": "Streamer" } }
+  }
+}

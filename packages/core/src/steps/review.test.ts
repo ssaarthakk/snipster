@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeJson } from '../json-file.ts';
 import type { Runner } from '../proc.ts';
 import type { Row } from '../test-transcript.ts';
+import { refixShort, trimmedIntent } from './edits.ts';
 import { healHeld } from './judge.ts';
 import { finalIntent, reviewStep } from './review.ts';
 import { fakeClaude, jobWithAnalysis, stepContext } from './test-job.ts';
@@ -21,6 +22,9 @@ const rows: Row[] = Array.from({ length: 60 }, (_, i) => [
 const intent = (to = 264) => ({
   hook: null,
   segments: [{ from: 250, to }],
+  hookOptions: [],
+  format: 'single' as const,
+  freezeAt: null,
   hookText: null,
   skip: null,
   keepPauses: [],
@@ -117,6 +121,31 @@ const reviewed = async () => {
   const text = await readFile(join(jobDir, 'shorts', 'reviewed.json'), 'utf8');
   return ShortsSchema.parse(JSON.parse(text)).shorts[0];
 };
+
+describe('Review edits', () => {
+  it('does render the Short with the picked hook and save it as its fix', async () => {
+    const { run, ffmpeg } = runner([]);
+    const hooked = {
+      ...(await finalIntent(jobDir, '01')),
+      hookText: 'He robbed 3 banks?',
+      segments: [{ from: 250, to: 259 }],
+    };
+    const heal = { cam: CAM, llm: { model: 'opus', effort: 'high' } } as const;
+    await refixShort(stepContext(run), jobDir, { nn: '01', intent: hooked }, heal);
+    expect((await finalIntent(jobDir, '01')).hookText).toBe('He robbed 3 banks?');
+    expect(ffmpeg.some((args) => args.includes('shorts/01.mp4'))).toBe(true);
+    const listed = await readFile(join(jobDir, 'shorts', 'rendered.json'), 'utf8');
+    expect(ShortsSchema.parse(JSON.parse(listed)).shorts[0]?.durationS).not.toBe(30);
+  });
+
+  it('does end the Short a word earlier when you trim a second off its end', async () => {
+    const intent = await finalIntent(jobDir, '01');
+    const trimmed = await trimmedIntent(jobDir, 'c01', intent, { edge: 'end', by: -1 });
+    expect(typeof trimmed === 'string' ? trimmed : trimmed.segments).toEqual([
+      { from: 250, to: 263 },
+    ]);
+  });
+});
 
 describe('reviewStep', () => {
   it('keeps a Short that passes and shows Claude its frames', async () => {

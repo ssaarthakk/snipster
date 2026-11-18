@@ -6,8 +6,18 @@
 //   new jobs, but the Shorts it already made still post (ADR-0012);
 // - never twice, and never a Short overlapping a posted one from the same stream by > 30%;
 // - the freshest stream first, at most 2 from one source in a row when another source has one;
-//   Shorts past their video's posts cap (gate `extra`) only after every other one.
-import { autoPosts, type Decision, type Gate, type PostState } from '@snipster/shared';
+//   Shorts past their video's posts cap (gate `extra`) only after every other one;
+// - format rotation (16h): a twist or a compilation never follows one of its kind, and each has a
+//   daily cap per channel (Settings › Format mix); one that doesn't fit waits for a later slot.
+import {
+  autoPosts,
+  DEFAULT_MIX,
+  type Decision,
+  type FormatFamily,
+  type FormatMix,
+  type Gate,
+  type PostState,
+} from '@snipster/shared';
 import { addDays, localDate, localToUtc } from './time.ts';
 
 type Span = { readonly start: number; readonly end: number };
@@ -25,9 +35,13 @@ export type Candidate = {
   readonly streamAt: string;
   readonly spans: readonly Span[];
   readonly title: string;
+  readonly format: FormatFamily;
 };
 
-export type Existing = Pick<Candidate, 'jobId' | 'nn' | 'niche' | 'sourceId' | 'spans'> & {
+export type Existing = Pick<
+  Candidate,
+  'jobId' | 'nn' | 'niche' | 'sourceId' | 'spans' | 'format'
+> & {
   readonly slotAt: string;
   readonly state: PostState;
 };
@@ -47,6 +61,7 @@ type PlanInput = {
   readonly tz: string;
   // How many days of slots to fill (2 unless posting uploads everything early).
   readonly days?: number;
+  readonly mix?: FormatMix;
 };
 
 const DAYS = 2;
@@ -87,15 +102,37 @@ function upcomingSlots({ slots, now, tz, days = DAYS }: SlotInput): string[] {
     .map((at) => at.toISOString());
 }
 
-// The first candidate that isn't a third in a row from the same source; any if all are.
-function pick(
-  queue: readonly Candidate[],
-  before: readonly (string | null)[],
-): Candidate | undefined {
-  const last = before.slice(-MAX_IN_A_ROW);
+// One channel's turn at a slot: its active posts, and the day each slot falls on locally.
+type Turn = {
+  readonly placed: readonly Existing[];
+  readonly slotAt: string;
+  readonly day: (slotAt: string) => string;
+  readonly mix: FormatMix;
+};
+
+// `around`: the channel's posts right before and right after the slot (a freed slot can sit
+// between two posts).
+function formatFits(c: Candidate, turn: Turn, around: readonly (Existing | undefined)[]): boolean {
+  if (c.format === 'single') {
+    return true;
+  }
+  const cap = c.format === 'twist' ? turn.mix.twists : turn.mix.compilations;
+  const day = turn.day(turn.slotAt);
+  const today = turn.placed.filter((p) => p.format === c.format && turn.day(p.slotAt) === day);
+  return around.every((p) => p?.format !== c.format) && today.length < cap;
+}
+
+// The first candidate whose format fits and that isn't a third in a row from the same source; a
+// fitting one from that source if all are.
+function pick(queue: readonly Candidate[], turn: Turn): Candidate | undefined {
+  const sorted = [...turn.placed].sort((a, b) => a.slotAt.localeCompare(b.slotAt));
+  const before = sorted.filter((p) => p.slotAt < turn.slotAt);
+  const after = sorted.find((p) => p.slotAt > turn.slotAt);
+  const fits = queue.filter((c) => formatFits(c, turn, [before.at(-1), after]));
+  const last = before.slice(-MAX_IN_A_ROW).map((p) => p.sourceId);
   const third = (c: Candidate) =>
     last.length === MAX_IN_A_ROW && last.every((s) => s === c.sourceId);
-  return queue.find((c) => !third(c)) ?? queue[0];
+  return fits.find((c) => !third(c)) ?? fits[0];
 }
 
 const isActive = (p: Existing) => p.state !== 'cancelled' && p.state !== 'failed';
@@ -136,17 +173,18 @@ export function planPosts(input: PlanInput): Planned[] {
   const placed: Existing[] = input.existing.filter(isActive);
   const queue = queueOf(input);
   const planned: Planned[] = [];
+  const day = (slotAt: string) => {
+    const { y, m, d } = localDate(new Date(slotAt), input.tz);
+    return `${y}-${m}-${d}`;
+  };
   for (const slotAt of upcomingSlots(input)) {
     for (const niche of input.channels) {
       if (placed.some((p) => p.niche === niche && p.slotAt === slotAt)) {
         continue;
       }
-      const before = placed
-        .filter((p) => p.niche === niche && p.slotAt < slotAt)
-        .sort((a, b) => a.slotAt.localeCompare(b.slotAt))
-        .map((p) => p.sourceId);
       const open = queue.filter((c) => c.niche === niche && !placed.some((p) => overlaps(c, p)));
-      const chosen = pick(open, before);
+      const mine = placed.filter((p) => p.niche === niche);
+      const chosen = pick(open, { placed: mine, slotAt, day, mix: input.mix ?? DEFAULT_MIX });
       if (chosen) {
         placed.push({ ...chosen, slotAt, state: 'scheduled' });
         planned.push({ jobId: chosen.jobId, nn: chosen.nn, niche, title: chosen.title, slotAt });

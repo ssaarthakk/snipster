@@ -23,6 +23,32 @@ export function kickVod(url: string): KickVod | null {
   return match?.[1] && match[2] ? { slug: match[1].toLowerCase(), uuid: match[2] } : null;
 }
 
+// One VOD on Kick's v1 video API: its HLS link and its stream. yt-dlp's kick:vod asks Kick's newer
+// playback API instead, which has answered NOT_FOUND for every VOD since 2026-11-18; this one still
+// answers, and yt-dlp reads the HLS link as a plain stream (the same formats; sections work).
+export const kickVideoUrl = (uuid: string) => `https://kick.com/api/v1/video/${uuid}`;
+export const KickVideoSchema = z.object({
+  source: z.url(),
+  livestream: z.object({
+    session_title: z.string(),
+    start_time: z.string(),
+    channel: z.object({ slug: z.string(), user: z.object({ username: z.string() }) }),
+  }),
+});
+
+// A Kick VOD link's HLS link; any other link is null.
+export async function kickSource(http: Http, url: string): Promise<string | null> {
+  const vod = kickVod(url);
+  if (!vod) {
+    return null;
+  }
+  const response = await http(kickVideoUrl(vod.uuid), { headers: { accept: 'application/json' } });
+  if (!response.ok) {
+    throw new KickError(`Kick video ${vod.uuid} answered HTTP ${response.status}`);
+  }
+  return KickVideoSchema.parse(await response.json()).source;
+}
+
 async function kick<T>(http: Http, path: string, schema: z.ZodType<T>): Promise<T> {
   const response = await http(`${API}/${path}`, { headers: { accept: 'application/json' } });
   if (!response.ok) {

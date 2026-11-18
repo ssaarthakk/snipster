@@ -2,8 +2,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
   type CheckResult,
+  type EdlIntent,
   type Job,
   parseJson,
+  type ResearchQuery,
+  type ResearchShort,
   type Settings,
   type SetupState,
 } from '@snipster/shared';
@@ -36,7 +39,12 @@ export type ApiDeps = {
   // Fix & recheck (Review screen): heals a held Short in the background (heal.ts), and whether one
   // is being healed now.
   readonly heal: (job: Job, nn: string) => void;
+  // A hook pick (16c) or a trim (16f): renders the Short again from that intent, in the background
+  // too, and saves it as its fix once the render worked.
+  readonly refix: (job: Job, nn: string, intent: EdlIntent) => void;
   readonly healing: (jobId: string, nn: string) => boolean;
+  // Shorts research (16g): the best Shorts for a search right now.
+  readonly research: (query: ResearchQuery) => Promise<ResearchShort[]>;
   // First-run setup of the installed app (Phase 12): how it's going, and trying it again.
   readonly setup: { readonly state: () => SetupState; readonly retry: () => void };
   // Posts screen: cleared Shorts with no slot yet (per channel), and giving them the free slots.

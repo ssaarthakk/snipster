@@ -32,6 +32,7 @@ import { syncLoginItem } from './login-item.ts';
 import { startLoops } from './loops.ts';
 import { dataDir, jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
 import { scheduleShort, scheduleWaiting, waitingCount } from './poster.ts';
+import { createResearch } from './research.ts';
 import { createSetup } from './setup.ts';
 import { listNiches } from './style.ts';
 import { createVoiceDesigner } from './voice.ts';
@@ -159,6 +160,7 @@ function apiDeps(
       });
     },
     ...createHealer(base, tools),
+    research: createResearch(base),
     setup: { state: setup.state, retry: () => void setup.start() },
     waiting: () => waitingCount(planning),
     scheduleWaiting: () => scheduleWaiting(planning),

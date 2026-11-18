@@ -7,6 +7,7 @@ import { Segmented, Stepper, Toggle } from '../../components/controls.tsx';
 import { capital } from '../../lib/text.ts';
 import { applyTheme, readTheme, type Theme } from '../../lib/theme.ts';
 import { About } from './About.tsx';
+import { FormatMix } from './FormatMix.tsx';
 import { type Edit, Row, Section } from './parts.tsx';
 
 type Autonomy = Edit['draft']['autonomy'];
@@ -132,6 +133,7 @@ export function AutomationSection({
           />
         </Row>
         <FocusGame autonomy={a} set={set} />
+        <FormatMix mix={a.formatMix} set={(formatMix) => set({ formatMix })} />
       </div>
     </Section>
   );

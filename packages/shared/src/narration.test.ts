@@ -7,7 +7,7 @@ const words: Word[] = Array.from({ length: 12 }, (_, i) => {
   const start = i <= 5 ? i : i + 2;
   return { index: i, text: `w${i}`, start, end: start + 0.5, confidence: 0.9, speaker: 'A' };
 });
-const ranges = [{ from: 0, to: 11 }];
+const anchors = { ranges: [{ from: 0, to: 11 }], frozen: null };
 
 describe('checkNarration', () => {
   it('takes lines that fit their room', () => {
@@ -16,24 +16,24 @@ describe('checkNarration', () => {
       { at: 5, text: 'Then the cops showed up.' },
       { at: 'end' as const, text: 'He never played again.' },
     ];
-    expect(checkNarration(words, lines, ranges)).toEqual([]);
+    expect(checkNarration(words, lines, anchors)).toEqual([]);
   });
 
   it('asks for at least one line', () => {
-    expect(checkNarration(words, [], ranges)).toEqual(['write 1–4 narration lines']);
+    expect(checkNarration(words, [], anchors)).toEqual(['write 1–4 narration lines']);
   });
 
   it('caps a word line at the pause after it (2.5 s fits 6 words)', () => {
     const errors = checkNarration(
       words,
       [{ at: 5, text: 'one two three four five six seven' }],
-      ranges,
+      anchors,
     );
     expect(errors).toEqual(['narration at word 5 has 7 words; 2.5 s fits 6']);
   });
 
   it('refuses a word with no real pause after it', () => {
-    const [error] = checkNarration(words, [{ at: 2, text: 'Too short here' }], ranges);
+    const [error] = checkNarration(words, [{ at: 2, text: 'Too short here' }], anchors);
     expect(error).toContain('the pause after it is 0.5 s, too short');
   });
 
@@ -42,7 +42,7 @@ describe('checkNarration', () => {
       { at: 5, text: 'Then it happened.' },
       { at: 5, text: 'Again.' },
     ];
-    expect(checkNarration(words, lines, [{ from: 6, to: 11 }])).toEqual([
+    expect(checkNarration(words, lines, { ranges: [{ from: 6, to: 11 }], frozen: null })).toEqual([
       'narration: one line per anchor',
       "narration at word 5: that word is not in the Short's hook or segments",
       "narration at word 5: that word is not in the Short's hook or segments",
@@ -51,8 +51,13 @@ describe('checkNarration', () => {
 
   it('gives start and end lines 4 s (10 words)', () => {
     const text = 'one two three four five six seven eight nine ten eleven';
-    expect(checkNarration(words, [{ at: 'start', text }], ranges)).toEqual([
+    expect(checkNarration(words, [{ at: 'start', text }], anchors)).toEqual([
       'narration at "start" has 11 words; 4.0 s fits 10',
     ]);
+  });
+
+  it('does give a guess line on its freeze word 4 s, even with no pause after it', () => {
+    const lines = [{ at: 2, text: 'Does he make this jump?' }];
+    expect(checkNarration(words, lines, { ...anchors, frozen: 2 })).toEqual([]);
   });
 });

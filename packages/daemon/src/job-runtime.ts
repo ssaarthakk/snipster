@@ -5,6 +5,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   inWindow,
+  isCompilation,
   isYouTube,
   jobIdFor,
   kickVod,
@@ -32,9 +33,11 @@ import {
 } from '@snipster/shared';
 import { type Notify, raise, type WebDeps } from './alerts.ts';
 import { freeAllReady } from './cleanup.ts';
+import { compilationCandidates, queueCompilation } from './compilations.ts';
 import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
 import { learnCam } from './learn-cam.ts';
+import { recentOpeners } from './openers.ts';
 import { dataDir, jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
 import { twitchAuth } from './source-videos.ts';
@@ -127,6 +130,11 @@ async function reportingSteps(job: Job, source: Source, { settings, signal }: Ru
     narrator: narratorFor(settings, dataDir()),
     // Tracks the user drops here beat the worker's loops (16b).
     music: join(dataDir(), 'music'),
+    // A compilation (16e) picks from its channel's finished Shorts as they are now.
+    candidates: isCompilation(job.url)
+      ? await compilationCandidates(db, jobsDir(), source.niche)
+      : [],
+    openers: await recentOpeners(db, source.niche, jobDirOf),
   });
   return logSteps(steps, {
     log,
@@ -152,12 +160,20 @@ function jobChanged(notify: Notify, job: Job) {
   }
 }
 
-function startCleanup(db: Notify['db']) {
+// Hourly: free what is ready, and queue the day's compilation (16e) once there is enough for one.
+function startHousekeeping(db: Notify['db'], wake: () => void) {
   const cleanup = { db, jobsDir, jobFolder: jobIdFor };
+  const failed = (what: string) => (error: unknown) => {
+    process.stderr.write(`${what}: ${error instanceof Error ? error.message : String(error)}\n`);
+  };
+  const compile = async () => {
+    if (await queueCompilation(db, jobsDir())) {
+      wake();
+    }
+  };
   setInterval(() => {
-    freeAllReady(cleanup).catch((error: unknown) => {
-      process.stderr.write(`cleanup: ${error instanceof Error ? error.message : String(error)}\n`);
-    });
+    freeAllReady(cleanup).catch(failed('cleanup'));
+    compile().catch(failed('compilation'));
   }, CLEANUP_MS).unref();
 }
 
@@ -202,6 +218,6 @@ export function startJobs(notify: WebDeps, ready: () => boolean) {
   runner.recover();
   wake();
   setInterval(wake, IDLE_CHECK_MS).unref();
-  startCleanup(db);
+  startHousekeeping(db, wake);
   return { wake, cancel: runner.cancel, startNow: runner.startNow, pause: runner.pause };
 }

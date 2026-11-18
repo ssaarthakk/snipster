@@ -79,8 +79,13 @@ function narrationChains(edl: RenderEdl, first: number): string[] {
 }
 
 // Filter chains ending in [acat]: one trimmed, faded piece per EDL piece, concatenated, and the
-// narration over them.
-export function audioChains(edl: RenderEdl, first: number, prep: string | null = null): string[] {
+// narration over them. `clean`: also the cut stream alone at that label (the clean copy, 16e).
+export function audioChains(
+  edl: RenderEdl,
+  first: number,
+  prep: string | null = null,
+  clean: string | null = null,
+): string[] {
   const perInput = edl.inputs.map((_, i) => edl.pieces.filter((p) => p.input === i).length);
   const splits = perInput.flatMap((count, i) => {
     const outs = Array.from({ length: count }, (_, k) => `[a${i}_${k}]`).join('');
@@ -95,15 +100,19 @@ export function audioChains(edl: RenderEdl, first: number, prep: string | null =
     const fadeOut = Math.max(0, end - start - FADE_S).toFixed(3);
     return (
       `[a${piece.input}_${k}]atrim=start=${start.toFixed(3)}:end=${end.toFixed(3)},asetpts=PTS-STARTPTS,` +
-      `afade=t=in:d=${FADE_S},afade=t=out:st=${fadeOut}:d=${FADE_S}[ap${n}]`
+      `afade=t=in:d=${FADE_S},afade=t=out:st=${fadeOut}:d=${FADE_S}` +
+      // A guess's freeze is silent (the narrator asks in it).
+      `${piece.freezeS ? `,apad=pad_dur=${piece.freezeS.toFixed(3)}` : ''}[ap${n}]`
     );
   });
   const labels = edl.pieces.map((_, n) => `[ap${n}]`).join('');
   const narrated = edl.narration.length > 0;
+  const concat = `${labels}concat=n=${edl.pieces.length}:v=0:a=1`;
+  const stream = narrated ? '[astream]' : '[acat]';
   return [
     ...splits,
     ...pieces,
-    `${labels}concat=n=${edl.pieces.length}:v=0:a=1${narrated ? '[astream]' : '[acat]'}`,
+    ...(clean ? [`${concat}[araw]`, `[araw]asplit=2${stream}[${clean}]`] : [`${concat}${stream}`]),
     ...(narrated ? narrationChains(edl, first + edl.inputs.length) : []),
   ];
 }

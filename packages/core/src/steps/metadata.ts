@@ -4,6 +4,7 @@ import { join, parse } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Metadata } from '@snipster/shared';
 import { z } from 'zod';
+import { KickVideoSchema, kickVideoUrl, kickVod } from '../discovery/kick.ts';
 import { isYouTube } from '../discovery/youtube.ts';
 import { ProcessError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
@@ -49,11 +50,27 @@ async function oEmbedMetadata(url: string, deps: MetadataDeps): Promise<Metadata
   return { title: info.title, description: '', channel: info.author_name, uploadDate: null };
 }
 
+// yt-dlp's kick:vod is broken (discovery/kick.ts), and Kick's video API has the stream's title.
+async function kickMetadata(uuid: string, deps: MetadataDeps): Promise<Metadata> {
+  const { livestream } = KickVideoSchema.parse(await deps.getJson(kickVideoUrl(uuid)));
+  return {
+    title: livestream.session_title,
+    description: '',
+    channel: livestream.channel.user.username,
+    // yt-dlp's form: "20261116".
+    uploadDate: livestream.start_time.slice(0, 10).replaceAll('-', ''),
+  };
+}
+
 export async function youTubeMetadata(
   ctx: WorkerContext,
   url: string,
   deps: MetadataDeps = liveDeps,
 ): Promise<Metadata> {
+  const kick = kickVod(url);
+  if (kick) {
+    return kickMetadata(kick.uuid, deps);
+  }
   try {
     return await ytDlpMetadata(ctx, url, deps);
   } catch (error) {

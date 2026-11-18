@@ -19,6 +19,6 @@ What tends to work in gaming Shorts (vendor data, not proven: use it as a lean, 
 - For a talking moment, the line itself must be the payoff: a punchline, a reveal, a wild claim that lands in the first seconds.
 
 Kinds
-- `chaos`: a game event is the payoff. `reaction`: the streamer's reaction is the payoff. `clutch`: a skilful or lucky play. `rp`: a roleplay scene between characters. `talk`: talking is the content.
+- `chaos`: a game event is the payoff. `reaction`: the streamer's reaction is the payoff. `clutch`: a skilful or lucky play. `rp`: a roleplay scene between characters. `discovery`: the streamer finds a mechanic or a detail ("wait, you can do that?"), and what they find is the payoff. `talk`: talking is the content.
 
 Answer every candidate once: its `id`, `grade`, `kind`, and a one-sentence `reason` naming the payoff, or what is missing.

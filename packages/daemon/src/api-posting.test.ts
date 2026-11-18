@@ -21,6 +21,8 @@ const deps = (): ApiDeps => ({
   settingsSaved: () => {},
   learn: () => {},
   heal: () => {},
+  refix: () => {},
+  research: async () => [],
   healing: () => false,
   setup: { state: () => SETUP_READY, retry: () => {} },
   waiting: async () => ({}),

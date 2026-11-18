@@ -15,12 +15,17 @@ import { musicChains } from './music.ts';
 
 const W = 1080;
 const H = 1920;
+// A reveal's tease (16d): the payoff shows, too blurred to read until it plays again clear.
+const TEASE_BLUR = 'boxblur=20:2';
 
 export type Encoder = 'h264_nvenc' | 'libx264';
 export type RenderFiles = {
   readonly ass: string;
   readonly fontsDir: string;
   readonly output: string;
+  // The clean copy (16e): the same cut without captions, hook text, narration, music or loudnorm,
+  // for compilations once the source is gone.
+  readonly clean: string;
   // Each EDL input's video file and where in it the input starts (media/sections.ts locate).
   readonly videos: readonly VideoAt[];
   // The sound (the 48 kHz wav when left out).
@@ -137,7 +142,8 @@ export function videoChains(edl: RenderEdl, files: RenderFiles): string[] {
     return [
       `[v${piece.input}_${k}]${trim},setpts=PTS-STARTPTS[r${n}]`,
       ...layoutChains(piece, n, `[r${n}]`, `[l${n}]`),
-      `[l${n}]fps=${edl.fps},format=yuv420p,setsar=1[vp${n}]`,
+      `[l${n}]${piece.blur ? `${TEASE_BLUR},` : ''}fps=${edl.fps},format=yuv420p,setsar=1` +
+        `${piece.freezeS ? `,tpad=stop_mode=clone:stop_duration=${piece.freezeS.toFixed(3)}` : ''}[vp${n}]`,
     ];
   });
   const labels = edl.pieces.map((_, n) => `[vp${n}]`).join('');
@@ -145,7 +151,8 @@ export function videoChains(edl: RenderEdl, files: RenderFiles): string[] {
     ...splits,
     ...pieces,
     `${labels}concat=n=${edl.pieces.length}:v=1:a=0[vcat]`,
-    `[vcat]ass=${files.ass}:fontsdir=${files.fontsDir}[vout]`,
+    '[vcat]split=2[vsub][vclean]',
+    `[vsub]ass=${files.ass}:fontsdir=${files.fontsDir}[vout]`,
   ];
 }
 
@@ -175,7 +182,7 @@ export function renderArgs(
     : null;
   const graph = [
     ...videoChains(edl, files),
-    ...audioChains(edl, edl.inputs.length, files.audio?.prep ?? null),
+    ...audioChains(edl, edl.inputs.length, files.audio?.prep ?? null, 'aclean'),
     ...(music ?? []),
     ...finishChains(edl, loudness, music ? 'abed' : 'acat'),
   ].join(';');
@@ -189,10 +196,16 @@ export function renderArgs(
       ...audioInputArgs(edl, files.audio),
       ...(music && bed ? ['-stream_loop', '-1', '-i', bed.file] : []),
     ],
-    ...['-filter_complex', graph, '-map', '[vout]', '-map', '[aout]'],
-    ...encoderArgs(encoder),
-    ...['-r', String(edl.fps), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k'],
-    ...['-movflags', '+faststart', files.output],
+    ...['-filter_complex', graph],
+    ...[
+      ['[vout]', '[aout]', files.output],
+      ['[vclean]', '[aclean]', files.clean],
+    ].flatMap(([video = '', audio = '', file = '']) => [
+      ...['-map', video, '-map', audio],
+      ...encoderArgs(encoder),
+      ...['-r', String(edl.fps), '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k'],
+      ...['-movflags', '+faststart', file],
+    ]),
   ];
 }
 

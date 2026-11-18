@@ -15,6 +15,7 @@ What makes a great clip
 
 Game streams
 - Good game moments: chaos that keeps escalating, fails and deaths, run-ins with cops and NPCs, glitches and wild physics, rage, and the first look at something big.
+- Discoveries: the streamer finds a mechanic, a hidden detail or something the game lets you do ("wait, you can do that?"). Start the range just before they notice it, and end on what they find and their reaction.
 - The cause comes before the reaction: start the range on the sentence before the scream, or on a `just before` sentence, so the viewer sees what happened.
 - Check every [CLIPPED] and [CHAT] stretch.
 

@@ -1,6 +1,14 @@
 import type { IconName } from '../components/icons.tsx';
 
-export type Screen = 'home' | 'review' | 'queue' | 'posts' | 'stats' | 'sources' | 'settings';
+export type Screen =
+  | 'home'
+  | 'review'
+  | 'queue'
+  | 'posts'
+  | 'stats'
+  | 'research'
+  | 'sources'
+  | 'settings';
 
 type Nav = readonly { readonly id: Screen; readonly label: string; readonly icon: IconName }[];
 
@@ -14,6 +22,7 @@ export const LIBRARY: Nav = [
 ];
 
 export const SETUP: Nav = [
+  { id: 'research', label: 'Research', icon: 'search' },
   { id: 'sources', label: 'Sources', icon: 'users' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];

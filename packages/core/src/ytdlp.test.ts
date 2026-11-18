@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RateLimitError } from './errors.ts';
+import { fakeHttp, jsonFixture, reply } from './fake-http.ts';
 import type { Runner, RunResult } from './proc.ts';
 import { lastLine, runYtDlp, updateYtDlp } from './ytdlp.ts';
 
@@ -105,5 +106,25 @@ describe('updateYtDlp', () => {
     const { ctx, calls } = ytDlp(0);
     await updateYtDlp(ctx);
     expect(calls).toEqual([['--update-to', 'stable']]);
+  });
+});
+
+describe('runYtDlp on a Kick VOD', () => {
+  const VOD = 'https://kick.com/streamer/videos/903f5775-8dd3-47b2-bcfb-d2d018e677d7';
+  const HLS = 'https://stream.kick.com/abc/ivs/v1/1/xyz/2026/11/11/20/00/abc/media/hls/master.m3u8';
+
+  it('does read the VOD from its HLS link, since yt-dlp’s kick:vod is broken', async () => {
+    const { ctx, calls } = ytDlp(0);
+    const { http, requests } = fakeHttp(() => jsonFixture('kick/video.json'));
+    await runYtDlp({ ...ctx, http }, ['--dump-single-json', VOD], { timeoutMs: 1000 });
+    expect(calls).toEqual([['--dump-single-json', HLS]]);
+    expect(requests[0]?.url.pathname).toBe('/api/v1/video/903f5775-8dd3-47b2-bcfb-d2d018e677d7');
+  });
+
+  it('does keep the VOD page when Kick’s video API fails', async () => {
+    const { ctx, calls } = ytDlp(0);
+    const { http } = fakeHttp(() => reply('', 404));
+    await runYtDlp({ ...ctx, http }, ['--dump-single-json', VOD], { timeoutMs: 1000 });
+    expect(calls).toEqual([['--dump-single-json', VOD]]);
   });
 });

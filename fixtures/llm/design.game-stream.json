@@ -10,19 +10,22 @@
       "to": 670
     },
     {
-      "from": 681,
-      "to": 700
-    },
-    {
       "from": 715,
       "to": 719
     }
+  ],
+  "format": "single",
+  "freezeAt": null,
+  "hookOptions": [
+    "Phantom Blade Zero vs Devil May Cry",
+    "The combat take that starts fights",
+    "Is this the best combat ever?"
   ],
   "hookText": null,
   "keepPauses": [],
   "meta": {
     "title": "LIRIK Says This Beats Devil May Cry",
-    "description": "LIRIK calls Dragon's Dogma forgettable and puts Phantom Blade Zero's combat above Devil May Cry.",
+    "description": "LIRIK writes off Dragon's Dogma and says Phantom Blade Zero's combat is better than Devil May Cry's.",
     "hashtags": [
       "#shorts",
       "#lirik",
@@ -31,16 +34,16 @@
       "#gaming"
     ]
   },
-  "thumbnailWord": 714,
+  "thumbnailWord": 712,
   "narration": [
     {
       "at": "start",
-      "text": "Lirik's chat thinks he's overhyping Phantom Blade Zero."
+      "text": "Chat told LIRIK his new favorite game is just hype."
     },
     {
       "at": "end",
-      "text": "So who's right here, Lirik or chat?"
+      "text": "Is he right, or is Devil May Cry untouchable?"
     }
   ],
-  "why": "I'm sending this one: it has a clear hook and a payoff, and it comes in at about 25 seconds, inside the 12–30 s target.\n\n- **Hook:** the Short opens cold on his strongest line, \"Dude, it is better than Devil May Cry.\"\n- **Body:**\n  - he calls Dragon's Dogma forgettable\n  - he says no other game has combat like Phantom Blade Zero\n  - he says Devil May Cry is the peak of that kind of combat\n- **Ending:** his heated \"You're crazy, bro. You're crazy.\" aimed at chat, the kind of take people argue about in the comments.\n\n**Captions:** the transcript reads \"Dragon's dog shit\" where he probably says \"Dragon's Dogma.\" The captions will show whatever is transcribed, so check that line.\n\n**Cut:**\n- His first \"it's better than Devil May Cry\" (words 671–680), so the hook isn't repeated.\n- The Devil May Cry \"hit connects\" follow-up (words 720–748). It would push the Short to about 39 seconds."
+  "why": "I cold open on his hottest line, \"it is better than Devil May Cry.\" From there he calls Dragon's Dogma forgettable and says no other game has combat like Phantom Blade Zero's. It ends on him telling chat \"You're crazy,\" which loops back into the opening claim."
 }

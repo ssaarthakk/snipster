@@ -35,7 +35,10 @@ const intent = (
 ) => ({
   hook,
   segments,
-  hookText: 'Nobody saw this coming',
+  hookOptions: ['Watch this funny moment', 'Nobody saw this coming', 'He robbed 3 banks?'],
+  format: 'single' as const,
+  freezeAt: null,
+  hookText: null,
   skip: null as string | null,
   keepPauses: [],
   meta: { title: 'The twist', description: 'A twist.', hashtags: ['#shorts'] },
@@ -98,7 +101,8 @@ describe('designStep', () => {
     const saved = EdlIntentSchema.parse(
       JSON.parse(await readFile(join(jobDir, intentFile('02')), 'utf8')),
     );
-    expect(saved.hookText).toBe('Nobody saw this coming');
+    // The scorer's pick: short, a number, a question.
+    expect(saved.hookText).toBe('He robbed 3 banks?');
     expect(prompts[0]).toContain('Hook idea: hook c02');
   });
 
@@ -165,8 +169,14 @@ describe('designStep', () => {
 describe('designStep settings', () => {
   it('makes as many Shorts as the settings ask for', async () => {
     const { run } = fakeClaude([intent([{ from: 100, to: 114 }])]);
-    await designStep(stepContext(run), null, undefined, 1).run(jobDir);
+    await designStep(stepContext(run), { top: 1 }).run(jobDir);
     expect((await readShorts()).shorts.map((s) => s.candidateId)).toEqual(['c02']);
+  });
+
+  it('does show Claude the channel’s latest narration openers (16h)', async () => {
+    const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }])]);
+    await designStep(stepContext(run), { top: 1, openers: ['Bro really thought'] }).run(jobDir);
+    expect(prompts[0]).toContain('posted lately (start yours differently):\n- Bro really thought');
   });
 });
 
@@ -203,7 +213,7 @@ describe('designStep grades', () => {
 describe('designStep with a niche style profile', () => {
   it('shows Claude the niche style and its example Shorts', async () => {
     const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
-    await designStep(stepContext(run), testProfile()).run(jobDir);
+    await designStep(stepContext(run), { style: testProfile() }).run(jobDir);
     expect(prompts[0]).toContain('aim for 20–30 s');
     expect(prompts[0]).toContain('creator name + reaction (e.g. "CaseOh Lost It 😭")');
     expect(prompts[0]).toContain('Why it works: Instant scream.\nno way no way');
@@ -216,7 +226,7 @@ describe('designStep with a niche style profile', () => {
       stats: { ...long.stats, lengthS: { p25: 18, median: 29, p75: 82 } },
     };
     const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
-    await designStep(stepContext(run), profile).run(jobDir);
+    await designStep(stepContext(run), { style: profile }).run(jobDir);
     expect(prompts[0]).toContain('aim for 18–45 s (median 29 s)');
   });
 
@@ -228,7 +238,7 @@ describe('designStep with a niche style profile', () => {
 
   it('designs again when the profile changes', () => {
     const params = (notes: string) =>
-      designStep(stepContext(fakeClaude([]).run), testProfile(notes)).params;
+      designStep(stepContext(fakeClaude([]).run), { style: testProfile(notes) }).params;
     expect(params('Short and loud.')).not.toEqual(params('Long stories.'));
   });
 });

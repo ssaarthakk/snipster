@@ -48,7 +48,10 @@ export const deps = () => {
     settingsSaved: (settings) => saved.push(settings.startAtLogin),
     learn: () => {},
     heal: (job, nn) => healed.push(`${job.id}/${nn}`),
+    refix: (job, nn, intent) =>
+      healed.push(`${job.id}/${nn}: ${intent.hookText} ${JSON.stringify(intent.segments)}`),
     healing: () => false,
+    research: async () => [],
     setup: {
       state: () => setupControl.state,
       retry: () => {

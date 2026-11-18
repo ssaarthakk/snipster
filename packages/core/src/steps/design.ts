@@ -19,6 +19,7 @@ import {
   type StyleProfile,
   TranscriptSchema,
 } from '@snipster/shared';
+import { bestHook } from '../edl/hook-score.ts';
 import { SchemaError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
@@ -77,7 +78,14 @@ export async function designWindows(jobDir: string): Promise<Range[]> {
     });
 }
 
-async function designer(jobDir: string, style: StyleProfile | null) {
+const openersBlock = (openers: readonly string[]) => {
+  const list = openers.map((o) => `- ${o}`).join('\n');
+  return list
+    ? `\nNarration openers the channel posted lately (start yours differently):\n${list}\n`
+    : '';
+};
+
+async function designer(jobDir: string, style: StyleProfile | null, openers: readonly string[]) {
   const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
   const { words, names, around } = await momentWords(jobDir);
   const prompt = (c: MergedCandidate, kind: MomentKind) => {
@@ -88,6 +96,7 @@ async function designer(jobDir: string, style: StyleProfile | null) {
       channel: metadata.channel ?? 'unknown',
       speakers: [...names].map(([id, name]) => `${id} = ${name}`).join(', ') || 'not named',
       style: style ? `\n${styleBlock(style)}\n` : '',
+      openers: openersBlock(openers),
       hook: c.hook,
       payoff: c.payoff,
       reasons: c.reasons.join(' / '),
@@ -144,19 +153,67 @@ async function topCandidates(jobDir: string, top: number) {
   return chosen.map((candidate) => ({ candidate, kind: strong.get(candidate.id) ?? 'talk' }));
 }
 
+// One Short's edit, saved as its intent; or why it has none. An edit Claude could not get right
+// costs only this Short. Anything else (a usage limit, Claude unreachable or timing out) fails the
+// step, so a rerun designs these Shorts again.
+async function designOne(
+  ctx: WorkerContext,
+  jobDir: string,
+  nn: string,
+  call: { schema: ReturnType<typeof designSchema>; prompt: string; llm: StepModel },
+): Promise<{ error: string | null; title?: string }> {
+  try {
+    const answer = await runLlm(
+      {
+        schema: call.schema,
+        systemPrompt: promptText('design-system'),
+        prompt: call.prompt,
+        logPath: await freshLog(jobDir, `design-${nn}`),
+        ...call.llm,
+      },
+      ctx.run,
+    );
+    const intent = { ...answer, hookText: bestHook(answer.hookOptions) };
+    await writeJson(join(jobDir, intentFile(nn)), intent);
+    // A declined moment is kept with its reason (visible in the files), but not rendered.
+    return {
+      error: intent.skip === null ? null : `skipped: ${intent.skip}`,
+      title: intent.meta.title,
+    };
+  } catch (error) {
+    if (!(error instanceof SchemaError)) {
+      throw error;
+    }
+    ctx.log(`design ${nn} failed: ${String(error)}`);
+    return { error: String(error) };
+  }
+}
+
 // `style`: the niche's style profile; without one, the design prompt is niche-neutral.
 // `llm` and `top` come from the app's settings: the model, and at most how many Shorts per video.
+type DesignOptions = {
+  readonly style?: StyleProfile | null;
+  readonly llm?: StepModel;
+  readonly top?: number;
+  // The first narration lines of the channel's latest posts (16h), so a new Short opens
+  // differently. Not a step param: a resumed job shouldn't redesign because others posted since.
+  readonly openers?: readonly string[];
+};
+
 export function designStep(
   ctx: WorkerContext,
-  style: StyleProfile | null = null,
-  llm: StepModel = LLM_SETTINGS,
-  top: number = DEFAULT_SETTINGS.shortsPerVideo,
+  {
+    style = null,
+    llm = LLM_SETTINGS,
+    top = DEFAULT_SETTINGS.shortsPerVideo,
+    openers = [],
+  }: DesignOptions = {},
 ): Step {
   const templates = ['design-system', 'design', ...(style ? ['design-style'] : [])];
   return {
     name: 'design',
-    // 2: only moments graded strong, with a length per kind.
-    version: 2,
+    // 2: only moments graded strong, with a length per kind. 3: the hook scorer (16c).
+    version: 3,
     params: { ...promptParams(templates, llm), top, ...(style ? { style } : {}) },
     inputs: [
       'metadata.json',
@@ -168,36 +225,18 @@ export function designStep(
     ],
     outputs: ['shorts/index.json'],
     run: async (jobDir) => {
-      const { prompt, words } = await designer(jobDir, style);
+      const { prompt, words } = await designer(jobDir, style, openers);
       await mkdir(join(jobDir, 'shorts'), { recursive: true });
       const shorts: Shorts['shorts'] = [];
       for (const [i, { candidate, kind }] of (await topCandidates(jobDir, top)).entries()) {
         const nn = String(i + 1).padStart(2, '0');
         const request = prompt(candidate, kind);
-        try {
-          const intent = await runLlm(
-            {
-              schema: designSchema(words, { from: request.first, to: request.last }),
-              systemPrompt: promptText('design-system'),
-              prompt: request.prompt,
-              logPath: await freshLog(jobDir, `design-${nn}`),
-              ...llm,
-            },
-            ctx.run,
-          );
-          await writeJson(join(jobDir, intentFile(nn)), intent);
-          // A declined moment is kept with its reason (visible in the files), but not rendered.
-          const error = intent.skip === null ? null : `skipped: ${intent.skip}`;
-          shorts.push({ nn, candidateId: candidate.id, error, title: intent.meta.title });
-        } catch (error) {
-          // An edit Claude could not get right costs only this Short. Anything else (a usage limit,
-          // Claude unreachable or timing out) fails the step, so a rerun designs these Shorts again.
-          if (!(error instanceof SchemaError)) {
-            throw error;
-          }
-          shorts.push({ nn, candidateId: candidate.id, error: String(error) });
-          ctx.log(`design ${nn} failed: ${String(error)}`);
-        }
+        const done = await designOne(ctx, jobDir, nn, {
+          schema: designSchema(words, { from: request.first, to: request.last }),
+          prompt: request.prompt,
+          llm,
+        });
+        shorts.push({ nn, candidateId: candidate.id, ...done });
       }
       await writeJson(join(jobDir, 'shorts', 'index.json'), { shorts });
     },

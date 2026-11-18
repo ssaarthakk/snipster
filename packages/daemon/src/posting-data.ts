@@ -6,8 +6,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import {
   type Candidate,
   type Credit,
+  compilationCredit,
   edlFile,
   getSource,
+  intentPath,
+  isCompilation,
   latestShorts,
   listDecisions,
   listJobs,
@@ -15,6 +18,8 @@ import {
   shortFile,
 } from '@snipster/core';
 import {
+  EdlIntentSchema,
+  type FormatFamily,
   gateOf,
   type Job,
   type Metadata,
@@ -38,6 +43,13 @@ function streamTime(metadata: Metadata | null, job: Job): string {
   return day ? `${day[1]}-${day[2]}-${day[3]}T00:00:00.000Z` : job.createdAt;
 }
 
+// A reveal or a guess is a twist to the posting rotation (16h).
+async function designedFormat(dir: string, nn: string): Promise<FormatFamily> {
+  const path = intentPath(dir, nn);
+  const format = existsSync(path) ? (await readJson(path, EdlIntentSchema)).format : 'single';
+  return format === 'single' ? 'single' : 'twist';
+}
+
 async function jobShorts(db: DatabaseSync, job: Job, dir: string): Promise<ShortInfo[]> {
   const source = job.sourceId ? getSource(db, job.sourceId) : null;
   const shorts = ((await latestShorts(dir)) ?? []).filter((s) => s.error === null);
@@ -47,9 +59,13 @@ async function jobShorts(db: DatabaseSync, job: Job, dir: string): Promise<Short
   const metaPath = join(dir, 'metadata.json');
   const metadata = existsSync(metaPath) ? await readJson(metaPath, MetadataSchema) : null;
   const decisions = listDecisions(db);
+  const credit = isCompilation(job.url)
+    ? await compilationCredit(dir)
+    : { title: metadata?.title ?? job.url, url: job.url, channel: metadata?.channel ?? null };
   const found: ShortInfo[] = [];
   for (const short of shorts.filter((s) => existsSync(join(dir, edlFile(s.nn))))) {
     const edl = await readJson(join(dir, edlFile(short.nn)), RenderEdlSchema);
+    const format = isCompilation(job.url) ? 'compilation' : await designedFormat(dir, short.nn);
     found.push({
       jobId: job.id,
       nn: short.nn,
@@ -61,13 +77,10 @@ async function jobShorts(db: DatabaseSync, job: Job, dir: string): Promise<Short
       streamAt: streamTime(metadata, job),
       spans: edl.inputs.map((i) => ({ start: i.srcStart, end: i.srcEnd })),
       title: edl.meta.title,
+      format,
       file: join(dir, shortFile(short.nn)),
       meta: edl.meta,
-      credit: {
-        title: metadata?.title ?? job.url,
-        url: job.url,
-        channel: metadata?.channel ?? null,
-      },
+      credit,
     });
   }
   return found;

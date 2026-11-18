@@ -8,6 +8,7 @@ import {
   getJob,
   getSource,
   insertJob,
+  intentPath,
   jobExists,
   latestShorts,
   listDecisions,
@@ -22,6 +23,7 @@ import {
   type Clip,
   CreateJobRequestSchema,
   DecisionRequestSchema,
+  EdlIntentSchema,
   gateOf,
   type Job,
   type JobLog,
@@ -93,25 +95,31 @@ async function jobClips(deps: ApiDeps, job: Job, known: Known): Promise<Clip[]> 
   }
   const source = job.sourceId ? getSource(deps.db, job.sourceId) : null;
   const { startOf, streamTitle } = await streamInfo(dir);
-  return shorts.map((short) => ({
-    jobId: job.id,
-    folder,
-    nn: short.nn,
-    title: short.title ?? short.nn,
-    durationS: short.durationS ?? 0,
-    sourceName: source?.name ?? null,
-    niche: source?.niche ?? null,
-    momentAtS: startOf(short.candidateId),
-    streamTitle,
-    videoDeleted: !existsSync(join(dir, shortFile(short.nn))),
-    gate: gateOf(short.judge),
-    failures: short.judge?.failures ?? [],
-    decision: known.decisions.get(`${job.id}/${short.nn}`) ?? null,
-    healing: deps.healing(job.id, short.nn),
-    post: known.posts.get(`${job.id}/${short.nn}`) ?? null,
-    driveLink: known.drive.get(`${job.id}/${short.nn}`)?.link ?? null,
-    postable: source?.post ?? false,
-  }));
+  const clip = async (short: (typeof shorts)[number]): Promise<Clip> => {
+    const intent = await readJsonIfExists(intentPath(dir, short.nn), EdlIntentSchema);
+    return {
+      jobId: job.id,
+      folder,
+      nn: short.nn,
+      title: short.title ?? short.nn,
+      durationS: short.durationS ?? 0,
+      sourceName: source?.name ?? null,
+      niche: source?.niche ?? null,
+      momentAtS: startOf(short.candidateId),
+      streamTitle,
+      videoDeleted: !existsSync(join(dir, shortFile(short.nn))),
+      gate: gateOf(short.judge),
+      failures: short.judge?.failures ?? [],
+      decision: known.decisions.get(`${job.id}/${short.nn}`) ?? null,
+      hookText: intent?.hookText ?? null,
+      hookOptions: intent?.hookOptions ?? [],
+      healing: deps.healing(job.id, short.nn),
+      post: known.posts.get(`${job.id}/${short.nn}`) ?? null,
+      driveLink: known.drive.get(`${job.id}/${short.nn}`)?.link ?? null,
+      postable: source?.post ?? false,
+    };
+  };
+  return Promise.all(shorts.map(clip));
 }
 
 // Every job's finished Shorts (newest job first), with the gate's verdict and your decision.

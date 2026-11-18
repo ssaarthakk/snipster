@@ -37,6 +37,7 @@ const edl: RenderEdl = {
   captions: [],
   hookText: 'Hook',
   narration: [],
+  overlays: [],
   durationS: 20.5,
   thumbnailS: 2,
   meta: { title: 'T', description: '', hashtags: [] },
@@ -46,6 +47,7 @@ const files = {
   ass: 'shorts/01.ass',
   fontsDir: 'fonts',
   output: 'shorts/01.mp4',
+  clean: 'shorts/01.clean.mp4',
   // Where each EDL input's video is: the whole source here.
   videos: [
     { file: 'source.mp4', seekS: 100 },
@@ -156,9 +158,12 @@ describe('videoChains', () => {
     );
   });
 
-  it('concatenates every piece and burns in the captions last', () => {
-    expect(chains.at(-2)).toBe('[vp0][vp1][vp2][vp3]concat=n=4:v=1:a=0[vcat]');
-    expect(chains.at(-1)).toBe('[vcat]ass=shorts/01.ass:fontsdir=fonts[vout]');
+  it('concatenates every piece and burns in the captions last, keeping a clean copy', () => {
+    expect(chains.slice(-3)).toEqual([
+      '[vp0][vp1][vp2][vp3]concat=n=4:v=1:a=0[vcat]',
+      '[vcat]split=2[vsub][vclean]',
+      '[vsub]ass=shorts/01.ass:fontsdir=fonts[vout]',
+    ]);
   });
 });
 
@@ -208,7 +213,13 @@ describe('renderArgs', () => {
   it('encodes 30 fps H.264 with fast start', () => {
     expect(args.join(' ')).toContain('-c:v h264_nvenc');
     expect(args.join(' ')).toContain('-r 30 ');
-    expect(args.slice(-3)).toEqual(['-movflags', '+faststart', 'shorts/01.mp4']);
+    expect(args.slice(-3)).toEqual(['-movflags', '+faststart', 'shorts/01.clean.mp4']);
+  });
+
+  it('does write the clean copy from the uncaptioned picture and the cut stream (16e)', () => {
+    const clean = args.slice(args.indexOf('shorts/01.mp4') + 1);
+    expect(clean.slice(0, 4)).toEqual(['-map', '[vclean]', '-map', '[aclean]']);
+    expect(args.join(' ')).toContain('concat=n=4:v=0:a=1[araw];[araw]asplit=2[acat][aclean]');
   });
 
   it('does encode at 60 fps when the EDL is 60 fps', () => {
@@ -250,7 +261,7 @@ describe('narration', () => {
     const args = renderArgs(narrated, files, loudness, 'libx264');
     const graph = args[args.indexOf('-filter_complex') + 1] ?? '';
     // Two video inputs, then two audio cuts: the clips are inputs 4 and 5.
-    expect(graph).toContain('concat=n=4:v=0:a=1[astream]');
+    expect(graph).toContain('[araw]asplit=2[astream][aclean]');
     expect(graph).toContain('[5:a]aresample=48000:async=1:first_pts=0');
     expect(graph).toContain('deesser=i=0.4:m=0.5:f=0.5,acompressor=threshold=-20dB:ratio=2');
     expect(graph).toContain('adelay=10500:all=1[nv1]');
@@ -283,6 +294,21 @@ describe('music', () => {
     expect(graph).toContain('[4:a]atrim=start=3.000');
     expect(graph).toContain('[acat][amus]amix=inputs=2:normalize=0:duration=first[abed]');
     expect(graph).toContain('[abed]afade=t=out');
+  });
+});
+
+describe('reveal and guess (16d)', () => {
+  const formatted = {
+    ...edl,
+    pieces: [piece(0, 100, 103, { blur: true }), piece(1, 40, 44, { freezeS: 1.5 })],
+  };
+
+  it('does blur the tease and hold the frozen frame, silent', () => {
+    const graph = renderArgs(formatted, files, loudness, 'libx264').join(' ');
+    expect(graph).toContain('[l0]boxblur=20:2,fps=30');
+    expect(graph).toContain('setsar=1,tpad=stop_mode=clone:stop_duration=1.500[vp1]');
+    expect(graph).toContain(',apad=pad_dur=1.500[ap1]');
+    expect(graph).not.toContain('[l1]boxblur');
   });
 });
 

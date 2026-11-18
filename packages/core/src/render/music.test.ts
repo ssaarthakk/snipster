@@ -18,6 +18,7 @@ const edlWith = (captions: CaptionWord[], narration: RenderEdl['narration'] = []
   captions,
   hookText: null,
   narration,
+  overlays: [],
   durationS: 20,
   thumbnailS: 1,
   meta: { title: 'T', description: '', hashtags: [] },

@@ -17,7 +17,16 @@ const GAP_S = 0.15;
 const TAIL_HOLD_S = 0.4;
 
 export type Narrated = NarrationLine & { readonly spoken: SpokenLine };
-type Placed = { readonly input: number; readonly run: Run };
+// A run in the Short. 16d: a reveal's tease is blurred; a guess holds the run's last frame
+// `freezeS` seconds after it.
+export type Placed = {
+  readonly input: number;
+  readonly run: Run;
+  readonly blur?: boolean;
+  readonly freezeS?: number;
+};
+// How long a run lasts in the Short.
+export const placedS = ({ run, freezeS = 0 }: Placed) => run.srcEnd - run.srcStart + freezeS;
 type Voice = RenderEdl['narration'][number] & { readonly words: SpokenLine['words'] };
 
 // The intent's lines that were spoken (a review fix may have rewritten one: it has no clip).
@@ -72,12 +81,12 @@ export function withEdges(placed: Placed[], lines: readonly Narrated[], fps: num
 // Where a word ends in the Short, or null when it was cut.
 function outputEnd(placed: readonly Placed[], index: number): number | null {
   let offset = 0;
-  for (const { run } of placed) {
-    const word = run.words.find((w) => w.index === index);
+  for (const p of placed) {
+    const word = p.run.words.find((w) => w.index === index);
     if (word) {
-      return offset + Math.min(run.srcEnd, word.end) - run.srcStart;
+      return offset + Math.min(p.run.srcEnd, word.end) - p.run.srcStart;
     }
-    offset += run.srcEnd - run.srcStart;
+    offset += placedS(p);
   }
   return null;
 }

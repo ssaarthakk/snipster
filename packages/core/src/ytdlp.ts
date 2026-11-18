@@ -5,11 +5,14 @@
 // is answered with its mobile web client instead; a timeout or a gone video is not retried. A lost
 // connection is the network, not yt-dlp: it waits and tries again, with no update. A 429 is YouTube
 // blocking this address for a while: the job waits and resumes later (RateLimitError).
+import { kickSource } from './discovery/kick.ts';
 import { RateLimitError } from './errors.ts';
+import type { Http } from './http.ts';
 import { type RunOptions, runChecked } from './proc.ts';
 import type { WorkerContext } from './worker.ts';
 
-export type YtDlpContext = Pick<WorkerContext, 'run' | 'ytDlp' | 'log'>;
+// `http` reads Kick's video API (fetch when left out).
+export type YtDlpContext = Pick<WorkerContext, 'run' | 'ytDlp' | 'log'> & { readonly http?: Http };
 
 const MINUTE = 60_000;
 const BOT_CHECK = /confirm you.re not a bot/i;
@@ -50,7 +53,27 @@ async function updateOnce(ctx: YtDlpContext, args: readonly string[]): Promise<v
 // The daily check: the newest stable build (also leaving a nightly one a failure moved to).
 export const updateYtDlp = (ctx: YtDlpContext) => updateOnce(ctx, ['--update-to', 'stable']);
 
-export async function runYtDlp(ctx: YtDlpContext, args: readonly string[], options: RunOptions) {
+// A Kick VOD link becomes its HLS link (yt-dlp's kick:vod is broken: discovery/kick.ts). If Kick's
+// API fails too, the link stays, so a yt-dlp fix still works.
+async function withKickSource(ctx: YtDlpContext, args: readonly string[]): Promise<string[]> {
+  return Promise.all(
+    args.map(async (arg) => {
+      try {
+        return (await kickSource(ctx.http ?? fetch, arg)) ?? arg;
+      } catch (error) {
+        ctx.log(`Kick's video API failed, so yt-dlp reads the VOD page: ${String(error)}`);
+        return arg;
+      }
+    }),
+  );
+}
+
+export async function runYtDlp(
+  ctx: YtDlpContext,
+  pageArgs: readonly string[],
+  options: RunOptions,
+) {
+  const args = await withKickSource(ctx, pageArgs);
   const once = async () => {
     await updating;
     return runChecked(ctx.run, ctx.ytDlp, args, options).catch((error: unknown) => {

@@ -4,11 +4,13 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import {
   type CamBox,
+  type CompCandidate,
   DEFAULT_SETTINGS,
   LENSES,
   type Settings,
   type StyleProfile,
 } from '@snipster/shared';
+import { compilationSteps, isCompilation } from './compilation/steps.ts';
 import type { Step } from './jobs/manifest.ts';
 import type { VideoMode } from './media/video-index.ts';
 import {
@@ -41,7 +43,8 @@ import type { WorkerContext } from './worker.ts';
 
 // Same source → same job folder, so reruns reuse every cached step.
 export function jobIdFor(source: string): string {
-  const key = isUrl(source) ? source.trim() : resolve(source).toLowerCase();
+  const key =
+    isUrl(source) || isCompilation(source) ? source.trim() : resolve(source).toLowerCase();
   return createHash('sha256').update(key).digest('hex').slice(0, 12);
 }
 
@@ -62,6 +65,10 @@ type PipelineOptions = {
   readonly narrator?: Narrator | null;
   // The music library folder (16b); without it the Shorts have no music bed.
   readonly music?: string | null;
+  // A compilation's finished Shorts to pick from (16e: its link is `comp:<day>`).
+  readonly candidates?: readonly CompCandidate[];
+  // The channel's latest narration openers, for the design prompt (16h).
+  readonly openers?: readonly string[];
 };
 
 // A link (Phase 9): the audio first, the Shorts designed from it, then only the video they can use.
@@ -78,8 +85,13 @@ export async function pipelineSteps(
     chatOfVod,
     narrator = null,
     music = null,
+    candidates = [],
+    openers = [],
   }: PipelineOptions = {},
 ): Promise<Step[]> {
+  if (isCompilation(source)) {
+    return compilationSteps(ctx, { candidates, llm: settings.models.design, narrator, music });
+  }
   const mode: VideoMode = full || !isUrl(source) ? 'full' : 'sections';
   return [
     mode === 'full' ? await fetchStep(source, ctx) : fetchAudioStep(source, ctx),
@@ -97,7 +109,7 @@ export async function pipelineSteps(
     rankStep(ctx, settings.models.rank),
     // The rank model: grading is the same kind of judgment, so it has no setting of its own.
     gradeStep(ctx, settings.models.rank),
-    designStep(ctx, style, settings.models.design, settings.shortsPerVideo),
+    designStep(ctx, { style, llm: settings.models.design, top: settings.shortsPerVideo, openers }),
     narrateStep(ctx, narrator),
     musicStep(ctx, music),
     ...(mode === 'sections' ? [fetchVideoStep(source, ctx)] : []),

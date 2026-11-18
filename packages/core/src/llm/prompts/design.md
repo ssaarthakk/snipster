@@ -1,7 +1,7 @@
 Video: {title}
 Channel: {channel}
 Speakers: {speakers}
-{style}
+{style}{openers}
 The moment to turn into a Short (found earlier):
 - Hook idea: {hook}
 - Payoff: {payoff}

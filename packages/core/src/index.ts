@@ -1,4 +1,6 @@
 export { runChecks } from './checks.ts';
+export { streamWords } from './compilation/compose.ts';
+export { COMP_PREFIX, compilationCredit, isCompilation } from './compilation/steps.ts';
 export { addAlert, dismissAlert, lastAlertAt, listAlerts } from './db/alerts.ts';
 export {
   channelFor,
@@ -126,16 +128,25 @@ export { type Runner, runChecked, runProcess, startProcess } from './proc.ts';
 export { resourcePath } from './resources.ts';
 export { BENCHMARK_FILE, benchmarkJudgeStep } from './steps/benchmark.ts';
 export { intentFile } from './steps/design.ts';
+export { refixShort, trimmedIntent } from './steps/edits.ts';
 export { healHeld } from './steps/judge.ts';
 export type { Narrator } from './steps/narrate.ts';
 export { previewFile, previewsStep } from './steps/previews.ts';
-export { edlFile, latestShorts, renderedShorts, shortFile } from './steps/shorts.ts';
+export { finalIntent, intentPath } from './steps/review.ts';
+export {
+  cleanFile,
+  edlFile,
+  latestShorts,
+  renderedShorts,
+  shortFile,
+} from './steps/shorts.ts';
 export { listChannel, pickBenchmark, pickReferences } from './style/list.ts';
 export { measureReference } from './style/measure.ts';
 export { type AnalyzedReference, buildProfile } from './style/profile.ts';
 export { runWorker, type WorkerContext } from './worker.ts';
 export { videoStats } from './youtube/analytics.ts';
 export { accessToken, authUrl, exchangeCode, pkce } from './youtube/oauth.ts';
+export { RESEARCH_UNITS, researchShorts } from './youtube/research.ts';
 export { type Credit, uploadVideo, videoResource } from './youtube/upload.ts';
 export {
   findUploadByRef,

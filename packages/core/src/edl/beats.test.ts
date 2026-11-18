@@ -26,6 +26,7 @@ const edl = (pieces = [100, 110, 120, 130].map((s) => piece(s))): RenderEdl => (
   captions: [],
   hookText: null,
   narration: [],
+  overlays: [],
   durationS: 40,
   thumbnailS: 1,
   meta: { title: 'T', description: '', hashtags: [] },

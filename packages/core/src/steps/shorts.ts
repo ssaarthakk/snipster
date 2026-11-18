@@ -51,6 +51,7 @@ export async function installFont(jobDir: string): Promise<void> {
 }
 
 export const shortFile = (nn: string) => `shorts/${nn}.mp4`;
+export const cleanFile = (nn: string) => `shorts/${nn}.clean.mp4`;
 export const edlFile = (nn: string) => `shorts/${nn}.edl.json`;
 // A review fix of the design's intent. It exists only while the Short's video was rendered from it,
 // so the render step removes it before rendering the design again.
@@ -62,10 +63,16 @@ export const SHORTS_LISTS = {
   judged: 'shorts/judged.json',
 } as const;
 // The latest list: judged, else reviewed, else rendered (null before render ran).
-export async function latestShorts(jobDir: string): Promise<ShortEntry[] | null> {
+// The newest list of the job's Shorts: judged, reviewed or rendered.
+export function latestList(jobDir: string): string | null {
   const { judged, reviewed, rendered } = SHORTS_LISTS;
   const latest = [judged, reviewed, rendered].find((file) => existsSync(join(jobDir, file)));
-  return latest ? (await readJson(join(jobDir, latest), ShortsSchema)).shorts : null;
+  return latest ? join(jobDir, latest) : null;
+}
+
+export async function latestShorts(jobDir: string): Promise<ShortEntry[] | null> {
+  const latest = latestList(jobDir);
+  return latest ? (await readJson(latest, ShortsSchema)).shorts : null;
 }
 
 // The finished Shorts in rank order, each with the source spans it cuts: ratings are keyed by them.
@@ -108,6 +115,7 @@ export async function renderShort(ctx: WorkerContext, jobDir: string, nn: string
     ass: `shorts/${nn}.ass`,
     fontsDir: 'fonts',
     output: shortFile(nn),
+    clean: cleanFile(nn),
     videos: edl.inputs.map((input) => locate(sections, input.srcStart, input.srcEnd)),
     audio,
     ...(music ? { music } : {}),

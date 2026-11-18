@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fixture } from '../fake-http.ts';
 import type { RunResult } from '../proc.ts';
 import { type MetadataDeps, youTubeMetadata } from './metadata.ts';
 
@@ -79,5 +80,22 @@ describe('youTubeMetadata', () => {
   it('fails when oEmbed fails too', async () => {
     const { ctx, deps } = scripted([botCheck], new Error('oEmbed answered 404'));
     await expect(youTubeMetadata(ctx, 'https://youtu.be/x', deps)).rejects.toThrow('404');
+  });
+});
+
+describe('youTubeMetadata on a Kick VOD', () => {
+  it('does read the stream’s title and channel from Kick’s video API, not yt-dlp', async () => {
+    const kickVideo = JSON.parse(fixture('kick/video.json'));
+    const { ctx, deps, requested } = scripted([], kickVideo);
+    const url = 'https://kick.com/streamer/videos/903f5775-8dd3-47b2-bcfb-d2d018e677d7';
+    expect(await youTubeMetadata(ctx, url, deps)).toEqual({
+      title: 'GTA 6 RP day 3',
+      description: '',
+      channel: 'Streamer',
+      uploadDate: '20261111',
+    });
+    expect(requested).toEqual([
+      'https://kick.com/api/v1/video/903f5775-8dd3-47b2-bcfb-d2d018e677d7',
+    ]);
   });
 });

@@ -1,11 +1,13 @@
-// Beside the player: who and where, the title, length, moment and stream, the safety check, when it
-// would post, and Approve / Reject.
+// Beside the player: who and where, the title, length, moment and stream, the hook, the safety
+// check, when it would post, and Approve / Reject.
 import type { Clip } from '@snipster/shared';
 import type { ReactNode } from 'react';
 import { Icon } from '../../components/icons.tsx';
 import { Avatar } from '../../components/states.tsx';
 import { Button, Kbd } from '../../components/ui.tsx';
 import { clock } from '../../lib/review.ts';
+import { HookPicker } from './HookPicker.tsx';
+import { TrimControls } from './TrimControls.tsx';
 import { VerdictBlock } from './verdict.tsx';
 
 export type PanelActions = {
@@ -112,6 +114,8 @@ export function ClipPanel({
         <Fact label="Moment at">{clip.momentAtS === null ? '–' : clock(clip.momentAtS)}</Fact>
         <Fact label="From stream">{clip.streamTitle ?? '–'}</Fact>
       </dl>
+      <HookPicker clip={clip} />
+      <TrimControls clip={clip} />
       <div className="mt-6">
         <VerdictBlock clip={clip} />
       </div>

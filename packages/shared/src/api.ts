@@ -44,6 +44,16 @@ export type Decision = z.infer<typeof DecisionSchema>;
 
 export const DecisionRequestSchema = z.object({ decision: DecisionSchema.nullable() });
 
+// A hook pick in Review (16c): one of the Short's hook options.
+export const HookRequestSchema = z.object({ hookText: z.string().min(1).max(50) });
+
+// Trim and nudge in Review (16f): the start or the end, a second earlier (-1) or later (1).
+export const TrimEditSchema = z.object({
+  edge: z.enum(['start', 'end']),
+  by: z.union([z.literal(-1), z.literal(1)]),
+});
+export type TrimEdit = z.infer<typeof TrimEditSchema>;
+
 // A finished Short as the Clips screen shows it. `folder` is the job's folder under jobs/ (its
 // video is shorts/<nn>.mp4 there); the verdict is the safety gate's (null before it ran).
 export const ClipSchema = z.object({
@@ -63,7 +73,10 @@ export const ClipSchema = z.object({
   gate: z.enum(GATES).nullable(),
   failures: JudgeAnswerSchema.shape.failures,
   decision: DecisionSchema.nullable(),
-  // Fix & recheck is running on it.
+  // Its on-screen hook and the options it was picked from (16c); you can pick another.
+  hookText: z.string().nullable(),
+  hookOptions: z.array(z.string()),
+  // Fix & recheck, or a hook pick, is rendering it again.
   healing: z.boolean(),
   // Its post, once scheduled: when it goes public and how far it got.
   post: z.object({ slotAt: z.string(), state: z.enum(POST_STATES) }).nullable(),

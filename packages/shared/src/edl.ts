@@ -41,9 +41,6 @@ function checkRanges(words: readonly Word[], hook: Range | null, segments: reado
       errors.push(`segment ${s.from}–${s.to} must start after the previous one ends`);
     }
   });
-  if (hook && segments.some((s) => s.from <= hook.to && hook.from <= s.to)) {
-    errors.push('the hook plays once: the segments must not repeat its words');
-  }
   if (!endsThought(words, segments.at(-1))) {
     errors.push('end on a finished sentence: the last segment stops mid-sentence');
   }
@@ -62,6 +59,42 @@ function checkRanges(words: readonly Word[], hook: Range | null, segments: reado
   return errors;
 }
 
+// 16d: a single Short; a reveal (the hook is the payoff, shown blurred first, then the build-up and
+// the payoff clear); a guess (the frame holds on the setup's last word, then the payoff).
+const FORMATS = ['single', 'reveal', 'guess'] as const;
+export function checkFormat({
+  format,
+  hook,
+  segments,
+  freezeAt,
+}: Pick<EdlIntent, 'format' | 'hook' | 'segments' | 'freezeAt'>): string[] {
+  const replayed = hook !== null && segments.some((s) => s.from <= hook.to && hook.from <= s.to);
+  const errors: string[] = [];
+  if (format === 'reveal' && !replayed) {
+    errors.push('a reveal needs a hook: the payoff words, which a segment plays again');
+  }
+  if (format !== 'reveal' && replayed) {
+    errors.push('the hook plays once: the segments must not repeat its words');
+  }
+  const setups = segments.slice(0, -1).map((s) => s.to);
+  if (format === 'guess' && (freezeAt === null || !setups.includes(freezeAt))) {
+    errors.push('a guess freezes on the last word of a segment before the last: set freezeAt');
+  }
+  if (format !== 'guess' && freezeAt !== null) {
+    errors.push('freezeAt is for a guess only: set it to null');
+  }
+  return errors;
+}
+
+// A Short's YouTube title, description and hashtags.
+export const MetaSchema = z.object({
+  title: z.string().min(1).max(80),
+  description: z.string().max(500),
+  hashtags: z.array(z.string()).max(6),
+});
+
+const HookOptionsSchema = z.array(z.string().min(1).max(50)).max(3);
+
 function intentShape(index: z.ZodNumber) {
   const range = z.object({ from: index, to: index });
   return z.object({
@@ -70,15 +103,15 @@ function intentShape(index: z.ZodNumber) {
     // Cold open: the punchiest line, played first, then the body.
     hook: range.nullable(),
     segments: z.array(range).min(1).max(5),
-    // On-screen text for the first seconds, only when it adds context or curiosity.
+    format: z.enum(FORMATS),
+    freezeAt: index.nullable(),
+    // On-screen text for the first seconds, only when it adds context or curiosity: 3 options from
+    // different formulas (16c), or none. Code scores them and shows the best as `hookText`.
+    hookOptions: HookOptionsSchema,
     hookText: z.string().min(1).max(50).nullable(),
     // The pause before these words stays (a beat before the key line).
     keepPauses: z.array(index).max(4),
-    meta: z.object({
-      title: z.string().min(1).max(80),
-      description: z.string().max(500),
-      hashtags: z.array(z.string()).max(6),
-    }),
+    meta: MetaSchema,
     thumbnailWord: index,
     // What the narrator says (16a); code places and mixes it (edl/narration.ts).
     narration: narrationShape(index),
@@ -86,8 +119,11 @@ function intentShape(index: z.ZodNumber) {
   });
 }
 
-// Intents saved before Phase 16 have no narration.
+// Intents saved before Phase 16 have no narration, hook options or format.
 export const EdlIntentSchema = intentShape(z.number().int()).extend({
+  hookOptions: HookOptionsSchema.default([]),
+  format: z.enum(FORMATS).default('single'),
+  freezeAt: z.number().int().nullable().default(null),
   narration: narrationShape(z.number().int()).default([]),
 });
 export type EdlIntent = z.infer<typeof EdlIntentSchema>;
@@ -104,7 +140,8 @@ export function designSchema(words: readonly Word[], window: Range) {
       const ranges = [...(intent.hook ? [intent.hook] : []), ...intent.segments];
       const errors = [
         ...checkRanges(words, intent.hook, intent.segments),
-        ...checkNarration(words, intent.narration, ranges),
+        ...checkFormat(intent),
+        ...checkNarration(words, intent.narration, { ranges, frozen: intent.freezeAt }),
       ];
       for (const message of errors) {
         ctx.addIssue({ code: 'custom', message });
@@ -139,12 +176,17 @@ const PieceSchema = z.object({
   // previous piece). Placed by code, not Claude (13j).
   punch: z.array(z.number()).optional(),
   zoom: z.number(),
+  // 16d: a reveal's tease is blurred; a guess holds this piece's last frame this long, silent.
+  blur: z.boolean().optional(),
+  freezeS: z.number().optional(),
   // Where captions sit (output px from the top), away from the faces of this layout.
   captionY: z.number(),
   // Top of the hook box when this piece opens the Short; also off the faces.
   hookY: z.number(),
 });
 export type Piece = z.infer<typeof PieceSchema>;
+// How long a piece lasts in the Short: its source span and its freeze.
+export const pieceS = (p: Piece) => p.srcEnd - p.srcStart + (p.freezeS ?? 0);
 
 const CaptionWordSchema = z.object({
   text: z.string(),
@@ -154,6 +196,18 @@ const CaptionWordSchema = z.object({
   lineStart: z.boolean(),
 });
 export type CaptionWord = z.infer<typeof CaptionWordSchema>;
+
+// Text a compilation (16e) puts on screen besides captions: its title band, the ranking's slots, the
+// reaction box and the streamer's name. `x`, `y`: output px, anchored as the style aligns.
+const OverlaySchema = z.object({
+  start: z.number(),
+  end: z.number(),
+  style: z.enum(['Title', 'Slot', 'Box', 'Name']),
+  text: z.string(),
+  x: z.number(),
+  y: z.number(),
+});
+export type Overlay = z.infer<typeof OverlaySchema>;
 
 export const RenderEdlSchema = z.object({
   source: z.object({ width: z.number(), height: z.number() }),
@@ -170,6 +224,7 @@ export const RenderEdlSchema = z.object({
   narration: z
     .array(z.object({ file: z.string(), start: z.number(), durationS: z.number() }))
     .default([]),
+  overlays: z.array(OverlaySchema).default([]),
   durationS: z.number(),
   thumbnailS: z.number(),
   meta: z.object({ title: z.string(), description: z.string(), hashtags: z.array(z.string()) }),

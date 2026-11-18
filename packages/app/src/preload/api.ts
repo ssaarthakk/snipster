@@ -9,6 +9,8 @@ import type {
   Job,
   JobLog,
   Post,
+  ResearchQuery,
+  ResearchShort,
   Settings,
   SetupState,
   Source,
@@ -16,6 +18,7 @@ import type {
   StatsResponse,
   StatusResponse,
   Storage,
+  TrimEdit,
   TwitchClient,
   VoiceState,
 } from '@snipster/shared';
@@ -50,6 +53,12 @@ export type DaemonCalls = {
   readonly decide: (jobId: string, nn: string, decision: Decision | null) => Promise<void>;
   // Fix & recheck: the daemon heals a held Short in the background.
   readonly healClip: (jobId: string, nn: string) => Promise<void>;
+  // A hook pick (16c): the daemon renders the Short again with that hook, in the background.
+  readonly pickHook: (jobId: string, nn: string, hookText: string) => Promise<void>;
+  // A trim (16f): the start or end a second earlier or later; rendered again in the background.
+  readonly trimClip: (jobId: string, nn: string, edit: TrimEdit) => Promise<void>;
+  // Shorts research (16g): the best Shorts for a search right now.
+  readonly research: (query: ResearchQuery) => Promise<ResearchShort[]>;
   readonly settings: () => Promise<Settings>;
   readonly saveSettings: (settings: Settings) => Promise<Settings>;
   // Settings › Narrator (16a): the candidate voices, designing them (background), picking one.

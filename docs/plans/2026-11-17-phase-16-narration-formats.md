@@ -127,7 +127,7 @@ code. Our feature is different: a narrator over English streamers.
   - Fades: 0.6 s in, 1.2 s out.
 - No two Shorts in a row get the same track.
 
-### [ ] 16c. Hook scorer
+### [x] 16c. Hook scorer
 - Design returns 3 `hookOptions` from different formulas (question, stakes, POV, stat, curiosity, challenge),
   each ≤ 50 chars. Through `/llm-prompt`.
 - Pure scorer `packages/core/src/edl/hook-score.ts`. It starts at 50, then:
@@ -150,7 +150,7 @@ code. Our feature is different: a narrator over English streamers.
   The result is clamped to 0–100, and the best option becomes `hookText`.
 - Review shows the 3 options. Clicking one sets it and re-renders.
 
-### [ ] 16d. Suspense reveal, streamer first look, freeze and guess
+### [x] 16d. Suspense reveal, streamer first look, freeze and guess
 - The discover prompt gets a `discovery` kind: a streamer finds a mechanic or detail ("wait, you can do that?").
 - Intent gets `format: "single" | "reveal" | "guess"`.
   - **reveal:** a `tease` range (the payoff's words) plays first, blurred, under a narrator line like "You
@@ -160,7 +160,7 @@ code. Our feature is different: a narrator over English streamers.
   of the last frame for N s). The hook text box shows the tease line.
 - First look = a narrated single Short on a discovery moment. No new render code.
 
-### [ ] 16e. Top 5 ranking + themed streamer montage (several VODs)
+### [x] 16e. Top 5 ranking + themed streamer montage (several VODs)
 - A **compilation job** (`jobIdFor` with a `comp-` prefix). Its candidates are rendered, judge-passed Shorts
   from the last N days (focus game), across jobs. Today a Short reads one job only (`media/sections.ts:39-47`,
   `render/audio.ts:14-16`).
@@ -181,12 +181,12 @@ code. Our feature is different: a narrator over English streamers.
   Shorts.
 - ADR: compilation jobs across VODs.
 
-### [ ] 16f. Trim and nudge in Review
+### [x] 16f. Trim and nudge in Review
 - Review gets ±1 s controls for the start and the end. Code snaps them to the nearest word boundary and edits
   the intent's first and last range, so the edit stays word-index based. It then re-renders through the
   existing S10 path. Captions and narration anchors follow.
 
-### [ ] 16g. Shorts research
+### [x] 16g. Shorts research
 - `GET /research?q=&window=&top=` through the existing YouTube client and quota: search.list +
   videos.list + channels.list, ~102 units, cached 30 min.
 - Score = 100 × (0.55·pct(momentum) + 0.30·pct(outlier) + 0.15·pct(engagement)), where:
@@ -196,7 +196,7 @@ code. Our feature is different: a narrator over English streamers.
 - Only Shorts are kept: ≤ 180 s, and `/shorts/<id>` must not redirect.
 - An app screen lists the results with links, for picking topics and themes.
 
-### [ ] 16h. Format rotation
+### [x] 16h. Format rotation
 - Settings › Automation gets "Format mix". Example per day: singles, 1 reveal or guess, 1 ranking or montage.
 - The scheduler never posts two Shorts of the same format in a row.
 - The narration prompt gets the last 10 posted narration openers, plus a "vary your openings" rule.

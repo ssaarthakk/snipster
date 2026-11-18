@@ -16,6 +16,8 @@ const clip = (overrides: Partial<Clip> = {}): Clip => ({
   gate: 'held',
   failures: [],
   decision: null,
+  hookText: null,
+  hookOptions: [],
   healing: false,
   post: null,
   driveLink: null,

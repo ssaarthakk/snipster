@@ -15,6 +15,7 @@ import {
   NichesResponseSchema,
   PostSchema,
   PostsResponseSchema,
+  ResearchResponseSchema,
   ScheduledResponseSchema,
   SettingsSchema,
   SetupStateSchema,
@@ -138,6 +139,14 @@ export function daemonCalls(launch: Launch): DaemonCalls {
     },
     healClip: async (jobId, nn) => {
       await call('POST', `/clips/${jobId}/${nn}/heal`);
+    },
+    pickHook: async (jobId, nn, hookText) => {
+      await call('POST', `/clips/${jobId}/${nn}/hook`, { hookText });
+    },
+    research: async (query) =>
+      ResearchResponseSchema.parse(await call('POST', '/research', query)).shorts,
+    trimClip: async (jobId, nn, edit) => {
+      await call('POST', `/clips/${jobId}/${nn}/trim`, edit);
     },
     settings: async () => SettingsSchema.parse(await call('GET', '/settings')),
     saveSettings: async (settings) =>

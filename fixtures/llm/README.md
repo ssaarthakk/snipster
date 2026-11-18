@@ -16,7 +16,10 @@ Tests never call the real `claude` CLI. They replay recordings from this folder 
     (2026-11-17, Opus 5.5): 0 strong, 2 maybe, 2 weak.
   - `design.game-stream.json`: one design call with narration (16a) on a LIRIK stream about
     Phantom Blade Zero (2026-11-17, Opus 5.5, every ranked moment graded strong for the recording):
-    a start line and an end line.
+    a start line and an end line. Re-recorded 2026-11-18 for the hook scorer and formats (16c, 16d): 3 `hookOptions`, a "single".
+  - `compile.streamers.json`: one compilation pick (16e) from 10 real Shorts of 5 streams (2026-11-18,
+    Opus 5.5): a Top 5 ranking with a narration line per clip. `compile.streamers.candidates.json`
+    holds the 5 picked Shorts' words (streamer names replaced), which the schema checks the indices against.
   - `packages/core/src/llm/recorded.test.ts` checks they still match their schemas.
 
 To check the real CLI by hand: `pnpm snip probe-llm` (one cheap Haiku call; prints tools, MCP
