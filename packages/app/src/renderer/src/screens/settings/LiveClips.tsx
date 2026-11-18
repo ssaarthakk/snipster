@@ -11,6 +11,16 @@ function LivePc({ live, set }: Props) {
   return (
     <>
       <Row
+        label="Run found streams while live"
+        hint="Off: while a focus game is live, new streams aren’t looked for and found ones wait."
+      >
+        <Toggle
+          on={live.runFound}
+          label="Run found streams while live"
+          onChange={(runFound) => set({ ...live, runFound })}
+        />
+      </Row>
+      <Row
         label="Streams recorded at once"
         hint="Biggest audience first. Each takes about 6 Mbps of download; too many and every recording breaks up."
       >

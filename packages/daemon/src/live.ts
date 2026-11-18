@@ -256,8 +256,9 @@ export async function liveTick(deps: LiveDeps): Promise<void> {
   deps.wake();
 }
 
-// While a focus stream is watched, only live clips run: no discovery, no found streams.
-export const liveActive = () => watches.size > 0;
+// While a focus stream is watched, only live clips run (no discovery, no found streams), unless
+// Settings › Live clips lets found streams run too.
+export const liveOnly = (db: LiveDeps['db']) => watches.size > 0 && !readSettings(db).live.runFound;
 
 const PER_MIN_S = 5 * 60;
 

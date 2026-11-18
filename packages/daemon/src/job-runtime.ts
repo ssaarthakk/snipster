@@ -39,7 +39,7 @@ import { idleMinutes } from './idle.ts';
 import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
 import { learnCam } from './learn-cam.ts';
-import { liveActive } from './live.ts';
+import { liveOnly } from './live.ts';
 import { recentOpeners } from './openers.ts';
 import { dataDir, jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
@@ -198,7 +198,7 @@ export function startJobs(notify: WebDeps, ready: () => boolean) {
     allowAuto: () => {
       const { windowStart, windowEnd } = readSettings(db).autonomy;
       // A focus game live: found streams wait, so the PC and the network go to live clips.
-      return !liveActive() && inWindow(new Date(), windowStart, windowEnd, localZone());
+      return !liveOnly(db) && inWindow(new Date(), windowStart, windowEnd, localZone());
     },
     allowLive: () => idleMinutes() >= readSettings(db).live.idleMinutes,
     keepAwake,

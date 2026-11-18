@@ -81,6 +81,9 @@ const LiveSchema = z.object({
   ratio: z.number().min(1.5).max(10),
   // Streams recorded at once, biggest audience first: each takes about 6 Mbps at 1080p60.
   record: z.number().int().min(1).max(8).default(2),
+  // Off: while a focus stream is live, discovery and found streams wait (the PC and the network go
+  // to live clips).
+  runFound: z.boolean().default(false),
 });
 export type LiveSettings = z.infer<typeof LiveSchema>;
 const DEFAULT_LIVE: LiveSettings = {
@@ -89,6 +92,7 @@ const DEFAULT_LIVE: LiveSettings = {
   perDay: 3,
   ratio: 3,
   record: 2,
+  runFound: false,
 };
 
 export const SettingsSchema = z.object({
