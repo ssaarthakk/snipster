@@ -38,7 +38,19 @@ const deps = () => {
     healing: () => false,
     setup: { state: () => SETUP_READY, retry: () => {} },
     waiting: async () => ({}),
+    scheduleShort: async () => null,
     scheduleWaiting: async () => 0,
+    voice: {
+      state: () => ({
+        installed: false,
+        candidates: [],
+        picked: null,
+        designing: false,
+        error: null,
+      }),
+      design: () => null,
+      pick: async () => false,
+    },
   };
   return { d, learning };
 };

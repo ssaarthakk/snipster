@@ -96,7 +96,7 @@ def read_chunk(path: str, start_s: float, length_s: float = CHUNK_S):
     return np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
 
 
-class _Transcriber:
+class Transcriber:
     """Holds the loaded models across chunks; falls back to smaller settings on GPU OOM."""
 
     def __init__(self, device: str) -> None:
@@ -132,13 +132,16 @@ class _Transcriber:
                 self.model = self._load()
 
     def words(self, audio) -> list[AsrWord]:
+        return self.aligned(self._segments(audio)["segments"], audio)
+
+    def aligned(self, segments: list[dict], audio) -> list[AsrWord]:
+        """Word times for `segments` (text with start and end) in `audio`."""
         import whisperx
 
-        result = self._segments(audio)
         if self.align is None:
             self.align = whisperx.load_align_model(language_code=LANGUAGE, device=self.device)
         model, metadata = self.align
-        aligned = whisperx.align(result["segments"], model, metadata, audio, self.device)
+        aligned = whisperx.align(segments, model, metadata, audio, self.device)
         return [
             {
                 "text": word.get("word", ""),
@@ -154,7 +157,7 @@ class _Transcriber:
 def transcribe(audio_path: str, out_path: str) -> None:
     import torch
 
-    transcriber = _Transcriber("cuda" if torch.cuda.is_available() else "cpu")
+    transcriber = Transcriber("cuda" if torch.cuda.is_available() else "cpu")
     starts = chunk_starts(wav_duration(audio_path))
     words: list[AsrWord] = []
     for i, start in enumerate(starts):

@@ -26,3 +26,12 @@ What makes the Short work
 8. `thumbnailWord`: a word where the face or reaction is strongest (use [LAUGHTER], [SCREAMING] and [LOUD] tags).
 9. `meta`: a title of at most 60 characters that makes people curious (not clickbait the clip can't back up), a one-sentence description, and 3–5 hashtags including #shorts.
 10. `why`: one or two sentences on the hook and payoff you chose.
+11. `narration`: 1–4 lines a narrator says over the clip. The stream gets quieter under the voice, so the narrator never talks over what matters. The narrator is an American gaming YouTuber talking to the viewer.
+   - `at` is where a line plays:
+     - "start": the Short opens on it, before the first word. Set up the moment in one line (who, where, what is at stake) without giving away the payoff.
+     - a word index: the line plays in the silence after that word. Only use a real quiet beat of at least 1.2 s: the end of a line whose next line starts later (compare their times), or a `[—]` stretch. Never right before or over the streamer's punchline or reaction.
+     - "end": after the last word. A payoff, a call-out or a question to the viewer.
+   - Length: about 2.7 words per second of room. A start or end line has at most 10 words; a word line fits its pause (a 2 s pause fits 5 words).
+   - Most Shorts need a start line, and an end line when it adds something. Add a word line only where a viewer would get lost without it.
+   - With a start line the narrator opens the Short: the first spoken words after it must still hit hard. `hookText` must not repeat the line.
+   - Write the way people talk: short, concrete, about this clip only. Don't describe what the viewer can already see or repeat the streamer's words. No stock narrator phrases ("buckle up", "little did he know", "in a world where", "chaos ensues", "folks", "let's dive in", "what happens next") and no dashes.

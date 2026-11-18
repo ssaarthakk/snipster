@@ -12,7 +12,7 @@ import {
 import { jsonFixture, reply } from '@snipster/core/fake-http';
 import { DEFAULT_SETTINGS } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
-import { postingTick, scheduleWaiting, waitingCount } from './poster.ts';
+import { postingTick, scheduleShort, scheduleWaiting, waitingCount } from './poster.ts';
 import { states, world, youtube } from './poster-world.ts';
 
 describe('postingTick', () => {
@@ -188,5 +188,29 @@ describe('Shorts waiting for a slot', () => {
       ['02', '2026-10-05T12:00:00.000Z'],
     ]);
     expect(await waitingCount(deps)).toEqual({});
+  });
+
+  it('gives one waiting Short its channel’s next free slot when asked', async () => {
+    const { deps, db } = await crowded();
+    expect(await scheduleShort(deps, 'j1', '02')).toBe('2026-10-05T12:00:00.000Z');
+    expect(states(db).map(([nn]) => nn)).toEqual(['01', '02']);
+  });
+
+  it('schedules a cancelled Short again, in the next free slot', async () => {
+    const { deps, db } = await crowded();
+    updatePost(db, listPosts(db)[0]?.id ?? '', { state: 'cancelled' });
+    expect(await scheduleShort(deps, 'j1', '01')).toBe('2026-10-04T12:00:00.000Z');
+    expect(states(db)).toEqual([['01', '2026-10-04T12:00:00.000Z', 'scheduled']]);
+  });
+
+  it('keeps a cancelled Short cancelled when no slot is free', async () => {
+    const { deps, db } = await crowded();
+    updatePost(db, listPosts(db)[0]?.id ?? '', { state: 'cancelled' });
+    writeSettings(db, {
+      ...DEFAULT_SETTINGS,
+      posting: { slots: [], paused: false, uploadEarly: false },
+    });
+    expect(await scheduleShort(deps, 'j1', '01')).toBeNull();
+    expect(states(db).map(([, , state]) => state)).toEqual(['cancelled']);
   });
 });

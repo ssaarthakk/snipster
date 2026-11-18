@@ -22,6 +22,7 @@ const intent = (overrides: Partial<EdlIntent> = {}): EdlIntent => ({
   keepPauses: [],
   meta: { title: 'T', description: '', hashtags: [] },
   thumbnailWord: 20,
+  narration: [],
   why: '',
   ...overrides,
 });
@@ -43,6 +44,7 @@ const input = (i: EdlIntent, cuts: number[] = []): CompileInput => ({
     streamAvatar: false,
     camSamples: [],
   },
+  narration: [],
 });
 
 describe('compileIntent', () => {

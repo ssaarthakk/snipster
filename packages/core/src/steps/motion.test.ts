@@ -53,6 +53,7 @@ const edl: RenderEdl = {
   pieces: [piece],
   captions: [],
   hookText: null,
+  narration: [],
   durationS: 4,
   thumbnailS: 1,
   meta: { title: 'T', description: '', hashtags: [] },

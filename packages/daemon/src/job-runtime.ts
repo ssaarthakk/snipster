@@ -35,11 +35,12 @@ import { freeAllReady } from './cleanup.ts';
 import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
 import { learnCam } from './learn-cam.ts';
-import { jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
+import { dataDir, jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
 import { twitchAuth } from './source-videos.ts';
 import { styleFor } from './style.ts';
 import { claudeLoginMessage, failedJobMessage } from './summary.ts';
+import { narratorFor } from './voice.ts';
 
 // A steady check so a job requeued after a usage limit starts even if nothing else wakes it.
 const IDLE_CHECK_MS = 60_000;
@@ -107,8 +108,12 @@ async function reportingSteps(job: Job, source: Source, { settings, signal }: Ru
   const progress = throttle((fraction: number | null, detail: string) => {
     publish({ type: 'progress', jobId: job.id, step: current, fraction, detail });
   }, PROGRESS_MS);
+  // A step's own stop (ComfyUI after narrate) and the job's cancel both end its processes.
   const run: typeof runProcess = (command, args, options) =>
-    runProcess(command, args, { ...options, signal });
+    runProcess(command, args, {
+      ...options,
+      signal: options?.signal ? AbortSignal.any([options.signal, signal]) : signal,
+    });
   const ctx = { run, workerDir, ytDlp, log, progress };
   // The niche's active style version; the job remembers it for the Stats screen.
   const { profile: style, versionId } = await styleFor(db, source.niche);
@@ -119,6 +124,9 @@ async function reportingSteps(job: Job, source: Source, { settings, signal }: Ru
     settings,
     clipsOfVod: clipsOfVod(deps),
     chatOfVod: chatOfVod(deps, ctx, signal),
+    narrator: narratorFor(settings, dataDir()),
+    // Tracks the user drops here beat the worker's loops (16b).
+    music: join(dataDir(), 'music'),
   });
   return logSteps(steps, {
     log,

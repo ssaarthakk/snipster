@@ -1,6 +1,7 @@
 // Audio chain of a Short (product-plan §6 S9): the same cuts from the job's audio, a few-ms fade on
-// each piece so jump cuts don't click, then two-pass loudnorm to −14 LUFS. Pure builders.
-import type { RenderEdl } from '@snipster/shared';
+// each piece so jump cuts don't click, the narrator over the ducked stream (16a), then two-pass
+// loudnorm to −14 LUFS. Pure builders.
+import type { RenderEdl, Span } from '@snipster/shared';
 import { z } from 'zod';
 import { ProcessError } from '../errors.ts';
 
@@ -28,15 +29,57 @@ export const linkAudio = (noiseFloorDb: number | null): AudioSource => ({
   prep: noiseFloorDb === null ? TO_48K : `${TO_48K},${denoiseFilter(noiseFloorDb)}`,
 });
 
-// Audio inputs follow the video inputs, so their stream index is offset by `first`.
+// Audio inputs follow the video inputs, so their stream index is offset by `first`. The narration
+// clips come last.
 export function audioInputArgs(edl: RenderEdl, audio: AudioSource = WAV_48K): string[] {
-  return edl.inputs.flatMap((input) => [
-    ...['-ss', input.srcStart.toFixed(3), '-t', (input.srcEnd - input.srcStart).toFixed(3)],
-    ...['-i', audio.file],
-  ]);
+  return [
+    ...edl.inputs.flatMap((input) => [
+      ...['-ss', input.srcStart.toFixed(3), '-t', (input.srcEnd - input.srcStart).toFixed(3)],
+      ...['-i', audio.file],
+    ]),
+    ...edl.narration.flatMap((line) => ['-i', line.file]),
+  ];
 }
 
-// Filter chains ending in [acat]: one trimmed, faded piece per EDL piece, concatenated.
+// lasttake's voice chain: tame the sibilants, then even the level.
+const VOICE = 'deesser=i=0.4:m=0.5:f=0.5,acompressor=threshold=-20dB:ratio=2:attack=5:release=100';
+// The stream drops 12 dB under the narrator, in 60 ms, and comes back over 400 ms after.
+const DUCK_GAIN = 0.251;
+const DUCK_IN_S = 0.06;
+const DUCK_OUT_S = 0.4;
+
+// A gain over the Short's time: 1, down to DUCK_GAIN (−12 dB) under each span, ramping `inS` before
+// it starts and `outS` after it ends. Spans must not be empty.
+export function duckGain(spans: readonly Span[], inS: number, outS: number): string {
+  const under = spans.map(({ start, end }) => {
+    const down = `clip((t-${Math.max(0, start - inS).toFixed(3)})/${inS},0,1)`;
+    const up = `clip((${(end + outS).toFixed(3)}-t)/${outS},0,1)`;
+    return `min(${down},${up})`;
+  });
+  const amount = under.reduce((rest, span) => `max(${span},${rest})`);
+  return `1-${(1 - DUCK_GAIN).toFixed(3)}*(${amount})`;
+}
+
+export const narrationSpans = (narration: RenderEdl['narration']): Span[] =>
+  narration.map(({ start, durationS }) => ({ start, end: start + durationS }));
+
+// From [astream] to [acat]: each clip cleaned and delayed to its start, laid over the ducked stream.
+function narrationChains(edl: RenderEdl, first: number): string[] {
+  const voices = edl.narration.map(
+    (line, i) =>
+      `[${first + i}:a]${TO_48K},${VOICE},adelay=${Math.round(line.start * 1000)}:all=1[nv${i}]`,
+  );
+  const labels = edl.narration.map((_, i) => `[nv${i}]`).join('');
+  return [
+    ...voices,
+    `${labels}amix=inputs=${edl.narration.length}:normalize=0[narr]`,
+    `[astream]volume='${duckGain(narrationSpans(edl.narration), DUCK_IN_S, DUCK_OUT_S)}':eval=frame[aduck]`,
+    '[aduck][narr]amix=inputs=2:normalize=0:duration=first[acat]',
+  ];
+}
+
+// Filter chains ending in [acat]: one trimmed, faded piece per EDL piece, concatenated, and the
+// narration over them.
 export function audioChains(edl: RenderEdl, first: number, prep: string | null = null): string[] {
   const perInput = edl.inputs.map((_, i) => edl.pieces.filter((p) => p.input === i).length);
   const splits = perInput.flatMap((count, i) => {
@@ -56,10 +99,17 @@ export function audioChains(edl: RenderEdl, first: number, prep: string | null =
     );
   });
   const labels = edl.pieces.map((_, n) => `[ap${n}]`).join('');
-  return [...splits, ...pieces, `${labels}concat=n=${edl.pieces.length}:v=0:a=1[acat]`];
+  const narrated = edl.narration.length > 0;
+  return [
+    ...splits,
+    ...pieces,
+    `${labels}concat=n=${edl.pieces.length}:v=0:a=1${narrated ? '[astream]' : '[acat]'}`,
+    ...(narrated ? narrationChains(edl, first + edl.inputs.length) : []),
+  ];
 }
 
-// Pass 1: measure the loudness of the cut audio only (fast; no video decoding).
+// Pass 1: measure the loudness of the cut audio only (fast; no video decoding). The music bed is left
+// out: render sets it from this level, and at −18 dB it adds under 0.1 LU.
 export const loudnessArgs = (edl: RenderEdl, audio: AudioSource = WAV_48K) => [
   ...['-hide_banner', '-nostats', ...audioInputArgs(edl, audio)],
   ...[
@@ -96,8 +146,9 @@ const loudnormFilter = (m: Loudness) =>
 
 const FADE_OUT_S = 0.25;
 
-// From [acat] to [aout]: a short fade-out so the Short never ends on a clipped syllable, then
-// loudness normalization. (Swearing is masked in the captions only: the user rejected bleeps.)
-export const finishChains = (edl: RenderEdl, loudness: Loudness): string[] => [
-  `[acat]afade=t=out:st=${Math.max(0, edl.durationS - FADE_OUT_S).toFixed(3)}:d=${FADE_OUT_S},${loudnormFilter(loudness)}[aout]`,
+// From [acat] (or [abed], with music) to [aout]: a short fade-out so the Short never ends on a
+// clipped syllable, then loudness normalization. (Swearing is masked in the captions only: the user
+// rejected bleeps.)
+export const finishChains = (edl: RenderEdl, loudness: Loudness, from = 'acat'): string[] => [
+  `[${from}]afade=t=out:st=${Math.max(0, edl.durationS - FADE_OUT_S).toFixed(3)}:d=${FADE_OUT_S},${loudnormFilter(loudness)}[aout]`,
 ];

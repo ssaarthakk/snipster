@@ -24,6 +24,7 @@ export const SECTIONS = [
   ['automation', 'Automation'],
   ['models', 'Claude models'],
   ['output', 'Output'],
+  ['narrator', 'Narrator'],
   ['accounts', 'Accounts'],
   ['system', 'System checks'],
   ['storage', 'Storage'],

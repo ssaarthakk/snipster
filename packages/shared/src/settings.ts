@@ -78,6 +78,8 @@ export const SettingsSchema = z.object({
   // The Queue's Pause: no job runs; the running one goes back in the queue and resumes from its
   // cached steps once clipping is resumed.
   clippingPaused: z.boolean().default(false),
+  // Phase 16a: a narrator over each Short, in the voice picked in Settings (none picked: off).
+  narration: z.object({ enabled: z.boolean() }).default({ enabled: true }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type ClaudeStep = keyof Settings['models'];
@@ -92,4 +94,5 @@ export const DEFAULT_SETTINGS: Settings = {
   autonomy: DEFAULT_AUTONOMY,
   startAtLogin: false,
   clippingPaused: false,
+  narration: { enabled: true },
 };

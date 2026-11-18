@@ -14,7 +14,10 @@ Tests never call the real `claude` CLI. They replay recordings from this folder 
   - `rank.round.json`: the first tournament call of the same run (8 pairs).
   - `grade.game-stream.json`: the grade step on a 4-moment Five Nights at Freddy's VTuber stream
     (2026-11-17, Opus 5.5): 0 strong, 2 maybe, 2 weak.
-  - `packages/core/src/llm/recorded.test.ts` checks both still match their schemas.
+  - `design.game-stream.json`: one design call with narration (16a) on a LIRIK stream about
+    Phantom Blade Zero (2026-11-17, Opus 5.5, every ranked moment graded strong for the recording):
+    a start line and an end line.
+  - `packages/core/src/llm/recorded.test.ts` checks they still match their schemas.
 
 To check the real CLI by hand: `pnpm snip probe-llm` (one cheap Haiku call; prints tools, MCP
 servers and plugins so isolation is visible). Re-record when the CLI output format, a prompt or a

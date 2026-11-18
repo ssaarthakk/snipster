@@ -24,6 +24,13 @@ export const notUploaded = (clip: Pick<Clip, 'post' | 'postable'>) =>
   clip.postable &&
   (clip.post === null || clip.post.state === 'scheduled' || clip.post.state === 'uploading');
 
+// Approved › "Schedule": a Short that posts to YouTube, has no live post (none yet, or you
+// cancelled it), and isn't rejected.
+export const canSchedule = (clip: Pick<Clip, 'post' | 'postable' | 'decision'>) =>
+  clip.postable &&
+  clip.decision !== 'rejected' &&
+  (clip.post === null || clip.post.state === 'cancelled');
+
 // As the poster plans (core/posting/plan.ts): today's and tomorrow's posting times, at least 15 min
 // ahead (time to upload), that the channel has no post in yet.
 const LEAD_MS = 15 * 60_000;

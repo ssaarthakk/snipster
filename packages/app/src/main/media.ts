@@ -1,24 +1,34 @@
 // The app's snipster-media:// protocol serves finished Shorts to the renderer (product-plan §12).
-// Only a job's Short videos and thumbnails are reachable: webSecurity stays on, and nothing else in
-// the data folder (the database, daemon.json, sources) can be read through it.
+// Only a job's Short videos and thumbnails, and the candidate narrator voices (16a), are reachable:
+// webSecurity stays on, and nothing else in the data folder (the database, daemon.json, sources)
+// can be read through it.
 import { join } from 'node:path';
 
 // <job folder: 12 hex>/shorts/<nn>.mp4|jpg (job folders are jobIdFor hashes).
 const SHORT_FILE = /^\/([0-9a-f]{12})\/shorts\/(\d{2})\.(mp4|jpg)$/;
 const FOLDER = /^[0-9a-f]{12}$/;
+// voice/candidates/<n>.flac in the data folder.
+const VOICE_FILE = /^\/candidates\/([1-4])\.flac$/;
 
-export function mediaFile(jobsDir: string, url: string): string | null {
-  let parsed: URL;
+function mediaUrl(url: string, host: string): URL | null {
   try {
-    parsed = new URL(url);
+    const parsed = new URL(url);
+    return parsed.protocol === 'snipster-media:' && parsed.host === host ? parsed : null;
   } catch {
     return null;
   }
-  if (parsed.protocol !== 'snipster-media:' || parsed.host !== 'jobs') {
-    return null;
-  }
-  const match = SHORT_FILE.exec(parsed.pathname);
+}
+
+export function mediaFile(jobsDir: string, url: string): string | null {
+  const parsed = mediaUrl(url, 'jobs');
+  const match = parsed ? SHORT_FILE.exec(parsed.pathname) : null;
   return match ? join(jobsDir, match[1] ?? '', 'shorts', `${match[2]}.${match[3]}`) : null;
+}
+
+export function voiceFile(dataDir: string, url: string): string | null {
+  const parsed = mediaUrl(url, 'voice');
+  const match = parsed ? VOICE_FILE.exec(parsed.pathname) : null;
+  return match ? join(dataDir, 'voice', 'candidates', `${match[1]}.flac`) : null;
 }
 
 export const shortsFolder = (jobsDir: string, folder: string): string | null =>

@@ -1,6 +1,6 @@
 // Render EDL → one ffmpeg command for a 1080×1920 Short (product-plan §6 S9). Pure builders;
 // ffmpeg runs with cwd = the job folder, so every path is relative (no Windows `C\:` escaping).
-import type { Box, PanKey, Piece, RenderEdl } from '@snipster/shared';
+import type { Box, MusicBed, PanKey, Piece, RenderEdl } from '@snipster/shared';
 import { PUNCH } from '../edl/beats.ts';
 import { even } from '../edl/reframe.ts';
 import type { VideoAt } from '../media/sections.ts';
@@ -11,6 +11,7 @@ import {
   finishChains,
   type Loudness,
 } from './audio.ts';
+import { musicChains } from './music.ts';
 
 const W = 1080;
 const H = 1920;
@@ -24,6 +25,8 @@ export type RenderFiles = {
   readonly videos: readonly VideoAt[];
   // The sound (the 48 kHz wav when left out).
   readonly audio?: AudioSource;
+  // The music bed (16b), when the music step gave this Short one.
+  readonly music?: MusicBed;
 };
 
 // The punch-in: the same crop, zoomed around its center.
@@ -164,10 +167,17 @@ export function renderArgs(
       ...['-i', video.file],
     ];
   });
+  // The track comes after the video, the audio cuts and the narration clips; ffmpeg loops it from
+  // its start and musicChains trims the Short's offset off, so a track shorter than it still works.
+  const bed = files.music;
+  const music = bed
+    ? musicChains(edl, bed, 2 * edl.inputs.length + edl.narration.length, Number(loudness.input_i))
+    : null;
   const graph = [
     ...videoChains(edl, files),
     ...audioChains(edl, edl.inputs.length, files.audio?.prep ?? null),
-    ...finishChains(edl, loudness),
+    ...(music ?? []),
+    ...finishChains(edl, loudness, music ? 'abed' : 'acat'),
   ].join(';');
   return [
     ...[
@@ -177,6 +187,7 @@ export function renderArgs(
       'error',
       ...videoInputs,
       ...audioInputArgs(edl, files.audio),
+      ...(music && bed ? ['-stream_loop', '-1', '-i', bed.file] : []),
     ],
     ...['-filter_complex', graph, '-map', '[vout]', '-map', '[aout]'],
     ...encoderArgs(encoder),

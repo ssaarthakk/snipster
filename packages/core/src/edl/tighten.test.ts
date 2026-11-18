@@ -14,7 +14,7 @@ const words = (...rows: [string, number, number][]): Word[] =>
   }));
 
 const tight = (w: Word[], from: number, to: number, keep = new Set<number>()) =>
-  tightenRange(w, { from, to }, { keepPauses: keep, events: [], fps: 30 });
+  tightenRange(w, { from, to }, { keepPauses: keep, holds: new Map(), events: [], fps: 30 });
 
 const spans = (runs: ReturnType<typeof tightenRange>) =>
   runs.map((r) => [r.srcStart, r.srcEnd, r.words.map((w) => w.text).join(' ')]);
@@ -35,7 +35,7 @@ describe('tightenRange', () => {
     const [run] = tightenRange(
       w,
       { from: 0, to: 1 },
-      { keepPauses: new Set(), events: [], fps: 60 },
+      { keepPauses: new Set(), holds: new Map(), events: [], fps: 60 },
     );
     // 1.0 − 0.05 → frame 57 (0.95 s); 2.0 + 0.05 → frame 123 (2.05 s): finer than 30 fps allows.
     expect((run?.srcStart ?? 0) * 60).toBeCloseTo(57, 6);
@@ -89,6 +89,7 @@ describe('tightenRange with game sounds', () => {
   const w = words(['earlier', 0, 1], ['no', 10, 10.5], ['way', 13.5, 14]);
   const game = (events: ReturnType<typeof event>[]) => ({
     keepPauses: new Set<number>(),
+    holds: new Map<number, number>(),
     events,
     fps: 30,
   });

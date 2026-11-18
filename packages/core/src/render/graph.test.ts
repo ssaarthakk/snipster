@@ -36,6 +36,7 @@ const edl: RenderEdl = {
   ],
   captions: [],
   hookText: 'Hook',
+  narration: [],
   durationS: 20.5,
   thumbnailS: 2,
   meta: { title: 'T', description: '', hashtags: [] },
@@ -226,6 +227,62 @@ describe('loudness', () => {
   it('reads the JSON that loudnorm prints last', () => {
     const stderr = `[Parsed_loudnorm_0 @ 0x1]\n{\n "input_i" : "-20.1", "input_tp" : "-3.2", "input_lra" : "5.0", "input_thresh" : "-30.4", "output_i": "-14", "target_offset" : "0.3"\n}\n`;
     expect(parseLoudness(stderr)).toEqual(loudness);
+  });
+});
+
+describe('narration', () => {
+  const narrated: RenderEdl = {
+    ...edl,
+    narration: [
+      { file: 'narration/a.flac', start: 0, durationS: 2 },
+      { file: 'narration/b.flac', start: 10.5, durationS: 1.5 },
+    ],
+  };
+
+  it('adds each clip as an input after the audio cuts', () => {
+    const args = renderArgs(narrated, files, loudness, 'libx264').join(' ');
+    expect(args).toContain(
+      '-i audio_48k.wav -i narration/a.flac -i narration/b.flac -filter_complex',
+    );
+  });
+
+  it('ducks the stream 12 dB under each line and lays the cleaned clips over it', () => {
+    const args = renderArgs(narrated, files, loudness, 'libx264');
+    const graph = args[args.indexOf('-filter_complex') + 1] ?? '';
+    // Two video inputs, then two audio cuts: the clips are inputs 4 and 5.
+    expect(graph).toContain('concat=n=4:v=0:a=1[astream]');
+    expect(graph).toContain('[5:a]aresample=48000:async=1:first_pts=0');
+    expect(graph).toContain('deesser=i=0.4:m=0.5:f=0.5,acompressor=threshold=-20dB:ratio=2');
+    expect(graph).toContain('adelay=10500:all=1[nv1]');
+    expect(graph).toContain('[nv0][nv1]amix=inputs=2:normalize=0[narr]');
+    expect(graph).toContain(
+      "[astream]volume='1-0.749*(max(min(clip((t-10.440)/0.06,0,1),clip((12.400-t)/0.4,0,1)),min(clip((t-0.000)/0.06,0,1),clip((2.400-t)/0.4,0,1))))':eval=frame[aduck]",
+    );
+    expect(graph).toContain('[aduck][narr]amix=inputs=2:normalize=0:duration=first[acat]');
+  });
+
+  it('measures loudness on the same mix', () => {
+    const graph = loudnessArgs(narrated).join(' ');
+    expect(graph).toContain('-i narration/b.flac');
+    // Two audio cuts: the clips are inputs 2 and 3.
+    expect(graph).toContain('[3:a]aresample');
+    expect(graph).toContain('[acat]loudnorm=');
+  });
+});
+
+describe('music', () => {
+  const music = { file: 'music/lofi.wav', offsetS: 3, lufs: -18 };
+
+  it('does loop the track as the last input and feed the bed to the loudness pass', () => {
+    const args = renderArgs(edl, { ...files, music }, loudness, 'libx264');
+    expect(args.join(' ')).toContain(
+      '-i audio_48k.wav -stream_loop -1 -i music/lofi.wav -filter_complex',
+    );
+    const graph = args[args.indexOf('-filter_complex') + 1] ?? '';
+    // Two video inputs and two audio cuts: the track is input 4.
+    expect(graph).toContain('[4:a]atrim=start=3.000');
+    expect(graph).toContain('[acat][amus]amix=inputs=2:normalize=0:duration=first[abed]');
+    expect(graph).toContain('[abed]afade=t=out');
   });
 });
 

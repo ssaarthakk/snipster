@@ -21,6 +21,8 @@ export type Run = { readonly srcStart: number; readonly srcEnd: number; readonly
 type Events = AudioEvents['events'];
 type TightenOptions = {
   readonly keepPauses: ReadonlySet<number>;
+  // Seconds of the pause after these words that stay, for a narration line (edl/narration.ts).
+  readonly holds: ReadonlyMap<number, number>;
   readonly events: Events;
   // The output frame rate: cuts snap to its frames.
   readonly fps: number;
@@ -79,9 +81,15 @@ function heldUntil(events: Events, word: Word, next: Word): number | null {
   return ends.length ? Math.min(next.start, Math.max(...ends)) : null;
 }
 
-// The pause between two kept words as a cut, or null when it stays in. A game sound plays out
-// before the cut; a kept pause is split evenly across it; any other pause keeps only the padding.
-function cutBetween(word: Word, next: Word, game: Events, keepPauses: ReadonlySet<number>) {
+// The pause between two kept words as a cut, or null when it stays in. A narration line keeps its
+// length of the pause; a game sound plays out before the cut; a kept pause is split evenly across
+// it; any other pause keeps only the padding.
+function cutBetween(word: Word, next: Word, game: Events, options: TightenOptions) {
+  const { keepPauses, holds } = options;
+  const hold = holds.get(word.index);
+  if (hold !== undefined) {
+    return next.start - word.end > hold + PAD_S ? { tail: hold, lead: PAD_S } : null;
+  }
   const held = heldUntil(game, word, next);
   if (held !== null) {
     return next.start - held > MAX_GAP_S ? { tail: held - word.end, lead: PAD_S } : null;
@@ -97,8 +105,9 @@ function cutBetween(word: Word, next: Word, game: Events, keepPauses: ReadonlySe
 export function tightenRange(
   all: readonly Word[],
   { from, to }: SentenceRange,
-  { keepPauses, events, fps }: TightenOptions,
+  options: TightenOptions,
 ): Run[] {
+  const { events, fps, holds } = options;
   const range = all.slice(from, to + 1);
   const kept = range.filter((_, i) => !isLoneFiller(range, i));
   const game = events.filter((e) => GAME_EVENTS.includes(e.label));
@@ -108,15 +117,16 @@ export function tightenRange(
   kept.forEach((word, i) => {
     group.push(word);
     const next = kept[i + 1];
-    const cut = next ? cutBetween(word, next, game, keepPauses) : null;
+    const cut = next ? cutBetween(word, next, game, options) : null;
     if (cut) {
       runs.push(toRun(all, group, { lead, tail: cut.tail }, fps));
       group = [];
       lead = cut.lead;
     }
   });
-  if (group.length) {
-    runs.push(toRun(all, group, { lead, tail: PAD_S }, fps));
+  const last = group.at(-1);
+  if (last) {
+    runs.push(toRun(all, group, { lead, tail: holds.get(last.index) ?? PAD_S }, fps));
   }
   return runs;
 }

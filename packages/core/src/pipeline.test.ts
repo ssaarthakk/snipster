@@ -14,7 +14,13 @@ describe('pipelineSteps', () => {
     const run = async () => ({ code: 0, stdout: '', stderr: '' });
     const names = (await pipelineSteps('https://youtu.be/x', stepContext(run))).map((s) => s.name);
     expect(names[0]).toBe('fetch-audio');
-    expect(names.indexOf('fetch-video')).toBe(names.indexOf('design') + 1);
+    const designed = names.indexOf('design');
+    expect(names.slice(designed, designed + 4)).toEqual([
+      'design',
+      'narrate',
+      'music',
+      'fetch-video',
+    ]);
     expect(names.indexOf('shots')).toBeGreaterThan(names.indexOf('fetch-video'));
   });
 

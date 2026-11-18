@@ -38,6 +38,9 @@ export const getWaiting: Handler = async (deps) => ok({ waiting: await deps.wait
 
 export const postWaiting: Handler = async (deps) => ok({ scheduled: await deps.scheduleWaiting() });
 
+export const scheduleClip: Handler = async (deps, _body, [jobId = '', nn = '']) =>
+  ok({ slotAt: await deps.scheduleShort(jobId, nn) });
+
 export const getAlerts: Handler = (deps) => ok({ alerts: listAlerts(deps.db) });
 
 export const dismiss: Handler = (deps, _body, [id = '']) => {

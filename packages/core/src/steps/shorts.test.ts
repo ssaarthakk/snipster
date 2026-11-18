@@ -84,6 +84,7 @@ const edl: RenderEdl = {
     { text: 'this.', start: 1.1, end: 1.6, lineStart: false },
   ],
   hookText: 'Watch what happens',
+  narration: [],
   durationS: 7,
   thumbnailS: 0.5,
   meta: { title: 'T', description: '', hashtags: [] },
@@ -112,6 +113,17 @@ beforeAll(async () => {
   const probe = { durationS: 10, width: 1920, height: 1080, fps: 30, reencoded: false };
   await writeFile(join(jobDir, 'probe.json'), JSON.stringify(probe));
   await mkdir(join(jobDir, 'shorts'));
+  await mkdir(join(jobDir, 'narration'));
+  // A narration clip as the narrate step saves it: a mono FLAC at Breeze's 24 kHz.
+  await runProcess('ffmpeg', [
+    ...['-y', '-v', 'error', ...lavfi('sine=frequency=220:duration=1.5:sample_rate=24000')],
+    join(jobDir, 'narration', 'a.flac'),
+  ]);
+  await mkdir(join(jobDir, 'music'));
+  await runProcess('ffmpeg', [
+    ...['-y', '-v', 'error', ...lavfi('sine=frequency=110:duration=4:sample_rate=48000')],
+    join(jobDir, 'music', 'bed.wav'),
+  ]);
   await installFont(jobDir);
 }, 120_000);
 
@@ -137,5 +149,32 @@ describe.runIf(available)('renderShort (ffmpeg)', () => {
     expect(video).toMatchObject({ width: 1080, height: 1920, r_frame_rate: '30/1' });
     expect(info.streams.some((s: { codec_type: string }) => s.codec_type === 'audio')).toBe(true);
     expect(Number(info.format.duration)).toBeCloseTo(7, 0);
+  }, 180_000);
+
+  it('does mix a narration clip over the ducked stream and keeps the planned length', async () => {
+    const ctx = { run: runProcess, workerDir: '', ytDlp: '', log: () => {} };
+    const narrated = {
+      ...edl,
+      narration: [{ file: 'narration/a.flac', start: 2, durationS: 1.5 }],
+    };
+    await renderShort(ctx, jobDir, '02', narrated);
+    const probe = await runProcess('ffprobe', [
+      ...['-v', 'error', '-of', 'json', '-show_entries', 'format=duration'],
+      join(jobDir, 'shorts', '02.mp4'),
+    ]);
+    expect(Number(JSON.parse(probe.stdout).format.duration)).toBeCloseTo(7, 0);
+  }, 180_000);
+
+  it('does loop a music bed shorter than the Short under it and keeps the planned length', async () => {
+    const ctx = { run: runProcess, workerDir: '', ytDlp: '', log: () => {} };
+    const bed = { file: 'music/bed.wav', offsetS: 2.5, lufs: -20 };
+    await writeFile(join(jobDir, 'music.json'), JSON.stringify({ shorts: { '03': bed } }));
+    await renderShort(ctx, jobDir, '03', edl);
+    await rm(join(jobDir, 'music.json'));
+    const probe = await runProcess('ffprobe', [
+      ...['-v', 'error', '-of', 'json', '-show_entries', 'format=duration'],
+      join(jobDir, 'shorts', '03.mp4'),
+    ]);
+    expect(Number(JSON.parse(probe.stdout).format.duration)).toBeCloseTo(7, 0);
   }, 180_000);
 });

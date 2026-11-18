@@ -40,6 +40,7 @@ const intent = (
   keepPauses: [],
   meta: { title: 'The twist', description: 'A twist.', hashtags: ['#shorts'] },
   thumbnailWord: 255,
+  narration: [{ at: 'start' as const, text: 'Nobody saw this one coming.' }],
   why: 'Strong hook.',
 });
 

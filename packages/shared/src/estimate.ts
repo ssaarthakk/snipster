@@ -29,6 +29,10 @@ export const STEP_COSTS: readonly StepCost[] = [
   cost('rank', 0, 100),
   cost('grade', 0, 60),
   cost('design', 0, 100),
+  // Breeze TTS (16a): ~46 s of work per second of speech; ~15 lines of ~2.5 s per job.
+  cost('narrate', 0, 1800),
+  // 16b: copies and measures a track or two; makes the numpy loops once per PC.
+  cost('music', 0, 5),
   cost('fetch-video', 0, 600),
   // On the downloaded sections only: about 25 min of video, whatever the stream's length.
   cost('shots', 0, 150),

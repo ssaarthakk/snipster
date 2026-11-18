@@ -18,11 +18,13 @@ import {
   ScheduledResponseSchema,
   SettingsSchema,
   SetupStateSchema,
+  SlotResponseSchema,
   SourceSchema,
   SourcesResponseSchema,
   StatsResponseSchema,
   StatusResponseSchema,
   StorageSchema,
+  VoiceStateSchema,
   WaitingResponseSchema,
 } from '@snipster/shared';
 import type { DaemonCalls } from '../preload/api.ts';
@@ -43,6 +45,7 @@ type YoutubeCalls = Pick<
   | 'retryPost'
   | 'waiting'
   | 'scheduleWaiting'
+  | 'scheduleClip'
   | 'alerts'
   | 'dismissAlert'
   | 'stats'
@@ -73,6 +76,13 @@ function youtubeCalls(call: Call): YoutubeCalls {
     waiting: async () => WaitingResponseSchema.parse(await call('GET', '/posts/waiting')).waiting,
     scheduleWaiting: async () =>
       ScheduledResponseSchema.parse(await call('POST', '/posts/waiting/schedule')).scheduled,
+    scheduleClip: async (jobId, nn) =>
+      SlotResponseSchema.parse(
+        await call(
+          'POST',
+          `/clips/${encodeURIComponent(jobId)}/${encodeURIComponent(nn)}/schedule`,
+        ),
+      ).slotAt,
     alerts: async () => AlertsResponseSchema.parse(await call('GET', '/alerts')).alerts,
     dismissAlert: async (id) => {
       await call('POST', `/alerts/${id}/dismiss`);
@@ -132,6 +142,10 @@ export function daemonCalls(launch: Launch): DaemonCalls {
     settings: async () => SettingsSchema.parse(await call('GET', '/settings')),
     saveSettings: async (settings) =>
       SettingsSchema.parse(await call('PUT', '/settings', settings)),
+    voice: async () => VoiceStateSchema.parse(await call('GET', '/voice')),
+    designVoices: async () => VoiceStateSchema.parse(await call('POST', '/voice/design')),
+    pickVoice: async (candidate) =>
+      VoiceStateSchema.parse(await call('POST', `/voice/pick/${Math.trunc(candidate)}`)),
     ...youtubeCalls(call),
   };
 }

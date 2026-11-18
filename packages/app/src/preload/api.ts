@@ -17,6 +17,7 @@ import type {
   StatusResponse,
   Storage,
   TwitchClient,
+  VoiceState,
 } from '@snipster/shared';
 
 // What the renderer may ask the daemon, through the main process (which checks every answer).
@@ -51,6 +52,10 @@ export type DaemonCalls = {
   readonly healClip: (jobId: string, nn: string) => Promise<void>;
   readonly settings: () => Promise<Settings>;
   readonly saveSettings: (settings: Settings) => Promise<Settings>;
+  // Settings › Narrator (16a): the candidate voices, designing them (background), picking one.
+  readonly voice: () => Promise<VoiceState>;
+  readonly designVoices: () => Promise<VoiceState>;
+  readonly pickVoice: (candidate: number) => Promise<VoiceState>;
   // Phase 7: YouTube channels, credentials, the posting schedule and alerts.
   readonly channels: () => Promise<Channel[]>;
   // Google's sign-in page for connecting a channel to the niche (the app opens it).
@@ -67,6 +72,8 @@ export type DaemonCalls = {
   // Cleared Shorts with no slot yet, per channel niche; and giving them the free slots (how many got one).
   readonly waiting: () => Promise<Record<string, number>>;
   readonly scheduleWaiting: () => Promise<number>;
+  // One approved Short into its channel's next free slot (null: none free in two weeks).
+  readonly scheduleClip: (jobId: string, nn: string) => Promise<string | null>;
   readonly alerts: () => Promise<Alert[]>;
   readonly dismissAlert: (id: number) => Promise<void>;
   // Phase 8: posted Shorts' stats and the style versions learned from them.

@@ -1,6 +1,6 @@
 import type { Clip, PostState } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
-import { clock, inTab, nextSlot, notUploaded, postsText } from './review.ts';
+import { canSchedule, clock, inTab, nextSlot, notUploaded, postsText } from './review.ts';
 
 const local = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute);
 const SLOTS = ['02:30', '06:30', '21:30'];
@@ -93,5 +93,26 @@ describe('notUploaded', () => {
     expect(notUploaded(clip({ slotAt: at, state: 'uploaded' }))).toBe(false);
     expect(notUploaded(clip({ slotAt: at, state: 'published' }))).toBe(false);
     expect(notUploaded(clip(null, false))).toBe(false);
+  });
+});
+
+describe('canSchedule', () => {
+  const at = '2026-10-05T16:00:00Z';
+  const clip = (post: Clip['post'], over: Partial<Pick<Clip, 'postable' | 'decision'>> = {}) => ({
+    post,
+    postable: true,
+    decision: null,
+    ...over,
+  });
+
+  it('offers it for a Short waiting for a slot or one you cancelled', () => {
+    expect(canSchedule(clip(null))).toBe(true);
+    expect(canSchedule(clip({ slotAt: at, state: 'cancelled' }))).toBe(true);
+  });
+
+  it('hides it for a scheduled, rejected or Drive-only Short', () => {
+    expect(canSchedule(clip({ slotAt: at, state: 'scheduled' }))).toBe(false);
+    expect(canSchedule(clip(null, { decision: 'rejected' }))).toBe(false);
+    expect(canSchedule(clip(null, { postable: false }))).toBe(false);
   });
 });

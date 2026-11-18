@@ -5,10 +5,11 @@ import { useState } from 'react';
 import { Icon } from '../../components/icons.tsx';
 import { Overlay } from '../../components/overlay.tsx';
 import { EmptyState } from '../../components/states.tsx';
+import { useRun } from '../../components/toast.tsx';
 import { Badge, Button } from '../../components/ui.tsx';
 import type { Tone } from '../../lib/alerts.ts';
 import { dayLabel, timeOf } from '../../lib/dates.ts';
-import { clock } from '../../lib/review.ts';
+import { canSchedule, clock } from '../../lib/review.ts';
 import { Thumb } from './Lists.tsx';
 import { Player } from './Player.tsx';
 import { VerdictBlock } from './verdict.tsx';
@@ -47,9 +48,30 @@ const canRestore = (clip: Clip) =>
   clip.decision !== null &&
   (clip.post === null || clip.post.state === 'scheduled' || clip.post.state === 'cancelled');
 
+const slotText = (slot: string | null) =>
+  slot
+    ? `Scheduled for ${dayLabel(slot, new Date())} ${timeOf(slot)}`
+    : 'No free slot in the next two weeks';
+
+function ScheduleButton({ clip }: { readonly clip: Clip }) {
+  const run = useRun();
+  const [busy, setBusy] = useState(false);
+  const schedule = async () => {
+    setBusy(true);
+    await run(() => window.api.scheduleClip(clip.jobId, clip.nn), slotText, 'posts');
+    setBusy(false);
+  };
+  return (
+    <Button variant="primary" small icon="calendar" disabled={busy} onClick={() => void schedule()}>
+      Schedule
+    </Button>
+  );
+}
+
 function Actions({ clip, onRestore }: { readonly clip: Clip; readonly onRestore: () => void }) {
   return (
     <div className="flex gap-1">
+      {canSchedule(clip) && <ScheduleButton clip={clip} />}
       {canRestore(clip) && (
         <Button variant="ghost" small icon="undo" onClick={onRestore}>
           {clip.decision === 'rejected' ? 'Restore' : 'Undo'}

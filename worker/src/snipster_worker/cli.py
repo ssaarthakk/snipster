@@ -1,36 +1,31 @@
 """Command-line entry point. Every command emits JSON lines only (see protocol.py)."""
 
 import argparse
+import importlib
 import sys
 import traceback
 from collections.abc import Callable
 
 from snipster_worker.protocol import WorkerError, claim_stdout, emit
 
-COMMANDS = ["noop", "doctor", "transcribe", "diarize", "faces", "camfind", "audio-events"]
+# Each analysis command's module and function, imported only when it runs (CI does not install
+# the `ml` group).
+ANALYSIS = {
+    "transcribe": ("asr", "transcribe"),
+    "diarize": ("diarize", "diarize"),
+    "faces": ("faces", "faces"),
+    "camfind": ("camfind", "camfind"),
+    "audio-events": ("audio_events", "audio_events"),
+    "speak": ("breeze", "speak"),
+    "voice-design": ("breeze", "design_voices"),
+    "music": ("music", "loops"),
+}
+COMMANDS = ["noop", "doctor", *ANALYSIS]
 
 
 def _analysis(command: str) -> Callable[..., None]:
-    """Imports a command's ML stack only when it runs (CI does not install the `ml` group)."""
-    if command == "transcribe":
-        from snipster_worker.asr import transcribe
-
-        return transcribe
-    if command == "diarize":
-        from snipster_worker.diarize import diarize
-
-        return diarize
-    if command == "faces":
-        from snipster_worker.faces import faces
-
-        return faces
-    if command == "camfind":
-        from snipster_worker.camfind import camfind
-
-        return camfind
-    from snipster_worker.audio_events import audio_events
-
-    return audio_events
+    module, name = ANALYSIS[command]
+    return getattr(importlib.import_module(f"snipster_worker.{module}"), name)
 
 
 def _run(command: str, paths: list[str]) -> dict[str, object]:

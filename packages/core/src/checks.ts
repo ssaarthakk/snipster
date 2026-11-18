@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CheckResult } from '@snipster/shared';
 import { z } from 'zod';
+import { breezeInstalled, comfyDir } from './narration/comfy.ts';
 import type { Runner, RunResult } from './proc.ts';
 
 type ToolPaths = { readonly workerDir: string; readonly ytDlp: string };
@@ -167,11 +168,20 @@ function hfTokenCheck(env: NodeJS.ProcessEnv): CheckResult {
   return { name: 'Hugging Face token', required: true, ok, detail };
 }
 
+// The narrator (16a): optional, as a Short without one still ships.
+function breezeCheck(): CheckResult {
+  const ok = breezeInstalled();
+  const detail = ok
+    ? `ComfyUI + Breeze TTS 2 in ${comfyDir()}`
+    : `no ComfyUI with Breeze TTS 2 in ${comfyDir()}: Shorts get no narrator`;
+  return { name: 'Narrator (Breeze TTS)', required: false, ok, detail };
+}
+
 export async function runChecks(
   run: Runner,
   paths: ToolPaths,
   env: NodeJS.ProcessEnv,
 ): Promise<CheckResult[]> {
   const results = await Promise.all(checks(paths).map((check) => runCheck(check, run)));
-  return [...results, hfTokenCheck(env)];
+  return [...results, hfTokenCheck(env), breezeCheck()];
 }

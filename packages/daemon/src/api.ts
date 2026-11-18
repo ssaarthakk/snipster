@@ -39,10 +39,12 @@ import {
   getWaiting,
   postWaiting,
   retryPost,
+  scheduleClip,
 } from './api-posts.ts';
 import { createSource, frame, removeSource, updateSource } from './api-sources.ts';
 import { getStats, learnNow, putActiveStyle } from './api-stats.ts';
 import { freeLeftovers, freePublished, getStorage } from './api-storage.ts';
+import { designVoices, getVoice, pickVoice } from './api-voice.ts';
 
 export type { ApiDeps, ApiRequest } from './api-http.ts';
 
@@ -66,6 +68,7 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['GET', /^\/clips$/, listClips],
   ['POST', /^\/clips\/([^/]+)\/([^/]+)$/, decide],
   ['POST', /^\/clips\/([^/]+)\/([^/]+)\/heal$/, healClip],
+  ['POST', /^\/clips\/([^/]+)\/([^/]+)\/schedule$/, scheduleClip],
   ['GET', /^\/channels$/, getChannels],
   ['POST', /^\/channels\/connect$/, connectChannel],
   ['DELETE', /^\/channels\/([^/]+)$/, disconnectChannel],
@@ -95,6 +98,9 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['GET', /^\/stats$/, getStats],
   ['PUT', /^\/styles\/([^/]+)\/active$/, putActiveStyle],
   ['POST', /^\/styles\/([^/]+)\/learn$/, learnNow],
+  ['GET', /^\/voice$/, getVoice],
+  ['POST', /^\/voice\/design$/, designVoices],
+  ['POST', /^\/voice\/pick\/(\d+)$/, pickVoice],
   ['GET', /^\/settings$/, (deps) => ok(readSettings(deps.db))],
   [
     'PUT',

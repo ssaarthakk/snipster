@@ -10,6 +10,7 @@ import { announce, fetches, useLiveLoad } from '../../lib/use-live.ts';
 import { errorText, updateSettings } from '../../lib/use-load.ts';
 import { AccountsSection } from './AccountsSection.tsx';
 import { AppSection, AutomationSection, ModelsSection, OutputSection } from './FormSections.tsx';
+import { NarratorSection } from './NarratorSection.tsx';
 import { PostingSection, tidy } from './PostingSection.tsx';
 import { StorageSection } from './StorageSection.tsx';
 import { SystemSection } from './SystemSection.tsx';
@@ -107,6 +108,7 @@ function SettingsForm({ saved }: { readonly saved: AppSettings }) {
       <AutomationSection enabled={saved.autonomy.enabled} edit={edit} />
       <ModelsSection {...edit} />
       <OutputSection {...edit} />
+      <NarratorSection {...edit} />
       <AccountsSection />
       <SystemSection />
       <StorageSection />

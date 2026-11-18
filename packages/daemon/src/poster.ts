@@ -5,6 +5,7 @@
 // 4. posts due within a day are uploaded, private with their slot as publishAt.
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  deletePost,
   type Existing,
   freeSlots,
   type Http,
@@ -75,14 +76,18 @@ function respaceMissed(deps: PosterDeps, shorts: ReadonlyMap<string, ShortInfo>,
   return missed.length > 0;
 }
 
+const planBase = (deps: PlanDeps) => ({
+  slots: readSettings(deps.db).posting.slots,
+  channels: openChannels(deps),
+  now: deps.now(),
+  tz: deps.tz,
+});
+
 function planNew(deps: PlanDeps, shorts: ReadonlyMap<string, ShortInfo>, days?: number) {
   const planned = planPosts({
+    ...planBase(deps),
     candidates: [...shorts.values()],
     existing: existing(shorts, deps.db),
-    slots: readSettings(deps.db).posting.slots,
-    channels: openChannels(deps),
-    now: deps.now(),
-    tz: deps.tz,
     ...(days ? { days } : {}),
   });
   for (const post of planned) {
@@ -110,6 +115,34 @@ export async function waitingCount(deps: PlanDeps): Promise<Record<string, numbe
 // uploadEarly, once. They upload a day before their slot as usual.
 export async function scheduleWaiting(deps: PlanDeps): Promise<number> {
   return planNew(deps, await gatherShorts(deps.db, deps.jobDir), EARLY_DAYS);
+}
+
+// Review › Approved "Schedule" on one Short: its channel's next free slot up to two weeks out.
+// A cancelled post of it is replaced only once a slot is found, so a Short with no free slot
+// stays cancelled instead of falling back into the automatic plan. An active post is kept.
+export async function scheduleShort(deps: PlanDeps, jobId: string, nn: string) {
+  const shorts = await gatherShorts(deps.db, deps.jobDir);
+  const short = shorts.get(shortKey(jobId, nn));
+  const all = existing(shorts, deps.db);
+  const mine = all.filter((p) => p.jobId === jobId && p.nn === nn);
+  const active = mine.find((p) => p.state !== 'cancelled');
+  if (!short || active) {
+    return active?.slotAt ?? null;
+  }
+  const [planned] = planPosts({
+    ...planBase(deps),
+    candidates: [short],
+    existing: all.filter((p) => !mine.includes(p)),
+    days: EARLY_DAYS,
+  });
+  if (!planned) {
+    return null;
+  }
+  for (const post of listPosts(deps.db).filter((p) => p.jobId === jobId && p.nn === nn)) {
+    deletePost(deps.db, post.id);
+  }
+  insertPost(deps.db, planned);
+  return planned.slotAt;
 }
 
 export async function postingTick(deps: PosterDeps): Promise<void> {

@@ -20,6 +20,7 @@ const intent = (hook: EdlIntent['hook'], segments: EdlIntent['segments']): EdlIn
   keepPauses: [],
   meta: { title: 't', description: '', hashtags: [] },
   thumbnailWord: 0,
+  narration: [],
   why: '',
 });
 

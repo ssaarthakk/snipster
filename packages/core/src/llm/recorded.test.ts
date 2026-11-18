@@ -1,5 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { discoverSchema, gradesSchema, pairVerdictsSchema } from '@snipster/shared';
+import {
+  discoverSchema,
+  EdlIntentSchema,
+  gradesSchema,
+  pairVerdictsSchema,
+} from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 
 // Real structured outputs (fixtures/llm/README.md). If a schema change breaks them, re-record.
@@ -31,5 +36,10 @@ describe('recorded Claude answers', () => {
     const answer = (await fixture('grade.game-stream.json')) as { grades: unknown[] };
     const partial = { grades: answer.grades.slice(1) };
     expect(gradesSchema(['c01', 'c02', 'c03', 'c04']).safeParse(partial).success).toBe(false);
+  });
+
+  it('parses a narrated design answer for a game stream, with a start and an end line', async () => {
+    const intent = EdlIntentSchema.parse(await fixture('design.game-stream.json'));
+    expect(intent.narration.map((line) => line.at)).toEqual(['start', 'end']);
   });
 });

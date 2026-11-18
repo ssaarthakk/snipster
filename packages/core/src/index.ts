@@ -111,6 +111,7 @@ export { statsWindow } from './learn/window.ts';
 export { runClaudeCli } from './llm/claude-cli.ts';
 export { readVideoIndex } from './media/video-index.ts';
 export { clock } from './moments/tagged-transcript.ts';
+export { breezeInstalled, type Comfy, localComfy } from './narration/comfy.ts';
 export { clipSteps, jobIdFor, pipelineSteps, referenceSteps } from './pipeline.ts';
 export {
   type Candidate,
@@ -126,12 +127,13 @@ export { resourcePath } from './resources.ts';
 export { BENCHMARK_FILE, benchmarkJudgeStep } from './steps/benchmark.ts';
 export { intentFile } from './steps/design.ts';
 export { healHeld } from './steps/judge.ts';
+export type { Narrator } from './steps/narrate.ts';
 export { previewFile, previewsStep } from './steps/previews.ts';
 export { edlFile, latestShorts, renderedShorts, shortFile } from './steps/shorts.ts';
 export { listChannel, pickBenchmark, pickReferences } from './style/list.ts';
 export { measureReference } from './style/measure.ts';
 export { type AnalyzedReference, buildProfile } from './style/profile.ts';
-export type { WorkerContext } from './worker.ts';
+export { runWorker, type WorkerContext } from './worker.ts';
 export { videoStats } from './youtube/analytics.ts';
 export { accessToken, authUrl, exchangeCode, pkce } from './youtube/oauth.ts';
 export { type Credit, uploadVideo, videoResource } from './youtube/upload.ts';

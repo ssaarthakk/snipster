@@ -27,10 +27,14 @@ export const fetches = {
 export const announce = (topic: Topic) =>
   window.dispatchEvent(new CustomEvent<Topic>(LOCAL, { detail: topic }));
 
+// A Short shows its post's state, so a change to posts is a change to clips too.
+const covers = (topic: Topic, changed: Topic) =>
+  changed === topic || (topic === 'clips' && changed === 'posts');
+
 const concerns = (event: DaemonEvent, topic: Topic) =>
   event.type === 'job'
     ? topic === 'jobs' || (topic === 'clips' && event.job.status === 'done')
-    : event.type === 'changed' && event.what === topic;
+    : event.type === 'changed' && covers(topic, event.what);
 
 // Loads data from the daemon, and again whenever it changes.
 export function useLiveLoad<T>(fetch: () => Promise<T>, topic: Topic) {
@@ -43,7 +47,7 @@ export function useLiveLoad<T>(fetch: () => Promise<T>, topic: Topic) {
       }
     });
     const onLocal = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail === topic) {
+      if (event instanceof CustomEvent && covers(topic, event.detail)) {
         void reload();
       }
     };

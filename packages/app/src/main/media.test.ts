@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { mediaFile, parseRange, shortsFolder } from './media.ts';
+import { mediaFile, parseRange, shortsFolder, voiceFile } from './media.ts';
 
 const jobs = join('C:', 'Snipster', 'jobs');
 
@@ -47,5 +47,17 @@ describe('parseRange', () => {
     for (const header of ['bytes=1000-', 'bytes=5-2', 'items=0-1', 'bytes=-500', 'garbage']) {
       expect([header, parseRange(header, 1000)]).toEqual([header, null]);
     }
+  });
+});
+
+describe('voiceFile', () => {
+  it('does serve a candidate narrator voice and nothing else of the voice folder', () => {
+    const data = join('C:', 'data');
+    expect(voiceFile(data, 'snipster-media://voice/candidates/2.flac')).toBe(
+      join(data, 'voice', 'candidates', '2.flac'),
+    );
+    expect(voiceFile(data, 'snipster-media://voice/reference.json')).toBeNull();
+    expect(voiceFile(data, 'snipster-media://voice/candidates/../../snipster.db')).toBeNull();
+    expect(voiceFile(data, 'snipster-media://jobs/candidates/2.flac')).toBeNull();
   });
 });

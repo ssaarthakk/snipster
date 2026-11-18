@@ -8,6 +8,7 @@ import {
   type CamBox,
   type EdlIntent,
   EdlIntentSchema,
+  MusicFileSchema,
   type RenderEdl,
   RenderEdlSchema,
   type ShortEntry,
@@ -37,6 +38,8 @@ import { resourcePath } from '../resources.ts';
 import type { WorkerContext } from '../worker.ts';
 import { intentFile } from './design.ts';
 import { compileFramed, loadFrame } from './framed.ts';
+import { MUSIC_FILE } from './music.ts';
+import { NARRATION_FILE } from './narrate.ts';
 
 const MINUTE = 60_000;
 const FONT = 'Montserrat-ExtraBold.ttf';
@@ -91,15 +94,23 @@ async function renderAudio(jobDir: string): Promise<AudioSource> {
   return linkAudio(info.denoised ? info.noiseFloorDb : null);
 }
 
+// The Short's music bed (16b); none in jobs rendered before the music step.
+async function musicOf(jobDir: string, nn: string) {
+  const path = join(jobDir, MUSIC_FILE);
+  return existsSync(path) ? (await readJson(path, MusicFileSchema)).shorts[nn] : undefined;
+}
+
 export async function renderShort(ctx: WorkerContext, jobDir: string, nn: string, edl: RenderEdl) {
   const { sections } = await readVideoIndex(jobDir);
   const audio = await renderAudio(jobDir);
+  const music = await musicOf(jobDir, nn);
   const files: RenderFiles = {
     ass: `shorts/${nn}.ass`,
     fontsDir: 'fonts',
     output: shortFile(nn),
     videos: edl.inputs.map((input) => locate(sections, input.srcStart, input.srcEnd)),
     audio,
+    ...(music ? { music } : {}),
   };
   const options = { cwd: jobDir, timeoutMs: 20 * MINUTE };
   await writeJson(join(jobDir, edlFile(nn)), edl);
@@ -146,6 +157,10 @@ export async function shortRenderer(
         { ...input, intent, nn },
         { director, feedback },
       );
+      const dropped = intent.narration.length - edl.narration.length;
+      if (dropped > 0) {
+        ctx.log(`Short ${nn}: ${dropped} narration lines left out (not spoken, or no room left)`);
+      }
       if (cam?.avatar) {
         avatarAway ??= await avatarChecker(ctx, jobDir, cam);
         if (await avatarAway(edl.pieces)) {
@@ -180,7 +195,9 @@ export function renderStep(
     // 22: an action Short's game crop pans with the motion (Phase 13).
     // 23: an action Short pushes in on its beats instead of alternating a zoom (Phase 13).
     // 24: an action Short's captions pop, in uppercase (Phase 13).
-    version: 24,
+    // 25: the narrator over the ducked stream (Phase 16).
+    // 26: a music bed under the speech (16b).
+    version: 26,
     params: { font: CAPTION_FONT, cam, director },
     inputs: [
       'shorts/index.json',
@@ -193,6 +210,8 @@ export function renderStep(
       'faces.json',
       'speakers.json',
       'probe.json',
+      NARRATION_FILE,
+      MUSIC_FILE,
     ],
     outputs: [SHORTS_LISTS.rendered],
     run: async (jobDir) => {

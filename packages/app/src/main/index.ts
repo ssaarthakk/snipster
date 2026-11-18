@@ -1,5 +1,5 @@
 import { appendFileSync, createReadStream, existsSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, protocol } from 'electron';
@@ -15,7 +15,7 @@ import {
 } from './daemon-client.ts';
 import { daemonEnv } from './daemon-env.ts';
 import { registerIpc } from './ipc.ts';
-import { mediaFile, parseRange } from './media.ts';
+import { mediaFile, parseRange, voiceFile } from './media.ts';
 import { stopTree, stopWorkers, switchOver } from './switch-over.ts';
 import { appIcon, createTray, notify } from './tray.ts';
 
@@ -49,14 +49,20 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+const MEDIA_TYPES: Record<string, string> = {
+  '.mp4': 'video/mp4',
+  '.jpg': 'image/jpeg',
+  '.flac': 'audio/flac',
+};
+
 // A Short's video or thumbnail, with byte ranges so the player can seek (see media.ts).
 function serveMedia(request: Request): Response {
-  const file = mediaFile(jobsDir(), request.url);
+  const file = mediaFile(jobsDir(), request.url) ?? voiceFile(dataDir(), request.url);
   if (!file || !existsSync(file)) {
     return new Response('not found', { status: 404 });
   }
   const size = statSync(file).size;
-  const type = file.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg';
+  const type = MEDIA_TYPES[extname(file)] ?? 'application/octet-stream';
   const header = request.headers.get('range');
   const range = header ? parseRange(header, size) : { start: 0, end: size - 1 };
   if (!range) {

@@ -19,7 +19,10 @@ export const PHASES = [
     ],
   },
   { label: 'Find moments', steps: ['discover', 'merge', 'rank', 'grade'] },
-  { label: 'Edit', steps: ['design', 'fetch-video', 'shots', 'faces', 'speakers', 'render'] },
+  {
+    label: 'Edit',
+    steps: ['design', 'narrate', 'music', 'fetch-video', 'shots', 'faces', 'speakers', 'render'],
+  },
   { label: 'Check', steps: ['review', 'judge'] },
 ] as const;
 

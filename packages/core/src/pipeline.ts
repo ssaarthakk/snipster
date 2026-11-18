@@ -30,6 +30,8 @@ import { fetchVideoStep } from './steps/fetch-video.ts';
 import { gradeStep } from './steps/grade.ts';
 import { judgeStep } from './steps/judge.ts';
 import { metadataStep } from './steps/metadata.ts';
+import { musicStep } from './steps/music.ts';
+import { type Narrator, narrateStep } from './steps/narrate.ts';
 import { rankStep } from './steps/rank.ts';
 import { reviewStep } from './steps/review.ts';
 import { renderStep } from './steps/shorts.ts';
@@ -56,6 +58,10 @@ type PipelineOptions = {
   readonly clipsOfVod?: ClipsOfVod;
   // A VOD's chat rate (the daemon's readers); without it a job has no chat.
   readonly chatOfVod?: ChatOfVod;
+  // The narrator's voice and ComfyUI (16a); without it the Shorts are unnarrated.
+  readonly narrator?: Narrator | null;
+  // The music library folder (16b); without it the Shorts have no music bed.
+  readonly music?: string | null;
 };
 
 // A link (Phase 9): the audio first, the Shorts designed from it, then only the video they can use.
@@ -70,6 +76,8 @@ export async function pipelineSteps(
     full = false,
     clipsOfVod,
     chatOfVod,
+    narrator = null,
+    music = null,
   }: PipelineOptions = {},
 ): Promise<Step[]> {
   const mode: VideoMode = full || !isUrl(source) ? 'full' : 'sections';
@@ -90,6 +98,8 @@ export async function pipelineSteps(
     // The rank model: grading is the same kind of judgment, so it has no setting of its own.
     gradeStep(ctx, settings.models.rank),
     designStep(ctx, style, settings.models.design, settings.shortsPerVideo),
+    narrateStep(ctx, narrator),
+    musicStep(ctx, music),
     ...(mode === 'sections' ? [fetchVideoStep(source, ctx)] : []),
     shotsStep(ctx, mode),
     facesStep(ctx, mode),

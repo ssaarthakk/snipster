@@ -10,10 +10,19 @@ import {
   type RenderEdl,
   SENTENCE_END,
   type Shots,
+  type SpokenLine,
   type Word,
 } from '@snipster/shared';
 import { EdlError } from '../errors.ts';
 import { censorWord } from './censor.ts';
+import {
+  holdsOf,
+  type Narrated,
+  narratedCaptions,
+  placeNarration,
+  spokenLines,
+  withEdges,
+} from './narration.ts';
 import { type Frame, frameFor } from './reframe.ts';
 import { steadyFramings } from './steady.ts';
 import { type Run, tightenRange } from './tighten.ts';
@@ -36,13 +45,16 @@ export type CompileInput = {
   readonly events: AudioEvents['events'];
   readonly shots: Shots;
   readonly frame: Frame;
+  // The job's spoken narration lines (narration.json); the intent's lines are found by text.
+  readonly narration: readonly SpokenLine[];
 };
 
 type Span = { srcStart: number; srcEnd: number };
 type Placed = { input: number; run: Run };
 
-function placedRuns({ intent, words, events }: CompileInput, fps: number): Placed[] {
-  const options = { keepPauses: new Set(intent.keepPauses), events, fps };
+function placedRuns(input: CompileInput, lines: readonly Narrated[], fps: number): Placed[] {
+  const { intent, words, events } = input;
+  const options = { keepPauses: new Set(intent.keepPauses), holds: holdsOf(lines), events, fps };
   const ranges = [...(intent.hook ? [intent.hook] : []), ...intent.segments];
   // Inputs are numbered after dropping ranges that were only filler.
   return ranges
@@ -153,8 +165,11 @@ function holdEnding(placed: Placed[], words: readonly Word[], fps: number): Plac
 
 export function compileIntent(input: CompileInput): RenderEdl {
   const fps = outputFps(input.frame.fps);
-  const placed = holdEnding(placedRuns(input, fps), input.words, fps);
+  const lines = spokenLines(input.intent.narration, input.narration);
+  const held = holdEnding(placedRuns(input, lines, fps), input.words, fps);
+  const placed = withEdges(held, lines, fps);
   const { captions, thumbnailS, durationS } = captionsOf(input.intent, placed);
+  const voices = placeNarration(placed, lines, durationS);
   if (durationS < MIN_S || durationS > MAX_S) {
     throw new EdlError(
       `The Short would last ${durationS.toFixed(1)} s (allowed ${MIN_S}–${MAX_S} s)`,
@@ -173,8 +188,9 @@ export function compileIntent(input: CompileInput): RenderEdl {
     action: input.frame.gameFirst === true,
     inputs,
     pieces: buildPieces(input, placed),
-    captions,
+    captions: narratedCaptions(captions, voices),
     hookText: input.intent.hookText,
+    narration: voices.map(({ words: _words, ...line }) => line),
     durationS: Math.round(durationS * 1000) / 1000,
     thumbnailS,
     meta: input.intent.meta,

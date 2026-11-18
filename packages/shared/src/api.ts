@@ -145,4 +145,16 @@ export const PostsResponseSchema = z.object({ posts: z.array(PostSchema) });
 // Cleared Shorts with no slot yet, per channel niche; and how many "Schedule them" gave a slot.
 export const WaitingResponseSchema = z.object({ waiting: z.record(z.string(), z.number().int()) });
 export const ScheduledResponseSchema = z.object({ scheduled: z.number().int() });
+// One Short's new slot (ISO), or null when its channel has none free in two weeks.
+export const SlotResponseSchema = z.object({ slotAt: z.string().nullable() });
 export const AlertsResponseSchema = z.object({ alerts: z.array(AlertSchema) });
+// Settings › Narrator (16a): whether Breeze TTS is installed, the candidate voices designed (1–4),
+// whether one is picked, and the design run's progress or last error.
+export const VoiceStateSchema = z.object({
+  installed: z.boolean(),
+  candidates: z.array(z.number().int()),
+  picked: z.number().int().nullable(),
+  designing: z.boolean(),
+  error: z.string().nullable(),
+});
+export type VoiceState = z.infer<typeof VoiceStateSchema>;

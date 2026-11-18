@@ -24,7 +24,19 @@ const deps = (): ApiDeps => ({
   healing: () => false,
   setup: { state: () => SETUP_READY, retry: () => {} },
   waiting: async () => ({}),
+  scheduleShort: async () => null,
   scheduleWaiting: async () => 0,
+  voice: {
+    state: () => ({
+      installed: false,
+      candidates: [],
+      picked: null,
+      designing: false,
+      error: null,
+    }),
+    design: () => null,
+    pick: async () => false,
+  },
 });
 
 const call = (d: ApiDeps, method: string, path: string, body?: unknown) => {
@@ -168,6 +180,16 @@ describe('posts and alerts', () => {
     };
     expect((await call(d, 'GET', '/posts/waiting')).body).toEqual({ waiting: { streamers: 2 } });
     expect((await call(d, 'POST', '/posts/waiting/schedule')).body).toEqual({ scheduled: 2 });
+  });
+
+  it('schedules one Short in its next free slot, or says none is free', async () => {
+    const slot = '2026-10-05T12:00:00.000Z';
+    const d = {
+      ...deps(),
+      scheduleShort: async (_job: string, nn: string) => (nn === '01' ? slot : null),
+    };
+    expect((await call(d, 'POST', '/clips/j1/01/schedule')).body).toEqual({ slotAt: slot });
+    expect((await call(d, 'POST', '/clips/j1/02/schedule')).body).toEqual({ slotAt: null });
   });
 
   it('lists alerts and dismisses one', async () => {

@@ -63,12 +63,15 @@ export {
   PostsResponseSchema,
   parseJson,
   ScheduledResponseSchema,
+  SlotResponseSchema,
   SourcesResponseSchema,
   type StatusResponse,
   StatusResponseSchema,
   type StepProgress,
   type Storage,
   StorageSchema,
+  type VoiceState,
+  VoiceStateSchema,
   WaitingResponseSchema,
 } from './api.ts';
 export {
@@ -156,6 +159,15 @@ export {
   type SentenceRange,
   type Span,
 } from './moments.ts';
+export { type MusicBed, MusicFileSchema } from './music.ts';
+export {
+  checkNarration,
+  NarrationFileSchema,
+  type NarrationLine,
+  SpeakOutputSchema,
+  type SpokenLine,
+  VoiceReferenceSchema,
+} from './narration.ts';
 export {
   type Alert,
   AlertSchema,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { JudgementSchema, ReviewNoteSchema } from './judge.ts';
+import { checkNarration, narrationShape } from './narration.ts';
 import type { Word } from './transcript.ts';
 
 // EDL intent (Claude) → render EDL (code). ADR-0004: Claude only writes word indices.
@@ -79,11 +80,16 @@ function intentShape(index: z.ZodNumber) {
       hashtags: z.array(z.string()).max(6),
     }),
     thumbnailWord: index,
+    // What the narrator says (16a); code places and mixes it (edl/narration.ts).
+    narration: narrationShape(index),
     why: z.string(),
   });
 }
 
-export const EdlIntentSchema = intentShape(z.number().int());
+// Intents saved before Phase 16 have no narration.
+export const EdlIntentSchema = intentShape(z.number().int()).extend({
+  narration: narrationShape(z.number().int()).default([]),
+});
 export type EdlIntent = z.infer<typeof EdlIntentSchema>;
 
 // Built per moment: indices are bounded to the words Claude was shown, and the refinements use
@@ -95,7 +101,12 @@ export function designSchema(words: readonly Word[], window: Range) {
       if (intent.skip !== null) {
         return;
       }
-      for (const message of checkRanges(words, intent.hook, intent.segments)) {
+      const ranges = [...(intent.hook ? [intent.hook] : []), ...intent.segments];
+      const errors = [
+        ...checkRanges(words, intent.hook, intent.segments),
+        ...checkNarration(words, intent.narration, ranges),
+      ];
+      for (const message of errors) {
         ctx.addIssue({ code: 'custom', message });
       }
     },
@@ -155,6 +166,10 @@ export const RenderEdlSchema = z.object({
   pieces: z.array(PieceSchema),
   captions: z.array(CaptionWordSchema),
   hookText: z.string().nullable(),
+  // The narrator's clips (16a): each from its output start, mixed over the ducked stream.
+  narration: z
+    .array(z.object({ file: z.string(), start: z.number(), durationS: z.number() }))
+    .default([]),
   durationS: z.number(),
   thumbnailS: z.number(),
   meta: z.object({ title: z.string(), description: z.string(), hashtags: z.array(z.string()) }),

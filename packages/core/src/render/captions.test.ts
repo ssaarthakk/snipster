@@ -29,6 +29,7 @@ const edl = (captions: CaptionWord[], captionY = 1340): RenderEdl => ({
   ],
   captions,
   hookText: 'He {said} what?',
+  narration: [],
   durationS: 20,
   thumbnailS: 1,
   meta: { title: 'T', description: '', hashtags: [] },

@@ -8,6 +8,7 @@ import {
   FacesSchema,
   FramingFileSchema,
   type FramingScene,
+  NarrationFileSchema,
   type RenderEdl,
   ShotsSchema,
   SignalsSchema,
@@ -24,23 +25,38 @@ import { readJson } from '../json-file.ts';
 import type { WorkerContext } from '../worker.ts';
 import { scanCams } from './camfind.ts';
 import { followAction } from './motion.ts';
+import { NARRATION_FILE } from './narrate.ts';
+
+// A job rendered before Phase 16 has no narration.
+async function spokenNarration(jobDir: string) {
+  const path = join(jobDir, NARRATION_FILE);
+  return existsSync(path) ? (await readJson(path, NarrationFileSchema)).lines : [];
+}
 
 export async function loadFrame(jobDir: string, cam: CamBox | null) {
-  const [probe, faces, speakers, shots, transcript, { events }, signals] = await Promise.all([
-    readJson(join(jobDir, 'probe.json'), SourceInfoSchema),
-    readJson(join(jobDir, 'faces.json'), FacesSchema),
-    readJson(join(jobDir, 'speakers.json'), SpeakerMapSchema),
-    readJson(join(jobDir, 'shots.json'), ShotsSchema),
-    readJson(join(jobDir, 'transcript.json'), TranscriptSchema),
-    readJson(join(jobDir, 'audio_events.json'), AudioEventsSchema),
-    readJson(join(jobDir, 'signals.json'), SignalsSchema),
-  ]);
+  const [probe, faces, speakers, shots, transcript, { events }, signals, narration] =
+    await Promise.all([
+      readJson(join(jobDir, 'probe.json'), SourceInfoSchema),
+      readJson(join(jobDir, 'faces.json'), FacesSchema),
+      readJson(join(jobDir, 'speakers.json'), SpeakerMapSchema),
+      readJson(join(jobDir, 'shots.json'), ShotsSchema),
+      readJson(join(jobDir, 'transcript.json'), TranscriptSchema),
+      readJson(join(jobDir, 'audio_events.json'), AudioEventsSchema),
+      readJson(join(jobDir, 'signals.json'), SignalsSchema),
+      spokenNarration(jobDir),
+    ]);
   const [W, H] = [probe.width, probe.height];
   const streamCam = cam ? { x: cam.x * W, y: cam.y * H, w: cam.w * W, h: cam.h * H } : null;
   const streamAvatar = cam?.avatar === true;
   // Each Short's facecam scan is added once its source spans are known (shortRenderer).
   const frame = { ...probe, faces, speakers, streamCam, streamAvatar, camSamples: [] };
-  const input: Omit<CompileInput, 'intent'> = { frame, words: transcript.words, events, shots };
+  const input: Omit<CompileInput, 'intent'> = {
+    frame,
+    words: transcript.words,
+    events,
+    shots,
+    narration,
+  };
   // An action Short's beats when it has no game sound (edl/beats.ts).
   const loud = transcript.sentences.map((s, i) => ({
     ...s,

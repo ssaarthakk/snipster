@@ -7,6 +7,7 @@ import {
   type Settings,
   type SetupState,
 } from '@snipster/shared';
+import type { VoiceDesigner } from './voice.ts';
 
 export type ApiDeps = {
   readonly db: DatabaseSync;
@@ -41,6 +42,10 @@ export type ApiDeps = {
   // Posts screen: cleared Shorts with no slot yet (per channel), and giving them the free slots.
   readonly waiting: () => Promise<Record<string, number>>;
   readonly scheduleWaiting: () => Promise<number>;
+  // Review › Approved: one Short into its next free slot (null: none in two weeks).
+  readonly scheduleShort: (jobId: string, nn: string) => Promise<string | null>;
+  // Settings › Narrator: designing candidate voices and picking one (voice.ts).
+  readonly voice: VoiceDesigner;
 };
 
 export type ApiRequest = {

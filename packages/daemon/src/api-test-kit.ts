@@ -6,6 +6,7 @@ import { openDb } from '@snipster/core';
 import { type CheckResult, SETUP_READY, type SetupState } from '@snipster/shared';
 import { afterEach, beforeEach } from 'vitest';
 import { type ApiDeps, type ApiRequest, handleRequest } from './api.ts';
+import { createVoiceDesigner } from './voice.ts';
 
 export const checks: CheckResult[] = [
   { name: 'ffmpeg', ok: true, required: true, detail: '8.1.2' },
@@ -55,7 +56,20 @@ export const deps = () => {
       },
     },
     waiting: async () => ({}),
+    scheduleShort: async () => null,
     scheduleWaiting: async () => 0,
+    // The data folder is the test's jobs folder; ComfyUI and the worker never run here.
+    voice: createVoiceDesigner({
+      dataDir: root,
+      ctx: {
+        run: async () => ({ code: 0, stdout: '', stderr: '' }),
+        workerDir: '',
+        ytDlp: '',
+        log: () => {},
+      },
+      comfy: { url: 'http://127.0.0.1:8388', start: async () => async () => undefined },
+      busy: () => true,
+    }),
   };
   return Object.assign(d, { woken, cancelled, started, saved, healed, setupControl });
 };
