@@ -24,6 +24,9 @@ type ChatReader = Reader & { readonly read?: () => Promise<void> };
 export type LiveStream = {
   readonly url: string;
   readonly title: string;
+  readonly viewers: number;
+  // YouTube hands out a sample of a big live chat (about 5 a second), which flattens its spikes.
+  readonly sampledChat?: true;
   readonly chat: (onMessage: OnMessage, dir: string) => ChatReader;
 };
 
@@ -65,6 +68,7 @@ async function twitchStream(deps: StreamDeps, source: Source, login: string, foc
     ? {
         url: `https://www.twitch.tv/${login}`,
         title: stream.title,
+        viewers: stream.viewers,
         chat: (on: OnMessage) => twitchChat(login, on),
       }
     : null;
@@ -78,6 +82,7 @@ async function kickStream(deps: StreamDeps, slug: string, focus: FocusGame) {
   return {
     url: `https://kick.com/${slug}`,
     title: stream.title,
+    viewers: stream.viewers,
     chat: (on: OnMessage) => kickChat(deps.http, stream.channelId, on),
   };
 }
@@ -90,6 +95,8 @@ async function youtubeStream(deps: StreamDeps, channelUrl: string, focus: FocusG
   return {
     url: stream.url,
     title: stream.title,
+    viewers: stream.viewers,
+    sampledChat: true as const,
     chat: (on: OnMessage, dir: string) => youtubeChat(deps.ytDlp.ytDlp, stream.url, dir, on),
   };
 }

@@ -100,11 +100,23 @@ export async function twitchLive(http: Http, auth: TwitchAuth, userId: string) {
     http,
     auth,
     `streams?user_id=${userId}`,
-    DataSchema(z.object({ game_id: z.string(), title: z.string(), started_at: z.string() })),
+    DataSchema(
+      z.object({
+        game_id: z.string(),
+        title: z.string(),
+        started_at: z.string(),
+        viewer_count: z.number(),
+      }),
+    ),
   );
   const [stream] = streams.data;
   return stream
-    ? { gameId: stream.game_id, title: stream.title, startedAt: Date.parse(stream.started_at) }
+    ? {
+        gameId: stream.game_id,
+        title: stream.title,
+        startedAt: Date.parse(stream.started_at),
+        viewers: stream.viewer_count,
+      }
     : null;
 }
 

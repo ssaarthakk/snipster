@@ -8,6 +8,7 @@ import type {
   Freeable,
   Job,
   JobLog,
+  LiveNow,
   Post,
   ResearchQuery,
   ResearchShort,
@@ -86,6 +87,8 @@ export type DaemonCalls = {
   // One approved Short into its channel's next free slot (null: none free in two weeks).
   readonly scheduleClip: (jobId: string, nn: string) => Promise<string | null>;
   readonly alerts: () => Promise<Alert[]>;
+  // 15c: the focus streams watched live now.
+  readonly liveNow: () => Promise<LiveNow>;
   readonly dismissAlert: (id: number) => Promise<void>;
   // Phase 8: posted Shorts' stats and the style versions learned from them.
   readonly stats: () => Promise<StatsResponse>;

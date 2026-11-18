@@ -8,7 +8,7 @@ import { localZone, readSettings, runProcess, updateYtDlp } from '@snipster/core
 import type { WebDeps } from './alerts.ts';
 import { deliveryTick } from './delivery.ts';
 import { discoveryTick } from './discovery.ts';
-import { liveTick } from './live.ts';
+import { liveActive, liveTick } from './live.ts';
 import { dataDir, jobDirOf, ytDlp } from './paths.ts';
 import { postingTick } from './poster.ts';
 import { statsTick } from './stats-pull.ts';
@@ -62,7 +62,8 @@ export function startLoops(base: WebDeps, wake: () => void, learn: () => Promise
   let lastCheck = Number.NEGATIVE_INFINITY;
   runEvery('discovery', DISCOVER_LOOK_MS, async () => {
     const { enabled, checkEveryHours } = readSettings(base.db).autonomy;
-    if (enabled && base.now().getTime() - lastCheck >= checkEveryHours * HOUR_MS) {
+    // A focus game live: only live clips (it checks once the streams end).
+    if (enabled && !liveActive() && base.now().getTime() - lastCheck >= checkEveryHours * HOUR_MS) {
       lastCheck = base.now().getTime();
       await discoveryTick({ ...base, wake, tz: poster.tz });
     }

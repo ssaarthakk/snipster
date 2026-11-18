@@ -71,6 +71,7 @@ const LiveChannelSchema = z.object({
       is_live: z.boolean(),
       session_title: z.string(),
       start_time: z.string(),
+      viewer_count: z.number().default(0),
       categories: z.array(z.object({ name: z.string() })).default([]),
     })
     .nullable(),
@@ -84,6 +85,7 @@ export async function kickLive(http: Http, slug: string) {
         title: livestream.session_title,
         categories: livestream.categories.map((c) => c.name),
         startedAt: utc(livestream.start_time),
+        viewers: livestream.viewer_count,
       }
     : null;
 }

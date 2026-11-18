@@ -6,6 +6,38 @@ import { Row } from './parts.tsx';
 
 type Props = { readonly live: LiveSettings; readonly set: (live: LiveSettings) => void };
 
+// What this PC can take: recordings at once (download speed) and when live Shorts render.
+function LivePc({ live, set }: Props) {
+  return (
+    <>
+      <Row
+        label="Streams recorded at once"
+        hint="Biggest audience first. Each takes about 6 Mbps of download; too many and every recording breaks up."
+      >
+        <Stepper
+          value={live.record}
+          min={1}
+          max={8}
+          label="streams recorded"
+          onChange={(record) => set({ ...live, record })}
+        />
+      </Row>
+      <Row
+        label="Idle minutes before cutting"
+        hint="Live Shorts render once the PC has had no input this long."
+      >
+        <Stepper
+          value={live.idleMinutes}
+          min={0}
+          max={60}
+          label="idle minutes"
+          onChange={(idleMinutes) => set({ ...live, idleMinutes })}
+        />
+      </Row>
+    </>
+  );
+}
+
 export function LiveClips({ live, set }: Props) {
   return (
     <>
@@ -40,18 +72,7 @@ export function LiveClips({ live, set }: Props) {
           onChange={(ratio) => set({ ...live, ratio })}
         />
       </Row>
-      <Row
-        label="Idle minutes before cutting"
-        hint="Live Shorts render once the PC has had no input this long."
-      >
-        <Stepper
-          value={live.idleMinutes}
-          min={0}
-          max={60}
-          label="idle minutes"
-          onChange={(idleMinutes) => set({ ...live, idleMinutes })}
-        />
-      </Row>
+      <LivePc live={live} set={set} />
     </>
   );
 }

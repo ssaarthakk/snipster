@@ -16,6 +16,7 @@ import { fetches, useLiveLoad } from '../../lib/use-live.ts';
 import { loaded, updateSettings, useLoad } from '../../lib/use-load.ts';
 import { DriveLinks } from './DriveLinks.tsx';
 import { JobCard } from './JobCard.tsx';
+import { LiveNow } from './LiveNow.tsx';
 
 // Each running job's latest step progress, from the daemon's live events.
 function useLiveProgress() {
@@ -278,6 +279,7 @@ export function Queue({ onClip }: { readonly onClip: () => void }) {
         </>
       }
     >
+      <LiveNow />
       <Loaded load={load} onRetry={() => void reload()}>
         {(all) => <Jobs jobs={all} onClip={onClip} />}
       </Loaded>

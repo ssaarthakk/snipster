@@ -50,6 +50,7 @@ const api: Api = {
   designVoices: call('designVoices'),
   pickVoice: call('pickVoice'),
   alerts: call('alerts'),
+  liveNow: call('liveNow'),
   dismissAlert: call('dismissAlert'),
   stats: call('stats'),
   setActiveStyle: call('setActiveStyle'),

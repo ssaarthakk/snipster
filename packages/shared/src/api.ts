@@ -161,6 +161,27 @@ export const ScheduledResponseSchema = z.object({ scheduled: z.number().int() })
 // One Short's new slot (ISO), or null when its channel has none free in two weeks.
 export const SlotResponseSchema = z.object({ slotAt: z.string().nullable() });
 export const AlertsResponseSchema = z.object({ alerts: z.array(AlertSchema) });
+// The Queue's Live now (15c): focus streams watched (chat counted, recorded) and the ones live but
+// not recorded (over Settings › Live clips' limit).
+export const LiveNowSchema = z.object({
+  watching: z.array(
+    z.object({
+      name: z.string(),
+      title: z.string(),
+      url: z.string(),
+      viewers: z.number(),
+      since: z.string(),
+      // Chat messages in the last minute.
+      perMin: z.number().int(),
+      recording: z.boolean(),
+      // Seconds until a spike can count (chat needs a baseline first).
+      warmupLeftS: z.number().int(),
+      moments: z.number().int(),
+    }),
+  ),
+  skipped: z.array(z.object({ name: z.string(), viewers: z.number() })),
+});
+export type LiveNow = z.infer<typeof LiveNowSchema>;
 // Settings › Narrator (16a): whether Breeze TTS is installed, the candidate voices designed (1–4),
 // whether one is picked, and the design run's progress or last error.
 export const VoiceStateSchema = z.object({

@@ -12,6 +12,7 @@ import {
   JobLogSchema,
   JobSchema,
   JobsResponseSchema,
+  LiveNowSchema,
   NichesResponseSchema,
   PostSchema,
   PostsResponseSchema,
@@ -100,7 +101,7 @@ function youtubeCalls(call: Call): YoutubeCalls {
 
 type ClipCalls = Pick<
   DaemonCalls,
-  'clips' | 'decide' | 'healClip' | 'pickHook' | 'research' | 'trimClip'
+  'clips' | 'decide' | 'healClip' | 'liveNow' | 'pickHook' | 'research' | 'trimClip'
 >;
 
 // Review: the finished Shorts, your decisions and edits; and Shorts research.
@@ -116,6 +117,7 @@ function clipCalls(call: Call): ClipCalls {
     pickHook: async (jobId, nn, hookText) => {
       await call('POST', `/clips/${jobId}/${nn}/hook`, { hookText });
     },
+    liveNow: async () => LiveNowSchema.parse(await call('GET', '/live')),
     research: async (query) =>
       ResearchResponseSchema.parse(await call('POST', '/research', query)).shorts,
     trimClip: async (jobId, nn, edit) => {

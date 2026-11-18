@@ -79,9 +79,17 @@ const LiveSchema = z.object({
   perDay: z.number().int().min(0).max(10),
   // How many times faster than usual chat must run to be a moment (launch-day tuning knob).
   ratio: z.number().min(1.5).max(10),
+  // Streams recorded at once, biggest audience first: each takes about 6 Mbps at 1080p60.
+  record: z.number().int().min(1).max(8).default(2),
 });
 export type LiveSettings = z.infer<typeof LiveSchema>;
-const DEFAULT_LIVE: LiveSettings = { enabled: true, idleMinutes: 5, perDay: 3, ratio: 3 };
+const DEFAULT_LIVE: LiveSettings = {
+  enabled: true,
+  idleMinutes: 5,
+  perDay: 3,
+  ratio: 3,
+  record: 2,
+};
 
 export const SettingsSchema = z.object({
   // Model and effort of each Claude step.

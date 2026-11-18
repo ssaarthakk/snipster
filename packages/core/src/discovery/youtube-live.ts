@@ -33,5 +33,11 @@ export async function youtubeLive(http: Http, channelUrl: string) {
     return null;
   }
   const title = /<meta name="title" content="([^"]*)"/.exec(page)?.[1] ?? '';
-  return { url: `https://www.youtube.com/watch?v=${videoId}`, title: unescapeHtml(title) };
+  // "263,925 watching now" (the page is asked for in English).
+  const watching = /"text":"([\d,]+)"\},\{"text":" watching now"/.exec(page)?.[1] ?? '0';
+  return {
+    url: `https://www.youtube.com/watch?v=${videoId}`,
+    title: unescapeHtml(title),
+    viewers: Number(watching.replaceAll(',', '')),
+  };
 }

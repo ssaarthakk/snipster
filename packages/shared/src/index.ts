@@ -60,6 +60,8 @@ export {
   type JobLog,
   JobLogSchema,
   JobsResponseSchema,
+  type LiveNow,
+  LiveNowSchema,
   NichesResponseSchema,
   PostsResponseSchema,
   parseJson,

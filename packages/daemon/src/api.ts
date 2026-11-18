@@ -49,6 +49,7 @@ import { createSource, frame, removeSource, updateSource } from './api-sources.t
 import { getStats, learnNow, putActiveStyle } from './api-stats.ts';
 import { freeLeftovers, freePublished, getStorage } from './api-storage.ts';
 import { designVoices, getVoice, pickVoice } from './api-voice.ts';
+import { liveNow } from './live.ts';
 
 export type { ApiDeps, ApiRequest } from './api-http.ts';
 
@@ -101,6 +102,7 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['POST', /^\/storage\/published\/free$/, freePublished],
   ['POST', /^\/storage\/leftovers\/free$/, freeLeftovers],
   ['GET', /^\/alerts$/, getAlerts],
+  ['GET', /^\/live$/, () => ok(liveNow(Date.now()))],
   ['POST', /^\/alerts\/(\d+)\/dismiss$/, dismiss],
   ['GET', /^\/stats$/, getStats],
   ['POST', /^\/research$/, research],
