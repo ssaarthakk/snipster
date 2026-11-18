@@ -7,6 +7,9 @@ import type { Row } from '../test-transcript.ts';
 import { designStep, designWindows, intentFile, pickDistinct } from './design.ts';
 import { fakeClaude, jobWithAnalysis, stepContext, testProfile } from './test-job.ts';
 
+// The recorded design is a narrated single.
+const AS_RECORDED = { roll: () => ({ format: 'single' as const, narrated: true }) };
+
 // 60 sentences of 10 s with 5 words each: word i spans [2 i, 2 i + 2].
 const rows: Row[] = Array.from({ length: 60 }, (_, i) => [
   i * 10,
@@ -81,7 +84,7 @@ const readShorts = async () =>
 describe('designWindows', () => {
   it('gives the stretch of the source each designed Short may use (its sentences ±30)', async () => {
     const { run } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
-    await designStep(stepContext(run)).run(jobDir);
+    await designStep(stepContext(run), AS_RECORDED).run(jobDir);
     // c02 (sentences 20–22) may use sentences 0–52; c01 (50–52) sentences 20–59.
     expect(await designWindows(jobDir)).toEqual([
       { start: 0, end: 530 },
@@ -93,7 +96,7 @@ describe('designWindows', () => {
 describe('designStep', () => {
   it('writes an intent per top-ranked moment, numbered by rank', async () => {
     const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
-    await designStep(stepContext(run)).run(jobDir);
+    await designStep(stepContext(run), AS_RECORDED).run(jobDir);
     expect((await readShorts()).shorts.map((s) => [s.nn, s.candidateId, s.error])).toEqual([
       ['01', 'c02', null],
       ['02', 'c01', null],
@@ -108,7 +111,7 @@ describe('designStep', () => {
 
   it('shows Claude every word with its index', async () => {
     const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
-    await designStep(stepContext(run)).run(jobDir);
+    await designStep(stepContext(run), AS_RECORDED).run(jobDir);
     expect(prompts[0]).toContain('a20{100} b20{101}');
   });
 
@@ -118,7 +121,7 @@ describe('designStep', () => {
       intent([{ from: 100, to: 114 }], { from: 120, to: 120 }),
       intent(),
     ]);
-    await designStep(stepContext(run)).run(jobDir);
+    await designStep(stepContext(run), AS_RECORDED).run(jobDir);
     expect(prompts[1]).toContain('keep it ≤ 3.5 s');
     expect((await readShorts()).shorts.every((s) => s.error === null)).toBe(true);
   });
@@ -129,14 +132,14 @@ describe('designStep', () => {
       intent([{ from: 100, to: 114 }], { from: 120, to: 120 }),
       intent(),
     ]);
-    await designStep(stepContext(run)).run(jobDir);
+    await designStep(stepContext(run), AS_RECORDED).run(jobDir);
     expect(prompts[1]).toContain('the hook plays once');
   });
 
   it('keeps going when one Short cannot be designed', async () => {
     const tooShort = intent([{ from: 100, to: 102 }]);
     const { run } = fakeClaude([tooShort, tooShort, intent()]);
-    await designStep(stepContext(run)).run(jobDir);
+    await designStep(stepContext(run), AS_RECORDED).run(jobDir);
     const [first, second] = (await readShorts()).shorts;
     expect(first?.error).toContain('keep them between 15 and 60 s');
     expect(second?.error).toBeNull();
@@ -151,14 +154,16 @@ describe('designStep', () => {
         ? { code: 1, stdout: '', stderr: 'connection reset' }
         : run(command, args, options);
     };
-    await expect(designStep(stepContext(flaky)).run(jobDir)).rejects.toThrow('connection reset');
+    await expect(designStep(stepContext(flaky), AS_RECORDED).run(jobDir)).rejects.toThrow(
+      'connection reset',
+    );
   });
 
   it('makes no Short when Claude says the moment is not Shorts material', async () => {
     // A declined moment does not need a valid edit (these words would be far too short).
     const declined = { ...intent([{ from: 100, to: 101 }]), skip: 'Only reads a game menu aloud.' };
     const { run, prompts } = fakeClaude([declined, intent()]);
-    await designStep(stepContext(run)).run(jobDir);
+    await designStep(stepContext(run), AS_RECORDED).run(jobDir);
     const [first, second] = (await readShorts()).shorts;
     expect(first?.error).toBe('skipped: Only reads a game menu aloud.');
     expect(second?.error).toBeNull();
@@ -169,13 +174,17 @@ describe('designStep', () => {
 describe('designStep settings', () => {
   it('makes as many Shorts as the settings ask for', async () => {
     const { run } = fakeClaude([intent([{ from: 100, to: 114 }])]);
-    await designStep(stepContext(run), { top: 1 }).run(jobDir);
+    await designStep(stepContext(run), { ...AS_RECORDED, top: 1 }).run(jobDir);
     expect((await readShorts()).shorts.map((s) => s.candidateId)).toEqual(['c02']);
   });
 
   it('does show Claude the channel’s latest narration openers (16h)', async () => {
     const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }])]);
-    await designStep(stepContext(run), { top: 1, openers: ['Bro really thought'] }).run(jobDir);
+    await designStep(stepContext(run), {
+      ...AS_RECORDED,
+      top: 1,
+      openers: ['Bro really thought'],
+    }).run(jobDir);
     expect(prompts[0]).toContain('posted lately (start yours differently):\n- Bro really thought');
   });
 });
@@ -232,7 +241,7 @@ describe('designStep with a niche style profile', () => {
 
   it('shows no style block without a profile', async () => {
     const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }]), intent()]);
-    await designStep(stepContext(run)).run(jobDir);
+    await designStep(stepContext(run), AS_RECORDED).run(jobDir);
     expect(prompts[0]).not.toContain("This channel's style");
   });
 

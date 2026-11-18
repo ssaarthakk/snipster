@@ -61,7 +61,23 @@ function checkRanges(words: readonly Word[], hook: Range | null, segments: reado
 
 // 16d: a single Short; a reveal (the hook is the payoff, shown blurred first, then the build-up and
 // the payoff clear); a guess (the frame holds on the setup's last word, then the payoff).
-const FORMATS = ['single', 'reveal', 'guess'] as const;
+export const FORMATS = ['single', 'reveal', 'guess'] as const;
+export type Format = (typeof FORMATS)[number];
+
+// What code rolled for one Short (designStep): the format to use when the moment fits it ("single"
+// is always allowed), and whether it has a narrator.
+export type ShortPlan = { readonly format: Format; readonly narrated: boolean };
+
+function checkPlan(intent: Pick<EdlIntent, 'format' | 'narration'>, plan: ShortPlan): string[] {
+  const errors: string[] = [];
+  if (intent.format !== plan.format && intent.format !== 'single') {
+    errors.push(`format: use "${plan.format}", or "single" when the moment doesn't fit it`);
+  }
+  if (!plan.narrated && intent.narration.length) {
+    errors.push('this Short has no narrator: narration must be []');
+  }
+  return errors;
+}
 export function checkFormat({
   format,
   hook,
@@ -130,7 +146,8 @@ export type EdlIntent = z.infer<typeof EdlIntentSchema>;
 
 // Built per moment: indices are bounded to the words Claude was shown, and the refinements use
 // real word times, so an invalid edit goes back to Claude through runLlm's repair retry.
-export function designSchema(words: readonly Word[], window: Range) {
+// `plan`: the rolled format and narrator (without one, any format, always narrated).
+export function designSchema(words: readonly Word[], window: Range, plan?: ShortPlan) {
   return intentShape(z.number().int().min(window.from).max(window.to)).superRefine(
     (intent, ctx) => {
       // A declined moment needs no valid edit.
@@ -138,10 +155,14 @@ export function designSchema(words: readonly Word[], window: Range) {
         return;
       }
       const ranges = [...(intent.hook ? [intent.hook] : []), ...intent.segments];
+      const narrated = plan?.narrated ?? true;
       const errors = [
         ...checkRanges(words, intent.hook, intent.segments),
         ...checkFormat(intent),
-        ...checkNarration(words, intent.narration, { ranges, frozen: intent.freezeAt }),
+        ...(plan ? checkPlan(intent, plan) : []),
+        ...(narrated
+          ? checkNarration(words, intent.narration, { ranges, frozen: intent.freezeAt })
+          : []),
       ];
       for (const message of errors) {
         ctx.addIssue({ code: 'custom', message });

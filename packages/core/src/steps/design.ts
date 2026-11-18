@@ -2,7 +2,7 @@
 // hook-first edit keyed by word indices, as long as its kind of moment aims for (product-plan §6 S8,
 // docs/research/2026-09-28-viral-clips.md, docs/plans/2026-11-17-quality-bar.md).
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   DEFAULT_SETTINGS,
   designSchema,
@@ -13,6 +13,7 @@ import {
   MetadataSchema,
   type MomentKind,
   RankingSchema,
+  type ShortPlan,
   type Shorts,
   ShortsSchema,
   type StepModel,
@@ -36,6 +37,7 @@ import {
   promptParams,
   TAG_INPUT_FILES,
 } from './discover.ts';
+import { planBlock, rollPlan } from './short-plan.ts';
 
 const CONTEXT_SENTENCES = 30;
 
@@ -88,7 +90,7 @@ const openersBlock = (openers: readonly string[]) => {
 async function designer(jobDir: string, style: StyleProfile | null, openers: readonly string[]) {
   const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
   const { words, names, around } = await momentWords(jobDir);
-  const prompt = (c: MergedCandidate, kind: MomentKind) => {
+  const prompt = (c: MergedCandidate, kind: MomentKind, plan: ShortPlan) => {
     const { from, to, first, last, text } = around(c);
     const [shortest, longest] = KIND_LENGTH_S[kind];
     const rendered = renderPrompt('design', {
@@ -107,6 +109,7 @@ async function designer(jobDir: string, style: StyleProfile | null, openers: rea
       firstWord: first,
       lastWord: last,
       words: text,
+      plan: planBlock(plan),
     });
     return { prompt: rendered, first, last };
   };
@@ -198,6 +201,8 @@ type DesignOptions = {
   // The first narration lines of the channel's latest posts (16h), so a new Short opens
   // differently. Not a step param: a resumed job shouldn't redesign because others posted since.
   readonly openers?: readonly string[];
+  // Each Short's format and narrator (short-plan.ts); tests fix it.
+  readonly roll?: (jobId: string, nn: string) => ShortPlan;
 };
 
 export function designStep(
@@ -207,13 +212,15 @@ export function designStep(
     llm = LLM_SETTINGS,
     top = DEFAULT_SETTINGS.shortsPerVideo,
     openers = [],
+    roll = rollPlan,
   }: DesignOptions = {},
 ): Step {
   const templates = ['design-system', 'design', ...(style ? ['design-style'] : [])];
   return {
     name: 'design',
-    // 2: only moments graded strong, with a length per kind. 3: the hook scorer (16c).
-    version: 3,
+    // 2: only moments graded strong, with a length per kind. 3: the hook scorer (16c). 4: rolled
+    // format and narrator.
+    version: 4,
     params: { ...promptParams(templates, llm), top, ...(style ? { style } : {}) },
     inputs: [
       'metadata.json',
@@ -230,9 +237,10 @@ export function designStep(
       const shorts: Shorts['shorts'] = [];
       for (const [i, { candidate, kind }] of (await topCandidates(jobDir, top)).entries()) {
         const nn = String(i + 1).padStart(2, '0');
-        const request = prompt(candidate, kind);
+        const plan = roll(basename(jobDir), nn);
+        const request = prompt(candidate, kind, plan);
         const done = await designOne(ctx, jobDir, nn, {
-          schema: designSchema(words, { from: request.first, to: request.last }),
+          schema: designSchema(words, { from: request.first, to: request.last }, plan),
           prompt: request.prompt,
           llm,
         });

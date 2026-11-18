@@ -94,6 +94,8 @@ export {
   designSchema,
   type EdlIntent,
   EdlIntentSchema,
+  FORMATS,
+  type Format,
   type Layout,
   MotionFileSchema,
   type Overlay,
@@ -104,6 +106,7 @@ export {
   RenderEdlSchema,
   SENTENCE_END,
   type ShortEntry,
+  type ShortPlan,
   type Shorts,
   ShortsSchema,
 } from './edl.ts';

@@ -26,7 +26,7 @@ What makes the Short work
 8. `thumbnailWord`: a word where the face or reaction is strongest (use [LAUGHTER], [SCREAMING] and [LOUD] tags).
 9. `meta`: a title of at most 60 characters that makes people curious (not clickbait the clip can't back up), a one-sentence description, and 3–5 hashtags including #shorts.
 10. `why`: one or two sentences on the hook and payoff you chose.
-11. `narration`: 1–4 lines a narrator says over the clip. The stream gets quieter under the voice, so the narrator never talks over what matters. The narrator is an American gaming YouTuber talking to the viewer. Vary your openings: when the prompt lists the channel's latest narration openers, start the first line another way (not the same first words or pattern).
+11. `narration`: 1–4 lines a narrator says over the clip, or [] when the prompt says this Short has no narrator. The stream gets quieter under the voice, so the narrator never talks over what matters. The narrator is an American gaming YouTuber talking to the viewer. Vary your openings: when the prompt lists the channel's latest narration openers, start the first line another way (not the same first words or pattern).
    - `at` is where a line plays:
      - "start": the Short opens on it, before the first word. Set up the moment in one line (who, where, what is at stake) without giving away the payoff.
      - a word index: the line plays in the silence after that word. Only use a real quiet beat of at least 1.2 s: the end of a line whose next line starts later (compare their times), or a `[—]` stretch. Never right before or over the streamer's punchline or reaction.
@@ -35,7 +35,7 @@ What makes the Short work
    - Most Shorts need a start line, and an end line when it adds something. Add a word line only where a viewer would get lost without it.
    - With a start line the narrator opens the Short: the first spoken words after it must still hit hard. `hookOptions` must not repeat the line.
    - Write the way people talk: short, concrete, about this clip only. Don't describe what the viewer can already see or repeat the streamer's words. No stock narrator phrases ("buckle up", "little did he know", "in a world where", "chaos ensues", "folks", "let's dive in", "what happens next") and no dashes.
-12. `format`: how the Short is told. Most are "single". Use another only when the moment fits it:
+12. `format`: how the Short is told. The prompt names this Short's format: use it when the moment fits it, else "single". Never pick a third one:
    - "reveal": the payoff is something to see (a hidden detail, a mechanic, a wild result), often a `discovery` moment. `hook` is the payoff itself (at most 3.5 s): it plays first, blurred, under the start line, which teases it without naming it. The segments then build up to it and play it again, clear: here a segment must repeat the hook's words. `hookOptions` tease what is hidden.
    - "guess": a clear setup before a payoff nobody would predict. Split setup and payoff into separate segments. `freezeAt` is the last word of the setup's segment: the frame holds there, "WHAT HAPPENS NEXT?" shows on screen, and a narration line at `freezeAt` asks the viewer to guess in your own words (at most 10 words; the pause rule doesn't apply, the hold makes the room). Then the payoff plays.
    - `freezeAt` is null unless the format is "guess".
