@@ -1,6 +1,7 @@
 // Runs queued jobs inside the daemon: the runner with the real pipeline, each job's log file, and
 // live events for the app (job states, log lines, step progress). `wake` starts the runner when it
 // is idle.
+
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -34,6 +35,7 @@ import {
 import { type Notify, raise, type WebDeps } from './alerts.ts';
 import { freeAllReady } from './cleanup.ts';
 import { compilationCandidates, queueCompilation } from './compilations.ts';
+import { idleMinutes } from './idle.ts';
 import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
 import { learnCam } from './learn-cam.ts';
@@ -196,6 +198,7 @@ export function startJobs(notify: WebDeps, ready: () => boolean) {
       const { windowStart, windowEnd } = readSettings(db).autonomy;
       return inWindow(new Date(), windowStart, windowEnd, localZone());
     },
+    allowLive: () => idleMinutes() >= readSettings(db).live.idleMinutes,
     keepAwake,
   });
   // Runs queued jobs one after another until the queue is empty. While a job runs, runNext()

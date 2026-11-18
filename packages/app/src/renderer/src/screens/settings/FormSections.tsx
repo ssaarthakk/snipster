@@ -8,6 +8,7 @@ import { capital } from '../../lib/text.ts';
 import { applyTheme, readTheme, type Theme } from '../../lib/theme.ts';
 import { About } from './About.tsx';
 import { FormatMix } from './FormatMix.tsx';
+import { LiveClips } from './LiveClips.tsx';
 import { type Edit, Row, Section } from './parts.tsx';
 
 type Autonomy = Edit['draft']['autonomy'];
@@ -134,6 +135,7 @@ export function AutomationSection({
         </Row>
         <FocusGame autonomy={a} set={set} />
         <FormatMix mix={a.formatMix} set={(formatMix) => set({ formatMix })} />
+        <LiveClips live={edit.draft.live} set={(live) => edit.change((d) => ({ ...d, live }))} />
       </div>
     </Section>
   );

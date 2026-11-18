@@ -94,6 +94,15 @@ const MIGRATIONS: readonly string[] = [
    );`,
   // A learned style version is judged once against the one it replaced (kept or rolled back).
   'ALTER TABLE style_versions ADD COLUMN judged INTEGER NOT NULL DEFAULT 0;',
+  // 15c/15d: chat spikes on live streams; job_id once the moment was cut (cut_start: epoch ms).
+  `CREATE TABLE live_moments (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     source_id TEXT NOT NULL,
+     at INTEGER NOT NULL,
+     ratio REAL NOT NULL,
+     job_id TEXT,
+     cut_start INTEGER
+   );`,
 ];
 
 function migrate(db: DatabaseSync): void {

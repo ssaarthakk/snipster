@@ -63,6 +63,31 @@ export async function kickFollowers(http: Http, slug: string): Promise<number> {
   return channel.followers_count;
 }
 
+// The channel's id (its chat's) and, while it streams, its stream (15c).
+const LiveChannelSchema = z.object({
+  id: z.number(),
+  livestream: z
+    .object({
+      is_live: z.boolean(),
+      session_title: z.string(),
+      start_time: z.string(),
+      categories: z.array(z.object({ name: z.string() })).default([]),
+    })
+    .nullable(),
+});
+
+export async function kickLive(http: Http, slug: string) {
+  const { id, livestream } = await kick(http, slug, LiveChannelSchema);
+  return livestream?.is_live
+    ? {
+        channelId: id,
+        title: livestream.session_title,
+        categories: livestream.categories.map((c) => c.name),
+        startedAt: utc(livestream.start_time),
+      }
+    : null;
+}
+
 // Kick writes UTC times as "2026-11-11 21:55:21".
 const utc = (time: string) => Date.parse(`${time.replace(' ', 'T')}Z`);
 
@@ -191,6 +216,17 @@ function countPage(walk: Walk, cursorMs: number, page: z.infer<typeof ChatPageSc
     return jumpMs > walk.startMs ? jumpMs : null;
   }
   return times.length && next !== null && next > walk.startMs ? next : null;
+}
+
+// The newest page of live chat (15c): Kick's realtime chat needs a token now (Centrifugo, since
+// 2026-10), so live chat is read by polling the same history API.
+const LivePageSchema = z.object({
+  data: z.object({ messages: z.array(z.object({ id: z.string(), created_at: z.string() })) }),
+});
+
+export async function kickLatestChat(http: Http, channelId: number) {
+  const page = await kick(http, `${channelId}/messages`, LivePageSchema);
+  return page.data.messages.map((m) => ({ id: m.id, atMs: Date.parse(m.created_at) }));
 }
 
 // Messages per VOD second, read from the VOD's end back to its start: ~1 call per 20 s of a 1 msg/s

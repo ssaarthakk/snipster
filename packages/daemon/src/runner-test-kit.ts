@@ -47,6 +47,7 @@ function setupIn(root: () => string, steps: () => Step[], allowed: boolean) {
     notify: (job) => updates.push(job),
     schedule: (fn, ms) => scheduled.push({ fn, ms }),
     allowAuto: () => window.open,
+    allowLive: () => true,
     keepAwake: () => {
       awake.push('on');
       return () => awake.push('off');

@@ -44,6 +44,8 @@ export type DaemonCalls = {
   readonly startJob: (jobId: string) => Promise<Job>;
   // Stops a queued, running or waiting job; it ends failed, and Retry brings it back.
   readonly cancelJob: (jobId: string) => Promise<void>;
+  // Deletes a failed job and its folder (refused once one of its Shorts is on YouTube).
+  readonly deleteJob: (jobId: string) => Promise<void>;
   // Deletes a finished job's source video and audio now; returns the bytes freed.
   readonly freeJob: (jobId: string) => Promise<number>;
   // Settings › Storage: what can be freed, and freeing it; returns the bytes freed.

@@ -98,6 +98,32 @@ function youtubeCalls(call: Call): YoutubeCalls {
   };
 }
 
+type ClipCalls = Pick<
+  DaemonCalls,
+  'clips' | 'decide' | 'healClip' | 'pickHook' | 'research' | 'trimClip'
+>;
+
+// Review: the finished Shorts, your decisions and edits; and Shorts research.
+function clipCalls(call: Call): ClipCalls {
+  return {
+    clips: async () => ClipsResponseSchema.parse(await call('GET', '/clips')).clips,
+    decide: async (jobId, nn, decision) => {
+      await call('POST', `/clips/${jobId}/${nn}`, { decision });
+    },
+    healClip: async (jobId, nn) => {
+      await call('POST', `/clips/${jobId}/${nn}/heal`);
+    },
+    pickHook: async (jobId, nn, hookText) => {
+      await call('POST', `/clips/${jobId}/${nn}/hook`, { hookText });
+    },
+    research: async (query) =>
+      ResearchResponseSchema.parse(await call('POST', '/research', query)).shorts,
+    trimClip: async (jobId, nn, edit) => {
+      await call('POST', `/clips/${jobId}/${nn}/trim`, edit);
+    },
+  };
+}
+
 export function daemonCalls(launch: Launch): DaemonCalls {
   const call = (method: string, path: string, body?: unknown) =>
     callDaemon(launch, { method, path, body });
@@ -127,27 +153,15 @@ export function daemonCalls(launch: Launch): DaemonCalls {
     cancelJob: async (jobId) => {
       await call('POST', `/jobs/${jobId}/cancel`);
     },
+    deleteJob: async (jobId) => {
+      await call('DELETE', `/jobs/${jobId}`);
+    },
     freeJob: async (jobId) =>
       FreeResponseSchema.parse(await call('POST', `/jobs/${jobId}/free`)).freedBytes,
     storage: async () => StorageSchema.parse(await call('GET', '/storage')),
     freeStorage: async (what) =>
       FreeResponseSchema.parse(await call('POST', `/storage/${FreeableSchema.parse(what)}/free`))
         .freedBytes,
-    clips: async () => ClipsResponseSchema.parse(await call('GET', '/clips')).clips,
-    decide: async (jobId, nn, decision) => {
-      await call('POST', `/clips/${jobId}/${nn}`, { decision });
-    },
-    healClip: async (jobId, nn) => {
-      await call('POST', `/clips/${jobId}/${nn}/heal`);
-    },
-    pickHook: async (jobId, nn, hookText) => {
-      await call('POST', `/clips/${jobId}/${nn}/hook`, { hookText });
-    },
-    research: async (query) =>
-      ResearchResponseSchema.parse(await call('POST', '/research', query)).shorts,
-    trimClip: async (jobId, nn, edit) => {
-      await call('POST', `/clips/${jobId}/${nn}/trim`, edit);
-    },
     settings: async () => SettingsSchema.parse(await call('GET', '/settings')),
     saveSettings: async (settings) =>
       SettingsSchema.parse(await call('PUT', '/settings', settings)),
@@ -156,5 +170,6 @@ export function daemonCalls(launch: Launch): DaemonCalls {
     pickVoice: async (candidate) =>
       VoiceStateSchema.parse(await call('POST', `/voice/pick/${Math.trunc(candidate)}`)),
     ...youtubeCalls(call),
+    ...clipCalls(call),
   };
 }

@@ -94,6 +94,20 @@ export async function gameStreams(http: Http, auth: TwitchAuth, gameId: string) 
   }));
 }
 
+// The channel's stream if it is live now (15c): its game, title and start.
+export async function twitchLive(http: Http, auth: TwitchAuth, userId: string) {
+  const streams = await helix(
+    http,
+    auth,
+    `streams?user_id=${userId}`,
+    DataSchema(z.object({ game_id: z.string(), title: z.string(), started_at: z.string() })),
+  );
+  const [stream] = streams.data;
+  return stream
+    ? { gameId: stream.game_id, title: stream.title, startedAt: Date.parse(stream.started_at) }
+    : null;
+}
+
 const VideoSchema = z.object({
   id: z.string(),
   url: z.string(),

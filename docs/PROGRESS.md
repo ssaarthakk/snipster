@@ -1,7 +1,26 @@
 # Progress
 
 ## Current phase
-Phase 16 – Narrated Shorts and new formats (plan: docs/plans/2026-11-17-phase-16-narration-formats.md). Started 2026-11-17, ahead of 15c and 15d (user decision): Breeze TTS narrator, music bed, hook scorer, reveal/guess formats, Top 5 ranking and montage, trim/nudge, Shorts research, format rotation. All features built (2026-11-18); the plan's real-video checks are still to do. Next: 15c and 15d, which Phase 16 went ahead of.
+Phase 15 resumed (2026-11-18, user decision: Speed streams GTA 6 live). 15c and 15d are built together, without new tests or a dry run (the user's call). Phase 16 is built; its real-video checks are still to do.
+
+**15c + 15d. Live clips (2026-11-18).** Plan: docs/plans/2026-11-16-phase-15-gta-live.md, changed as below. Settings › Automation › Live clips: on by default; 3 live Shorts per channel each day; chat spike ×3; 5 idle minutes.
+- **Watching (`daemon/live.ts`, every minute):** an allowed source is watched when it is live in the focus game (`live-streams.ts`):
+  - Twitch: Helix `streams` game id or title;
+  - Kick: channel API category or title;
+  - YouTube: the channel's `/live` page and its title, with no quota.
+- **Chat (`live-chat.ts`), counted per wall second:**
+  - Twitch: anonymous IRC.
+  - Kick: Kick moved chat from Pusher to Centrifugo in Oct 2026 and that needs a token, so its history API is polled every 3 s. A full page is filled at the page's rate.
+  - YouTube: yt-dlp's `live_chat` follows the chat into a file, which is read each tick.
+- **Spikes:** `chatSpikes` (now with a ratio argument) runs on the last 20 min after 5 min of warm-up. A spike is a `live_moments` row and a "live" alert.
+- **Cutting (`live-record.ts`):** no VOD probe. Every live source is recorded with ffmpeg as 10 s `.ts` segments (YouTube live has separate video and audio streams) and the last 20 min are kept. A moment is cut 90 s before to 45 s after into `<data>/live/cuts/<at>/<stream title>.mp4` and queued as an `origin: 'live'` job.
+  - The cap is 3× the daily posts, and only one live job per source waits in the queue.
+- **Running:** live jobs go first, ignore the night window and run once the PC has been idle `idleMinutes` (`idle.ts`, PowerShell `GetLastInputInfo`).
+- **Posting:** a cleared live Short gets a post at now + 20 min, outside the slots, up to `live.perDay`, and uploads in the same poster tick. More wait for a normal slot. The credit is the source's channel link.
+- **No double posts:** `Metadata.startedAt` (yt-dlp `release_timestamp ?? timestamp`, Kick's start time) and the live cut's start turn spans into wall times. The poster treats a VOD Short that overlaps a posted live Short from the same source as a repeat.
+- Checked live on 2026-11-18 on Speed's YouTube GTA 6 stream: live detected, about 6 msg/s counted, 1080p60 segments recorded, a 40 s cut with audio. Not checked: a real spike → posted Short, Twitch and Kick live, a stream longer than its HLS link lasts.
+- Also: Queue › Delete on a failed job (and "Delete N failed jobs"). It removes the job and its folder, unless a Short of it is on YouTube.
+- Known limits: Twitch's anonymous HLS can record mid-roll ads, and YouTube may sample a huge chat (lower the spike ratio if no moments show up).
 
 **16h. Format rotation (2026-11-18).** Each Short has a format family: single, twist (reveal or guess) or compilation. Settings › Automation › Format mix sets how many twists (0–3, default 1) and compilations (0–2, default 1) each channel posts per day; 0 compilations also stops making them.
 - **Posting plan:** it never schedules two twists or two compilations in a row, and keeps each to its daily cap (counted per local day). One that doesn't fit waits for a later slot; singles are unaffected. The plan's rule is "never two of the same format in a row"; singles are most Shorts, so applying it to them would leave slots empty.

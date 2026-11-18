@@ -20,6 +20,7 @@ const api: Api = {
   retryJob: call('retryJob'),
   startJob: call('startJob'),
   cancelJob: call('cancelJob'),
+  deleteJob: call('deleteJob'),
   freeJob: call('freeJob'),
   setup: call('setup'),
   retrySetup: call('retrySetup'),

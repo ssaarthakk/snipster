@@ -15,7 +15,8 @@ function windowSums(rate: readonly number[]): number[] {
 }
 
 // ponytail: raw message rate; count laugh emotes (KEKW, LUL) if spikes miss funny moments.
-export function chatSpikes({ rate }: Chat): ChatSpike[] {
+// `spike`: how many times faster than usual (live sets its own, Settings › Live clips).
+export function chatSpikes({ rate }: Chat, spike = CHAT_SPIKE): ChatSpike[] {
   const sums = windowSums(rate);
   const half = Math.round(CHAT_BASE_S / WINDOW_S / 2);
   const ratios = sums.map((sum, i) => {
@@ -25,12 +26,12 @@ export function chatSpikes({ rate }: Chat): ChatSpike[] {
   });
   const spikes: ChatSpike[] = [];
   ratios.forEach((ratio, i) => {
-    if (ratio < CHAT_SPIKE) {
+    if (ratio < spike) {
       return;
     }
     const last = spikes.at(-1);
     // A spike window right after another is the same spike.
-    if (last && (ratios[i - 1] ?? 0) >= CHAT_SPIKE) {
+    if (last && (ratios[i - 1] ?? 0) >= spike) {
       spikes[spikes.length - 1] = { atS: last.atS, ratio: Math.max(last.ratio, ratio) };
     } else {
       spikes.push({ atS: i * WINDOW_S, ratio });

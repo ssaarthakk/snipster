@@ -18,6 +18,9 @@ const InfoSchema = z.looseObject({
   channel: z.string().nullish(),
   uploader: z.string().nullish(),
   upload_date: z.string().nullish(),
+  // A stream's actual start (YouTube), else when the video was made (Twitch: the stream's start).
+  release_timestamp: z.number().nullish(),
+  timestamp: z.number().nullish(),
 });
 
 // YouTube answers "429 Too Many Requests" for a while after many requests from one address;
@@ -50,6 +53,10 @@ async function oEmbedMetadata(url: string, deps: MetadataDeps): Promise<Metadata
   return { title: info.title, description: '', channel: info.author_name, uploadDate: null };
 }
 
+// Kick's v1 video API writes ISO times with an offset; its channel API "2026-11-11 21:55:21" (UTC).
+const kickTime = (time: string) =>
+  Date.parse(/[T+Z]/.test(time) ? time : `${time.replace(' ', 'T')}Z`);
+
 // yt-dlp's kick:vod is broken (discovery/kick.ts), and Kick's video API has the stream's title.
 async function kickMetadata(uuid: string, deps: MetadataDeps): Promise<Metadata> {
   const { livestream } = KickVideoSchema.parse(await deps.getJson(kickVideoUrl(uuid)));
@@ -59,6 +66,7 @@ async function kickMetadata(uuid: string, deps: MetadataDeps): Promise<Metadata>
     channel: livestream.channel.user.username,
     // yt-dlp's form: "20261116".
     uploadDate: livestream.start_time.slice(0, 10).replaceAll('-', ''),
+    startedAt: kickTime(livestream.start_time) / 1000,
   };
 }
 
@@ -104,6 +112,7 @@ async function ytDlpMetadata(ctx: WorkerContext, url: string, { sleep }: Metadat
     description: info.description ?? '',
     channel: info.channel ?? info.uploader ?? null,
     uploadDate: info.upload_date ?? null,
+    startedAt: info.release_timestamp ?? info.timestamp ?? null,
   };
 }
 

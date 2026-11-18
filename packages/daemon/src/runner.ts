@@ -37,6 +37,8 @@ export type RunnerDeps = {
   readonly schedule: (fn: () => void, ms: number) => void;
   // Whether jobs found automatically may run now (the nightly window, Phase 7).
   readonly allowAuto: () => boolean;
+  // Whether live cuts may run now (15d: the PC has been idle long enough).
+  readonly allowLive: () => boolean;
   // Keeps Windows from sleeping while a job runs; returns the function that lets it sleep again.
   readonly keepAwake: () => () => void;
 };
@@ -127,7 +129,7 @@ function createPicker(deps: RunnerDeps) {
       first = null;
       return picked?.status === 'pending'
         ? picked
-        : nextPendingJob(deps.db, { allowAuto: deps.allowAuto() });
+        : nextPendingJob(deps.db, { allowAuto: deps.allowAuto(), allowLive: deps.allowLive() });
     },
     pick(id: string) {
       first = id;

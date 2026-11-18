@@ -1,5 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { CANCEL_STEP, type Job, JobSchema, type Status, type StepState } from '@snipster/shared';
+import {
+  CANCEL_STEP,
+  type Job,
+  JobSchema,
+  type Origin,
+  type Status,
+  type StepState,
+} from '@snipster/shared';
 
 type Row = Record<string, unknown>;
 
@@ -13,10 +20,12 @@ const toJob = (row: Row): Job =>
     status: row.status,
     createdAt: row.created_at,
     stepStates: JSON.parse(String(row.step_states)),
+    origin: row.origin,
   });
 
-// `auto`: found by discovery (Phase 7); it runs only in the nightly window.
-type NewJob = Pick<Job, 'id' | 'url' | 'sourceId'> & { readonly origin?: 'manual' | 'auto' };
+// `auto`: found by discovery (Phase 7); it runs only in the nightly window. `live` (15d): runs when
+// the PC is idle, before anything else.
+type NewJob = Pick<Job, 'id' | 'url' | 'sourceId'> & { readonly origin?: Origin };
 
 export function insertJob(db: DatabaseSync, job: NewJob): Job {
   db.prepare(
@@ -73,6 +82,11 @@ export function retryNow(db: DatabaseSync, id: string): void {
   ).run(CANCEL_STEP, id);
 }
 
+// Queue › Delete on a failed job: its decisions and posts go with it (ON DELETE CASCADE).
+export function deleteJob(db: DatabaseSync, id: string): void {
+  db.prepare('DELETE FROM jobs WHERE id = ?').run(id);
+}
+
 export function setJobStatus(db: DatabaseSync, id: string, status: Status): void {
   db.prepare('UPDATE jobs SET status = ? WHERE id = ?').run(status, id);
 }
@@ -89,14 +103,19 @@ export function jobStyleVersions(db: DatabaseSync): Map<string, string | null> {
   );
 }
 
-// The queue: jobs you started first, then (when `allowAuto`) ones found automatically; oldest first.
-export function nextPendingJob(db: DatabaseSync, { allowAuto = true } = {}): Job | null {
+// The queue: live cuts first (when `allowLive`: they go stale), then jobs you started, then (when
+// `allowAuto`) ones found automatically; oldest first.
+export function nextPendingJob(
+  db: DatabaseSync,
+  { allowAuto = true, allowLive = true } = {},
+): Job | null {
   const row = db
     .prepare(
-      `SELECT * FROM jobs WHERE status = 'pending' AND (origin = 'manual' OR ?)
-       ORDER BY origin = 'auto', created_at, rowid LIMIT 1`,
+      `SELECT * FROM jobs WHERE status = 'pending'
+         AND (origin = 'manual' OR (origin = 'auto' AND ?) OR (origin = 'live' AND ?))
+       ORDER BY origin <> 'live', origin = 'auto', created_at, rowid LIMIT 1`,
     )
-    .get(allowAuto ? 1 : 0);
+    .get(allowAuto ? 1 : 0, allowLive ? 1 : 0);
   return row ? toJob(row) : null;
 }
 

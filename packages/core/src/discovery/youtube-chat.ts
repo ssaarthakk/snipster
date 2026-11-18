@@ -60,3 +60,29 @@ export async function youtubeVodChat(ctx: YtDlpContext, url: string): Promise<Ch
     await rm(dir, { recursive: true, force: true });
   }
 }
+
+const LiveActionSchema = z.looseObject({
+  addChatItemAction: z.looseObject({ item: z.record(z.string(), z.unknown()) }).optional(),
+});
+const LiveLineSchema = z.looseObject({
+  replayChatItemAction: z.looseObject({ actions: z.array(LiveActionSchema) }),
+});
+const RendererSchema = z.looseObject({ timestampUsec: z.coerce.number() });
+
+// A live stream's chat line from yt-dlp (15c): each typed message's wall time (epoch ms). A line
+// without the expected shape counts nothing.
+export function liveChatTimes(line: string): number[] {
+  const parsed = LiveLineSchema.safeParse(JSON.parse(line));
+  if (!parsed.success) {
+    return [];
+  }
+  return parsed.data.replayChatItemAction.actions.flatMap((action) => {
+    const item = action.addChatItemAction?.item ?? {};
+    const kind = TYPED.find((k) => item[k]);
+    if (!kind) {
+      return [];
+    }
+    const renderer = RendererSchema.safeParse(item[kind]);
+    return [renderer.success ? renderer.data.timestampUsec / 1000 : Date.now()];
+  });
+}

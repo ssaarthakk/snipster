@@ -30,6 +30,7 @@ import {
   healClip,
   jobLog,
   listClips,
+  removeJob,
   retryJob,
   startJob,
 } from './api-jobs.ts';
@@ -68,6 +69,7 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['POST', /^\/jobs\/([^/]+)\/cancel$/, cancelJob],
   ['POST', /^\/jobs\/([^/]+)\/start$/, startJob],
   ['POST', /^\/jobs\/([^/]+)\/free$/, freeNow],
+  ['DELETE', /^\/jobs\/([^/]+)$/, removeJob],
   ['GET', /^\/clips$/, listClips],
   ['POST', /^\/clips\/([^/]+)\/([^/]+)$/, decide],
   ['POST', /^\/clips\/([^/]+)\/([^/]+)\/heal$/, healClip],

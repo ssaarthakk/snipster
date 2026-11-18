@@ -68,7 +68,7 @@ Starts Phase 15 (14b and 14c stay deferred).
 ### [x] 15e. A quality bar instead of 6 Shorts per VOD (user request 2026-11-17, before launch)
 Plan: docs/plans/2026-11-17-quality-bar.md. Built ahead of 15c and 15d, which come after launch.
 
-### [ ] 15c. Live watcher, detection only (after launch, a dry run on real streams)
+### [x] 15c. Live watcher, detection only (after launch, a dry run on real streams)
 - `daemon/live.ts`: every 2 min, find allowed Twitch and Kick sources that are live in the focus game
   (Helix `streams` has `game_id`; Kick's channel API has the livestream category).
 - Live chat with no login, using Node 24's built-in `WebSocket` (no dependency): Twitch anonymous IRC
@@ -79,7 +79,7 @@ Plan: docs/plans/2026-11-17-quality-bar.md. Built ahead of 15c and 15d, which co
 - Moments are only logged (a `live_moments` table: source, wall time, ratio, clip count) and shown in
   Alerts. A few hours of launch streams set the thresholds before anything is cut.
 
-### [ ] 15d. Cut, render and post live moments (after 15c)
+### [x] 15d. Cut, render and post live moments (after 15c)
 - **Probe first:** can yt-dlp `--download-sections` cut a slice from a still-growing Twitch archive VOD a
   few minutes after it happened? Same for Kick's live VOD entry. If not, the fallback is a rolling
   recording of the live HLS (ffmpeg segments, last 15 min kept).

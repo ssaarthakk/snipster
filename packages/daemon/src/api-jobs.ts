@@ -1,9 +1,10 @@
 // Jobs (the queue) and the finished Shorts they produced, with your decisions (product-plan §12).
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  deleteJob,
   deletePost,
   getJob,
   getSource,
@@ -270,4 +271,28 @@ export const freeNow: Handler = async (deps, _body, [jobId = '']) => {
     return error(409, 'another job of the same link is still running');
   }
   return ok({ freedBytes: await freeJob(deps, job) });
+};
+
+// Queue › Delete on a failed (or cancelled) job: the row and, unless another job of the same link
+// uses it, its folder. A Short of it already on YouTube keeps the job (its stats need it).
+export const removeJob: Handler = async (deps, _body, [jobId = '']) => {
+  if (!jobExists(deps.db, jobId)) {
+    return error(404, 'unknown job');
+  }
+  const job = getJob(deps.db, jobId);
+  if (job.status !== 'failed') {
+    return error(409, 'only a failed job can be deleted');
+  }
+  if (listPosts(deps.db).some((p) => p.jobId === jobId && p.videoId)) {
+    return error(409, 'a Short of this job is already on YouTube');
+  }
+  const jobs = listJobs(deps.db);
+  const shared = jobs.some(
+    (j) => j.id !== job.id && deps.jobFolder(j.url) === deps.jobFolder(job.url),
+  );
+  deleteJob(deps.db, jobId);
+  if (!shared) {
+    await rm(jobDirIn(deps, job), { recursive: true, force: true });
+  }
+  return ok(null, 204);
 };

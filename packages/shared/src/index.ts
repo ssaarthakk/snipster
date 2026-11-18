@@ -122,7 +122,15 @@ export {
   GRID_ROWS,
   rangeArea,
 } from './framing.ts';
-export { CANCEL_STEP, type Job, JobSchema, type Status, type StepState } from './job.ts';
+export {
+  CANCEL_STEP,
+  type Job,
+  JobSchema,
+  ORIGINS,
+  type Origin,
+  type Status,
+  type StepState,
+} from './job.ts';
 export {
   autoPosts,
   FAILURES,
@@ -217,6 +225,7 @@ export {
   type FocusGame,
   type FormatFamily,
   type FormatMix,
+  type LiveSettings,
   type Settings,
   SettingsSchema,
   type StepModel,

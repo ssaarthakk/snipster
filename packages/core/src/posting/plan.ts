@@ -36,11 +36,16 @@ export type Candidate = {
   readonly spans: readonly Span[];
   readonly title: string;
   readonly format: FormatFamily;
+  // A cut of a live moment (15d): posted at once, outside the slots.
+  readonly live?: boolean;
+  // When its stream (or live cut) started, epoch s: spans + this are wall times, so a live Short
+  // and the same moment from the night's VOD job count as one.
+  readonly startedAt?: number | null;
 };
 
 export type Existing = Pick<
   Candidate,
-  'jobId' | 'nn' | 'niche' | 'sourceId' | 'spans' | 'format'
+  'jobId' | 'nn' | 'niche' | 'sourceId' | 'spans' | 'format' | 'live' | 'startedAt'
 > & {
   readonly slotAt: string;
   readonly state: PostState;
@@ -62,6 +67,8 @@ type PlanInput = {
   // How many days of slots to fill (2 unless posting uploads everything early).
   readonly days?: number;
   readonly mix?: FormatMix;
+  // Live Shorts posted at once per channel each day; more wait for a slot like any other.
+  readonly livePerDay?: number;
 };
 
 const DAYS = 2;
@@ -69,6 +76,8 @@ const DAYS = 2;
 export const LEAD_MS = 15 * 60_000;
 const MAX_OVERLAP = 0.3;
 const MAX_IN_A_ROW = 2;
+// A live Short's post: just past the upload lead, so the same poster tick uploads it.
+const LIVE_MARGIN_MS = 5 * 60_000;
 
 const length = (spans: readonly Span[]) => spans.reduce((sum, s) => sum + s.end - s.start, 0);
 const shared = (a: readonly Span[], b: readonly Span[]) =>
@@ -79,9 +88,22 @@ const shared = (a: readonly Span[], b: readonly Span[]) =>
     0,
   );
 
-function overlaps(a: Pick<Candidate, 'jobId' | 'spans'>, b: Pick<Candidate, 'jobId' | 'spans'>) {
+type Placed = Pick<Candidate, 'jobId' | 'spans' | 'sourceId' | 'startedAt'>;
+
+const wallSpans = ({ spans, startedAt }: Placed): readonly Span[] =>
+  spans.map((s) => ({ start: s.start + (startedAt ?? 0), end: s.end + (startedAt ?? 0) }));
+
+// The same stream: one job, or (live cut vs VOD) one source with both start times known.
+function overlaps(a: Placed, b: Placed) {
   const shortest = Math.min(length(a.spans), length(b.spans));
-  return a.jobId === b.jobId && shortest > 0 && shared(a.spans, b.spans) / shortest > MAX_OVERLAP;
+  if (shortest <= 0) {
+    return false;
+  }
+  if (a.jobId === b.jobId) {
+    return shared(a.spans, b.spans) / shortest > MAX_OVERLAP;
+  }
+  const timed = a.startedAt && b.startedAt && a.sourceId && a.sourceId === b.sourceId;
+  return Boolean(timed) && shared(wallSpans(a), wallSpans(b)) / shortest > MAX_OVERLAP;
 }
 
 const postable = (c: Candidate, input: Pick<PlanInput, 'channels'>) =>
@@ -169,14 +191,35 @@ export function waitingShorts(input: QueueInput): Candidate[] {
   return queueOf(input).filter((c) => !active.some((p) => overlaps(c, p)));
 }
 
+type Day = (at: string) => string;
+
+// Cleared live Shorts go out now, up to the day's cap per channel; the rest wait for slots.
+function planLive(input: PlanInput, queue: readonly Candidate[], placed: Existing[], day: Day) {
+  const slotAt = new Date(input.now.getTime() + LEAD_MS + LIVE_MARGIN_MS).toISOString();
+  const planned: Planned[] = [];
+  for (const c of queue.filter((q) => q.live && input.channels.has(q.niche))) {
+    const today = placed.filter(
+      (p) => p.live && p.niche === c.niche && day(p.slotAt) === day(slotAt),
+    );
+    if (today.length >= (input.livePerDay ?? 0) || placed.some((p) => overlaps(c, p))) {
+      continue;
+    }
+    placed.push({ ...c, slotAt, state: 'scheduled' });
+    planned.push({ jobId: c.jobId, nn: c.nn, niche: c.niche, title: c.title, slotAt });
+  }
+  return planned;
+}
+
 export function planPosts(input: PlanInput): Planned[] {
   const placed: Existing[] = input.existing.filter(isActive);
-  const queue = queueOf(input);
-  const planned: Planned[] = [];
   const day = (slotAt: string) => {
     const { y, m, d } = localDate(new Date(slotAt), input.tz);
     return `${y}-${m}-${d}`;
   };
+  const planned = planLive(input, queueOf(input), placed, day);
+  const queue = queueOf(input).filter(
+    (c) => !planned.some((p) => p.jobId === c.jobId && p.nn === c.nn),
+  );
   for (const slotAt of upcomingSlots(input)) {
     for (const niche of input.channels) {
       if (placed.some((p) => p.niche === niche && p.slotAt === slotAt)) {

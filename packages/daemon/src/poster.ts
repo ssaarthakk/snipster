@@ -42,7 +42,14 @@ const existing = (shorts: ReadonlyMap<string, ShortInfo>, db: DatabaseSync): Exi
   listPosts(db).map((post) => {
     const short = shorts.get(shortKey(post.jobId, post.nn));
     const format = short?.format ?? 'single';
-    return { ...post, sourceId: short?.sourceId ?? null, spans: short?.spans ?? [], format };
+    return {
+      ...post,
+      sourceId: short?.sourceId ?? null,
+      spans: short?.spans ?? [],
+      format,
+      live: short?.live ?? false,
+      startedAt: short?.startedAt ?? null,
+    };
   });
 
 // What planning reads and writes: no YouTube calls.
@@ -78,11 +85,12 @@ function respaceMissed(deps: PosterDeps, shorts: ReadonlyMap<string, ShortInfo>,
 }
 
 const planBase = (deps: PlanDeps) => {
-  const { posting, autonomy } = readSettings(deps.db);
+  const { posting, autonomy, live } = readSettings(deps.db);
   const now = deps.now();
   return {
     slots: posting.slots,
     mix: autonomy.formatMix,
+    livePerDay: live.perDay,
     channels: openChannels(deps),
     now,
     tz: deps.tz,

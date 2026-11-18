@@ -71,6 +71,18 @@ const DEFAULT_AUTONOMY = {
   formatMix: DEFAULT_MIX,
 };
 
+// 15c/15d: focus streams that are live are recorded and their chat watched; a chat spike is cut,
+// rendered and posted at once (outside the slots) once the PC has been idle a few minutes.
+const LiveSchema = z.object({
+  enabled: z.boolean(),
+  idleMinutes: z.number().int().min(0).max(60),
+  perDay: z.number().int().min(0).max(10),
+  // How many times faster than usual chat must run to be a moment (launch-day tuning knob).
+  ratio: z.number().min(1.5).max(10),
+});
+export type LiveSettings = z.infer<typeof LiveSchema>;
+const DEFAULT_LIVE: LiveSettings = { enabled: true, idleMinutes: 5, perDay: 3, ratio: 3 };
+
 export const SettingsSchema = z.object({
   // Model and effort of each Claude step.
   models: z.object({
@@ -95,6 +107,7 @@ export const SettingsSchema = z.object({
   clippingPaused: z.boolean().default(false),
   // Phase 16a: a narrator over each Short, in the voice picked in Settings (none picked: off).
   narration: z.object({ enabled: z.boolean() }).default({ enabled: true }),
+  live: LiveSchema.default(DEFAULT_LIVE),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type ClaudeStep = keyof Settings['models'];
@@ -110,4 +123,5 @@ export const DEFAULT_SETTINGS: Settings = {
   startAtLogin: false,
   clippingPaused: false,
   narration: { enabled: true },
+  live: DEFAULT_LIVE,
 };

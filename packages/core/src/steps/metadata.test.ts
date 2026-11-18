@@ -91,6 +91,7 @@ describe('youTubeMetadata on a Kick VOD', () => {
     expect(await youTubeMetadata(ctx, url, deps)).toEqual({
       title: 'GTA 6 RP day 3',
       description: '',
+      startedAt: Date.parse('2026-11-11T20:00:00Z') / 1000,
       channel: 'Streamer',
       uploadDate: '20261111',
     });

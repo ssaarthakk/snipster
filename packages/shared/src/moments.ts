@@ -8,6 +8,9 @@ export const MetadataSchema = z.object({
   description: z.string(),
   channel: z.string().nullable(),
   uploadDate: z.string().nullable(),
+  // When the stream started (epoch s), so a live cut posted earlier isn't posted again from the VOD
+  // (15d). Missing in files written before.
+  startedAt: z.number().nullable().optional(),
 });
 export type Metadata = z.infer<typeof MetadataSchema>;
 

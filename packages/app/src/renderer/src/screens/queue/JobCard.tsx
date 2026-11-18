@@ -130,7 +130,13 @@ function LogBox({ lines }: { readonly lines: readonly string[] }) {
 const waitingFor = (job: Job) =>
   Object.values(job.stepStates).find((s) => s.status === 'waiting_for_quota')?.error ?? '';
 
-function Failed({ job, onRetry }: { readonly job: Job; readonly onRetry: () => void }) {
+type FailedProps = {
+  readonly job: Job;
+  readonly onRetry: () => void;
+  readonly onDelete: () => void;
+};
+
+function Failed({ job, onRetry, onDelete }: FailedProps) {
   const error =
     job.stepStates[CANCEL_STEP]?.error ??
     Object.values(job.stepStates).find((s) => s.error)?.error ??
@@ -141,6 +147,9 @@ function Failed({ job, onRetry }: { readonly job: Job; readonly onRetry: () => v
       <p className="flex-1 text-[13.5px]">{error}</p>
       <Button variant="primary" small icon="refresh" onClick={onRetry}>
         Retry
+      </Button>
+      <Button variant="ghost" small icon="xc" onClick={onDelete}>
+        Delete
       </Button>
     </div>
   );
@@ -180,6 +189,7 @@ export function JobCard({
   onRetry,
   onStart,
   onCancel,
+  onDelete,
 }: {
   readonly job: Job;
   readonly name: string;
@@ -187,6 +197,7 @@ export function JobCard({
   readonly onRetry: () => void;
   readonly onStart: () => void;
   readonly onCancel: () => void;
+  readonly onDelete: () => void;
 }) {
   const log = loaded(useJobLog(job));
   const [showLog, setShowLog] = useState(job.status === 'running');
@@ -226,7 +237,7 @@ export function JobCard({
       {job.status === 'failed' && (
         <>
           <PhaseRow job={job} />
-          <Failed job={job} onRetry={onRetry} />
+          <Failed job={job} onRetry={onRetry} onDelete={onDelete} />
         </>
       )}
       {showSteps && <StepChips job={job} />}

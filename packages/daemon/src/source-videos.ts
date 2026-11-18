@@ -57,7 +57,7 @@ export function logins(deps: WebDeps): Logins {
 }
 
 // The source's channel or user id: looked up once from its link, then kept.
-async function externalId(
+export async function externalId(
   deps: WebDeps,
   source: Source,
   resolve: () => Promise<string>,

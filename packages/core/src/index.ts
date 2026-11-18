@@ -13,6 +13,7 @@ export {
 export { listDecisions, setDecision } from './db/decisions.ts';
 export { countDriveFailure, listDriveUploads, saveDriveLink } from './db/drive.ts';
 export {
+  deleteJob,
   getJob,
   insertJob,
   jobExists,
@@ -28,6 +29,13 @@ export {
   setJobStyleVersion,
   setStepState,
 } from './db/jobs.ts';
+export {
+  addLiveMoment,
+  lastLiveMoment,
+  liveCutStarts,
+  liveCutsSince,
+  setLiveCut,
+} from './db/live-moments.ts';
 export { openDb } from './db/open.ts';
 export { deletePost, getPost, insertPost, listPosts, newRef, updatePost } from './db/posts.ts';
 export { quotaUsed, recordQuota } from './db/quota.ts';
@@ -52,6 +60,8 @@ export { type Focus, isFocus } from './discovery/focus.ts';
 export {
   finishedKickVods,
   kickFollowers,
+  kickLatestChat,
+  kickLive,
   kickSlug,
   kickVod,
   kickVodChat,
@@ -64,6 +74,7 @@ export {
   type TwitchAuth,
   twitchFollowers,
   twitchGameId,
+  twitchLive,
   twitchLogin,
   twitchToken,
   twitchUserId,
@@ -78,7 +89,8 @@ export {
   resolveChannelId,
   youtubeSubscribers,
 } from './discovery/youtube.ts';
-export { youtubeVodChat } from './discovery/youtube-chat.ts';
+export { liveChatTimes, youtubeVodChat } from './discovery/youtube-chat.ts';
+export { youtubeLive } from './discovery/youtube-live.ts';
 export { dueUploads, MAX_DRIVE_TRIES } from './drive/due.ts';
 export { driveAuthUrl } from './drive/oauth.ts';
 export { uploadShort } from './drive/upload.ts';
@@ -112,6 +124,7 @@ export { type LearnShort, learnStyle } from './learn/learn.ts';
 export { statsWindow } from './learn/window.ts';
 export { runClaudeCli } from './llm/claude-cli.ts';
 export { readVideoIndex } from './media/video-index.ts';
+export { chatSpikes } from './moments/chat-spikes.ts';
 export { clock } from './moments/tagged-transcript.ts';
 export { breezeInstalled, type Comfy, localComfy } from './narration/comfy.ts';
 export { clipSteps, jobIdFor, pipelineSteps, referenceSteps } from './pipeline.ts';
@@ -155,4 +168,4 @@ export {
   type VideoState,
   videoState,
 } from './youtube/videos.ts';
-export { updateYtDlp } from './ytdlp.ts';
+export { runYtDlp, updateYtDlp, type YtDlpContext } from './ytdlp.ts';

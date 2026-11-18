@@ -14,6 +14,10 @@ const StepStateSchema = z.object({
 });
 export type StepState = z.infer<typeof StepStateSchema>;
 
+// manual: you started it; auto: discovery found a VOD (night window); live: a cut of a live moment.
+export const ORIGINS = ['manual', 'auto', 'live'] as const;
+export type Origin = (typeof ORIGINS)[number];
+
 export const JobSchema = z.object({
   id: z.string(),
   url: z.string(),
@@ -24,5 +28,7 @@ export const JobSchema = z.object({
   freedAt: z.string().nullable(),
   createdAt: z.string(),
   stepStates: z.record(z.string(), StepStateSchema),
+  // Optional: jobs from older daemons' events have none (read as manual).
+  origin: z.enum(ORIGINS).optional(),
 });
 export type Job = z.infer<typeof JobSchema>;

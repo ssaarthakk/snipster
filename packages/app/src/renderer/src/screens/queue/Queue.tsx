@@ -161,6 +161,17 @@ function useJobActions() {
     retry: (job: Job) => run(() => window.api.retryJob(job.id), 'Job queued again', 'jobs'),
     start: (job: Job) => run(() => window.api.startJob(job.id), 'Job started', 'jobs'),
     cancel: (job: Job) => run(() => window.api.cancelJob(job.id), 'Job cancelled', 'jobs'),
+    remove: (job: Job) => run(() => window.api.deleteJob(job.id), 'Job deleted', 'jobs'),
+    removeAll: (jobs: readonly Job[]) =>
+      run(
+        async () => {
+          for (const job of jobs) {
+            await window.api.deleteJob(job.id);
+          }
+        },
+        `${jobs.length} failed jobs deleted`,
+        'jobs',
+      ),
   };
 }
 
@@ -186,8 +197,16 @@ function Jobs({ jobs, onClip }: { readonly jobs: readonly Job[]; readonly onClip
   if (!jobs.length) {
     return <NoJobs onClip={onClip} />;
   }
+  const failed = jobs.filter((j) => j.status === 'failed');
   return (
     <>
+      {failed.length > 1 && (
+        <div className="mb-3 flex justify-end">
+          <Button variant="ghost" small icon="xc" onClick={() => void actions.removeAll(failed)}>
+            Delete {failed.length} failed jobs
+          </Button>
+        </div>
+      )}
       <div className="flex flex-col gap-4">
         {jobs
           .filter((j) => j.status !== 'done')
@@ -200,6 +219,7 @@ function Jobs({ jobs, onClip }: { readonly jobs: readonly Job[]; readonly onClip
               onRetry={() => void actions.retry(job)}
               onStart={() => void actions.start(job)}
               onCancel={() => void actions.cancel(job)}
+              onDelete={() => void actions.remove(job)}
             />
           ))}
       </div>

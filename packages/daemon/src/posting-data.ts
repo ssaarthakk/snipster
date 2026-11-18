@@ -14,6 +14,7 @@ import {
   latestShorts,
   listDecisions,
   listJobs,
+  liveCutStarts,
   readJson,
   shortFile,
 } from '@snipster/core';
@@ -26,6 +27,7 @@ import {
   MetadataSchema,
   type RenderEdl,
   RenderEdlSchema,
+  type Source,
 } from '@snipster/shared';
 
 export type ShortInfo = Candidate & {
@@ -50,7 +52,35 @@ async function designedFormat(dir: string, nn: string): Promise<FormatFamily> {
   return format === 'single' ? 'single' : 'twist';
 }
 
-async function jobShorts(db: DatabaseSync, job: Job, dir: string): Promise<ShortInfo[]> {
+// What the description credits. A live cut's file is on this PC: its stream is credited by the
+// channel's link.
+async function creditOf(job: Job, source: Source, dir: string, metadata: Metadata | null) {
+  if (isCompilation(job.url)) {
+    return compilationCredit(dir);
+  }
+  return job.origin === 'live'
+    ? { title: metadata?.title ?? source.name, url: source.channelUrl ?? '', channel: source.name }
+    : { title: metadata?.title ?? job.url, url: job.url, channel: metadata?.channel ?? null };
+}
+
+// Epoch s: a live job's cut start, else its stream's start from the metadata.
+const startedAtOf = (
+  job: Job,
+  metadata: Metadata | null,
+  cutStarts: ReadonlyMap<string, number>,
+) => {
+  const cut = cutStarts.get(job.id);
+  return cut === undefined ? (metadata?.startedAt ?? null) : cut / 1000;
+};
+
+// `cutStarts`: each live job's cut start (epoch ms).
+type JobPlace = { readonly dir: string; readonly cutStarts: ReadonlyMap<string, number> };
+
+async function jobShorts(
+  db: DatabaseSync,
+  job: Job,
+  { dir, cutStarts }: JobPlace,
+): Promise<ShortInfo[]> {
   const source = job.sourceId ? getSource(db, job.sourceId) : null;
   const shorts = ((await latestShorts(dir)) ?? []).filter((s) => s.error === null);
   if (!source || !shorts.length) {
@@ -59,9 +89,7 @@ async function jobShorts(db: DatabaseSync, job: Job, dir: string): Promise<Short
   const metaPath = join(dir, 'metadata.json');
   const metadata = existsSync(metaPath) ? await readJson(metaPath, MetadataSchema) : null;
   const decisions = listDecisions(db);
-  const credit = isCompilation(job.url)
-    ? await compilationCredit(dir)
-    : { title: metadata?.title ?? job.url, url: job.url, channel: metadata?.channel ?? null };
+  const credit = await creditOf(job, source, dir, metadata);
   const found: ShortInfo[] = [];
   for (const short of shorts.filter((s) => existsSync(join(dir, edlFile(s.nn))))) {
     const edl = await readJson(join(dir, edlFile(short.nn)), RenderEdlSchema);
@@ -75,6 +103,8 @@ async function jobShorts(db: DatabaseSync, job: Job, dir: string): Promise<Short
       gate: gateOf(short.judge),
       decision: decisions.get(shortKey(job.id, short.nn)) ?? null,
       streamAt: streamTime(metadata, job),
+      live: job.origin === 'live',
+      startedAt: startedAtOf(job, metadata, cutStarts),
       spans: edl.inputs.map((i) => ({ start: i.srcStart, end: i.srcEnd })),
       title: edl.meta.title,
       format,
@@ -91,8 +121,9 @@ export async function gatherShorts(
   jobDir: (job: Job) => string,
 ): Promise<Map<string, ShortInfo>> {
   const all = new Map<string, ShortInfo>();
+  const cutStarts = liveCutStarts(db);
   for (const job of listJobs(db).filter((j) => j.status === 'done')) {
-    for (const short of await jobShorts(db, job, jobDir(job))) {
+    for (const short of await jobShorts(db, job, { dir: jobDir(job), cutStarts })) {
       all.set(shortKey(short.jobId, short.nn), short);
     }
   }
