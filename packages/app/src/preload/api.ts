@@ -89,6 +89,9 @@ export type DaemonCalls = {
   readonly alerts: () => Promise<Alert[]>;
   // 15c: the focus streams watched live now.
   readonly liveNow: () => Promise<LiveNow>;
+  // Stops recording one live stream (its source id) until it ends; and records it again.
+  readonly stopStream: (sourceId: string) => Promise<void>;
+  readonly recordStream: (sourceId: string) => Promise<void>;
   readonly dismissAlert: (id: number) => Promise<void>;
   // Phase 8: posted Shorts' stats and the style versions learned from them.
   readonly stats: () => Promise<StatsResponse>;

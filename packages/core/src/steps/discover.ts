@@ -23,6 +23,7 @@ import { runLlm } from '../llm/index.ts';
 import { promptText, renderPrompt } from '../llm/prompts.ts';
 import { chatSpikes } from '../moments/chat-spikes.ts';
 import { discoveryParts } from '../moments/chunks.ts';
+import type { LiveCut } from '../moments/live-cut.ts';
 import { mergeCandidates } from '../moments/merge.ts';
 import { clock, TAGGER_VERSION, type TagInputs, tagger } from '../moments/tagged-transcript.ts';
 import { nicheLens } from '../style/prompt.ts';
@@ -69,6 +70,17 @@ export const promptParams = (templates: readonly string[], llm: StepModel = LLM_
   maxDescription: MAX_DESCRIPTION,
   ...llm,
 });
+
+// What a live cut's prompts add (prompts/live-cut.md): what the video is, and where chat spiked.
+export const liveNote = (live: LiveCut) =>
+  renderPrompt('live-cut', {
+    channel: live.channel,
+    ratio: live.ratio.toFixed(1),
+    spike: clock(live.spikeS),
+  });
+// A live cut's extra templates and step param: a change to either reruns only live cuts' steps.
+export const liveTemplates = (live: LiveCut | null) => (live ? ['live-cut'] : []);
+export const liveParam = (live: LiveCut | null) => (live ? { live } : {});
 
 // One pass names speakers; the others would only repeat it.
 const speakerTemplate = (lens: Lens) => (lens === 'story' ? 'speakers-name' : 'speakers-skip');
@@ -121,19 +133,26 @@ function passTask(lens: Lens, niche: StyleProfile | null) {
   return { task, templates: [...templates, speakerTemplate(lens)] };
 }
 
+type DiscoverOptions = { readonly llm?: StepModel; readonly live?: LiveCut | null };
+
 export function discoverStep(
   lens: Lens,
   ctx: WorkerContext,
   style: StyleProfile | null = null,
-  llm: StepModel = LLM_SETTINGS,
+  options: DiscoverOptions = {},
 ): Step {
+  const { llm = LLM_SETTINGS, live = null } = options;
   const niche = lens === 'shorts' ? style : null;
   const { task, templates } = passTask(lens, niche);
   return {
     name: `discover-${lens}`,
     version: 1,
     // Only the lens that uses the profile reruns when it changes.
-    params: { ...promptParams(templates, llm), ...(niche ? { style: niche } : {}) },
+    params: {
+      ...promptParams([...templates, ...liveTemplates(live)], llm),
+      ...(niche ? { style: niche } : {}),
+      ...liveParam(live),
+    },
     inputs: ['metadata.json', ...TAG_INPUT_FILES],
     outputs: [candidatesFile(lens)],
     run: async (jobDir) => {
@@ -149,9 +168,10 @@ export function discoverStep(
         ...llm,
       };
       const answers: DiscoverOutput[] = [];
+      // A live cut's note sits between the rules and the video, in every part's system prompt.
+      const head = `${promptText('discover-system')}\n\n${live ? `${liveNote(live)}\n\n` : ''}`;
       for (const context of await discoverContexts(jobDir, inputs)) {
-        const systemPrompt = `${promptText('discover-system')}\n\n${context}`;
-        answers.push(await runLlm({ ...request, systemPrompt }, ctx.run));
+        answers.push(await runLlm({ ...request, systemPrompt: head + context }, ctx.run));
       }
       const speakers = [
         ...new Map(answers.flatMap((a) => a.speakers).map((s) => [s.id, s])).values(),
@@ -165,10 +185,13 @@ export function discoverStep(
   };
 }
 
-export const mergeStep: Step = {
+// `live`: a live cut, whose moments are flagged for a failed check, never dropped.
+export const mergeStep = (live: LiveCut | null = null): Step => ({
   name: 'merge',
-  // 2: saved slots for clipped moments (Phase 13). 3: and for chat spikes (Phase 15).
-  version: 3,
+  // 2: saved slots for clipped moments (Phase 13). 3: and for chat spikes (Phase 15). 4: unclear
+  // words flag a moment instead of dropping it.
+  version: 4,
+  ...(live ? { params: liveParam(live) } : {}),
   inputs: ['transcript.json', 'clips.json', 'chat.json', ...LENSES.map(candidatesFile)],
   outputs: ['merged.json'],
   run: async (jobDir) => {
@@ -181,7 +204,7 @@ export const mergeStep: Step = {
         return { lens, candidates: output.candidates };
       }),
     );
-    const merged = mergeCandidates(transcript, passes, clips, spikes);
+    const merged = mergeCandidates(transcript, passes, { clips, spikes, live });
     await writeJson(join(jobDir, 'merged.json'), merged);
   },
-};
+});

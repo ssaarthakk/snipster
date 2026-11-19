@@ -95,6 +95,80 @@ describe('the job controls', () => {
     expect(await runner.runNext()).toMatchObject({ id: 'j1', status: 'done' });
   });
 
+  it('does pause a running job for a live cut, and resume it after', async () => {
+    let calls = 0;
+    const { db, deps, add } = setup(() => []);
+    add('vod');
+    const runner = createRunner({
+      ...deps,
+      stepsFor: async (_job, _source, _settings, signal) => [
+        step('transcribe', () => {
+          calls += 1;
+          return calls > 1 ? Promise.resolve() : untilStopped(signal);
+        }),
+      ],
+    });
+    const running = runner.runNext();
+    await vi.waitFor(() => expect(getJob(db, 'vod').stepStates.transcribe?.status).toBe('running'));
+    add('cut', 'live');
+    // The wake after a cut is queued: nothing new starts, but the running job steps aside.
+    expect(await runner.runNext()).toBeNull();
+    await running;
+    expect(getJob(db, 'vod').status).toBe('pending');
+    expect((await runner.runNext())?.id).toBe('cut');
+    expect(await runner.runNext()).toMatchObject({ id: 'vod', status: 'done' });
+  });
+
+  it('does not pause a running live cut for the next one', async () => {
+    const { db, deps, add } = setup(() => []);
+    add('first', 'live');
+    const runner = createRunner({
+      ...deps,
+      stepsFor: async (_job, _source, _settings, signal) => [
+        step('transcribe', () => untilStopped(signal)),
+      ],
+    });
+    const running = runner.runNext();
+    await vi.waitFor(() => expect(getJob(db, 'first').status).toBe('running'));
+    add('second', 'live');
+    expect(await runner.runNext()).toBeNull();
+    expect(getJob(db, 'first').status).toBe('running');
+    runner.cancel('first');
+    await running;
+  });
+
+  it('does not pause a job you started now for a live cut', async () => {
+    const { db, deps, add } = setup(() => []);
+    add('mine');
+    const runner = createRunner({
+      ...deps,
+      stepsFor: async (_job, _source, _settings, signal) => [
+        step('transcribe', () => untilStopped(signal)),
+      ],
+    });
+    runner.startNow('mine');
+    const running = runner.runNext();
+    await vi.waitFor(() => expect(getJob(db, 'mine').status).toBe('running'));
+    add('cut', 'live');
+    expect(await runner.runNext()).toBeNull();
+    expect(getJob(db, 'mine').status).toBe('running');
+    runner.cancel('mine');
+    await running;
+  });
+
+  it('does not leave a job running when the runner itself breaks', async () => {
+    const { db, deps, add } = setup(() => [step('fetch')]);
+    add('j1');
+    const notify = () => {
+      throw new Error('the event stream is closed');
+    };
+    await expect(createRunner({ ...deps, notify }).runNext()).rejects.toThrow('event stream');
+    expect(getJob(db, 'j1')).toMatchObject({
+      status: 'failed',
+      stepStates: { runner: { error: 'the event stream is closed' } },
+    });
+  });
+
   it('puts the running job back in the queue when clipping is paused, and resumes it after', async () => {
     let calls = 0;
     const { db, deps, add } = setup(() => []);

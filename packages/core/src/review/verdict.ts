@@ -1,8 +1,8 @@
 // The judge lists failures; code decides (product-plan §6 S11): a Short with none is posted, one
 // with any waits on hold with the reasons, so a person decides.
-import type { JudgeAnswer, Judgement } from '@snipster/shared';
+import type { Judgement } from '@snipster/shared';
 
-export const judgementOf = (answer: JudgeAnswer): Judgement => ({
+export const judgementOf = (answer: Omit<Judgement, 'verdict'>): Judgement => ({
   ...answer,
   verdict: answer.failures.length ? 'hold' : 'post',
 });

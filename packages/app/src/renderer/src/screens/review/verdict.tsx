@@ -36,7 +36,12 @@ export function VerdictBadge({
 // Only while you haven't decided and its source video is still on disk.
 function FixButton({ clip }: { readonly clip: Clip }) {
   const run = useRun();
-  if (clip.decision !== null || clip.videoDeleted) {
+  // A `moment` flag is about the moment picked, not the edit: the editor has nothing to fix.
+  if (
+    clip.decision !== null ||
+    clip.videoDeleted ||
+    clip.failures.every((f) => f.kind === 'moment')
+  ) {
     return null;
   }
   return (

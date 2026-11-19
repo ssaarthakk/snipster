@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { JobSchema } from './job.ts';
-import { GATES, JudgeAnswerSchema } from './judge.ts';
+import { GATES, JudgementSchema } from './judge.ts';
 import { AlertSchema, ChannelSchema, POST_STATES, PostSchema } from './posting.ts';
 import { SetupStateSchema } from './setup.ts';
 import { SourceSchema } from './source.ts';
@@ -71,7 +71,7 @@ export const ClipSchema = z.object({
   // Its video was deleted to free space (it was already public on YouTube); the thumbnail stays.
   videoDeleted: z.boolean(),
   gate: z.enum(GATES).nullable(),
-  failures: JudgeAnswerSchema.shape.failures,
+  failures: JudgementSchema.shape.failures,
   decision: DecisionSchema.nullable(),
   // Its on-screen hook and the options it was picked from (16c); you can pick another.
   hookText: z.string().nullable(),
@@ -166,6 +166,8 @@ export const AlertsResponseSchema = z.object({ alerts: z.array(AlertSchema) });
 export const LiveNowSchema = z.object({
   watching: z.array(
     z.object({
+      // Its source: what the Queue's Stop names.
+      id: z.string(),
       name: z.string(),
       title: z.string(),
       url: z.string(),
@@ -177,9 +179,14 @@ export const LiveNowSchema = z.object({
       // Seconds until a spike can count (chat needs a baseline first).
       warmupLeftS: z.number().int(),
       moments: z.number().int(),
+      // Of those moments: cut into a live job, and still waiting for the channel's turn.
+      cuts: z.number().int(),
+      waiting: z.number().int(),
     }),
   ),
   skipped: z.array(z.object({ name: z.string(), viewers: z.number() })),
+  // Live streams you stopped: not recorded until you ask, or until the stream ends.
+  stopped: z.array(z.object({ id: z.string(), name: z.string(), viewers: z.number() })),
 });
 export type LiveNow = z.infer<typeof LiveNowSchema>;
 // Settings › Narrator (16a): whether Breeze TTS is installed, the candidate voices designed (1–4),

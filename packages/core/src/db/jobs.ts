@@ -1,12 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import {
-  CANCEL_STEP,
-  type Job,
-  JobSchema,
-  type Origin,
-  type Status,
-  type StepState,
-} from '@snipster/shared';
+import { type Job, JobSchema, type Origin, type Status, type StepState } from '@snipster/shared';
 
 type Row = Record<string, unknown>;
 
@@ -23,8 +16,8 @@ const toJob = (row: Row): Job =>
     origin: row.origin,
   });
 
-// `auto`: found by discovery (Phase 7); it runs only in the nightly window. `live` (15d): runs when
-// the PC is idle, before anything else.
+// `auto`: found by discovery (Phase 7); it runs only in the nightly window. `live` (15d): a live
+// cut, which runs before anything else.
 type NewJob = Pick<Job, 'id' | 'url' | 'sourceId'> & { readonly origin?: Origin };
 
 export function insertJob(db: DatabaseSync, job: NewJob): Job {
@@ -72,14 +65,16 @@ export function setStepState(db: DatabaseSync, id: string, step: string, state: 
 }
 
 // Retry from the app: queued again as a job you started, so a found stream runs now rather than
-// waiting for the next nightly window.
-// A cancelled job's cancel pseudo-step goes, or the Queue would still show it as cancelled. Freed
-// files are downloaded again, so the job no longer counts as freed.
+// waiting for the next nightly window. A live cut stays one: it keeps its place ahead of the queue,
+// and its Shorts still post as live ones.
+// Its old step states go (a cancelled job's cancel pseudo-step among them), or the Queue would show
+// the last run's phases while the new run starts. Freed files are downloaded again, so the job no
+// longer counts as freed.
 export function retryNow(db: DatabaseSync, id: string): void {
   db.prepare(
-    `UPDATE jobs SET status = 'pending', origin = 'manual', freed_at = NULL,
-       step_states = json_remove(step_states, '$.' || ?) WHERE id = ?`,
-  ).run(CANCEL_STEP, id);
+    `UPDATE jobs SET status = 'pending', freed_at = NULL, step_states = '{}',
+       origin = CASE origin WHEN 'live' THEN 'live' ELSE 'manual' END WHERE id = ?`,
+  ).run(id);
 }
 
 // Queue › Delete on a failed job: its decisions and posts go with it (ON DELETE CASCADE).
@@ -103,19 +98,15 @@ export function jobStyleVersions(db: DatabaseSync): Map<string, string | null> {
   );
 }
 
-// The queue: live cuts first (when `allowLive`: they go stale), then jobs you started, then (when
-// `allowAuto`) ones found automatically; oldest first.
-export function nextPendingJob(
-  db: DatabaseSync,
-  { allowAuto = true, allowLive = true } = {},
-): Job | null {
+// The queue: live cuts first (they go stale), then jobs you started, then (when `allowAuto`) ones
+// found automatically; oldest first.
+export function nextPendingJob(db: DatabaseSync, { allowAuto = true } = {}): Job | null {
   const row = db
     .prepare(
-      `SELECT * FROM jobs WHERE status = 'pending'
-         AND (origin = 'manual' OR (origin = 'auto' AND ?) OR (origin = 'live' AND ?))
+      `SELECT * FROM jobs WHERE status = 'pending' AND (origin <> 'auto' OR ?)
        ORDER BY origin <> 'live', origin = 'auto', created_at, rowid LIMIT 1`,
     )
-    .get(allowAuto ? 1 : 0, allowLive ? 1 : 0);
+    .get(allowAuto ? 1 : 0);
   return row ? toJob(row) : null;
 }
 

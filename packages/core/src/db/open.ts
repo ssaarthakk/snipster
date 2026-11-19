@@ -103,6 +103,10 @@ const MIGRATIONS: readonly string[] = [
      job_id TEXT,
      cut_start INTEGER
    );`,
+  // Retry used to turn a live cut into a job you started: it then credited its local file in the
+  // description and lost its place in the queue. Those jobs are live cuts again.
+  `UPDATE jobs SET origin = 'live'
+   WHERE id IN (SELECT job_id FROM live_moments WHERE job_id IS NOT NULL);`,
 ];
 
 function migrate(db: DatabaseSync): void {

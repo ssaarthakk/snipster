@@ -178,6 +178,15 @@ describe('reviewStep', () => {
     expect((await reviewed())?.error).toBe('dropped in review: drop reason');
   });
 
+  it('does keep a live cut’s Short the editor would drop, flagged for you', async () => {
+    const { run } = runner([answer('drop')]);
+    await reviewStep(stepContext(run), CAM, undefined, true).run(jobDir);
+    expect(await reviewed()).toMatchObject({
+      error: null,
+      flags: ['The editor would have dropped it: drop reason'],
+    });
+  });
+
   it('drops a Short that still needs a fix after the third round', async () => {
     const fixes = [intent(259), intent(264), intent(269)].map((i) => answer('fix', i));
     const { run } = runner(fixes);
@@ -237,6 +246,24 @@ describe('healHeld (Fix & recheck)', () => {
     expect(prompts[0]).toContain('A final check found this wrong:\nframing: avatar cut off at 3 s');
     expect(judge.verdict).toBe('post');
     expect(await judged()).toMatchObject({ error: null, healed: true, judge: { verdict: 'post' } });
+  });
+
+  it('does not send a Short held only for its moment back to the editor', async () => {
+    const flagged = { failures: [{ kind: 'moment', detail: 'Graded weak: no payoff' }] };
+    await writeJson(join(jobDir, 'shorts', 'judged.json'), {
+      shorts: [
+        {
+          nn: '01',
+          candidateId: 'c01',
+          error: null,
+          judge: { ...flagged, summary: 's', verdict: 'hold' },
+        },
+      ],
+    });
+    const { run, prompts } = runner([]);
+    const judge = await healHeld(stepContext(run), jobDir, '01', options);
+    expect(judge).toMatchObject({ verdict: 'hold', ...flagged });
+    expect(prompts).toHaveLength(0);
   });
 
   it('keeps the Short held, never dropped, when the editor can’t fix it', async () => {

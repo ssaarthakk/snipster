@@ -1,6 +1,6 @@
 import type { Job } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
-import { folderInUse, readyToFree } from './cleanup.ts';
+import { folderInUse, readyToFree, staleCuts } from './cleanup.ts';
 
 const DAY = 24 * 60 * 60_000;
 const finished = '2026-10-01T12:00:00.000Z';
@@ -34,6 +34,14 @@ describe('readyToFree', () => {
     expect(readyToFree(job({ status: 'running' }), [], new Set(), at(30))).toBe(false);
     expect(readyToFree(job({ status: 'failed' }), [], new Set(), at(30))).toBe(false);
     expect(readyToFree(job({ freedAt: finished }), [], new Set(), at(30))).toBe(false);
+  });
+});
+
+describe('staleCuts', () => {
+  it('does give the cut folders 7 days old or more, and no folder that is not a cut', () => {
+    const now = 30 * DAY;
+    const folders = [String(now - 8 * DAY), String(now - 7 * DAY), String(now - 6 * DAY), 'notes'];
+    expect(staleCuts(folders, now)).toEqual([String(now - 8 * DAY), String(now - 7 * DAY)]);
   });
 });
 

@@ -49,7 +49,7 @@ import { createSource, frame, removeSource, updateSource } from './api-sources.t
 import { getStats, learnNow, putActiveStyle } from './api-stats.ts';
 import { freeLeftovers, freePublished, getStorage } from './api-storage.ts';
 import { designVoices, getVoice, pickVoice } from './api-voice.ts';
-import { liveNow } from './live.ts';
+import { liveNow, recordStream, stopStream } from './live.ts';
 
 export type { ApiDeps, ApiRequest } from './api-http.ts';
 
@@ -103,6 +103,21 @@ const ROUTES: readonly [string, RegExp, Handler][] = [
   ['POST', /^\/storage\/leftovers\/free$/, freeLeftovers],
   ['GET', /^\/alerts$/, getAlerts],
   ['GET', /^\/live$/, () => ok(liveNow(Date.now()))],
+  // Queue › Live now: stop recording one stream, or record a stopped one again.
+  [
+    'POST',
+    /^\/live\/([^/]+)\/stop$/,
+    (_deps, _body, [id = '']) =>
+      stopStream(id) ? ok(null, 204) : error(404, 'that stream is not being recorded'),
+  ],
+  [
+    'POST',
+    /^\/live\/([^/]+)\/record$/,
+    (_deps, _body, [id = '']) => {
+      recordStream(id);
+      return ok(null, 204);
+    },
+  ],
   ['POST', /^\/alerts\/(\d+)\/dismiss$/, dismiss],
   ['GET', /^\/stats$/, getStats],
   ['POST', /^\/research$/, research],

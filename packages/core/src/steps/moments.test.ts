@@ -57,7 +57,7 @@ describe('discover → merge → rank', () => {
       discoverStep('story', ctx(run)),
       discoverStep('emotion', ctx(run)),
       discoverStep('shorts', ctx(run)),
-      mergeStep,
+      mergeStep(),
       rankStep(ctx(run)),
     ]);
     const merged = MergedSchema.parse(
@@ -81,7 +81,7 @@ describe('discover → merge → rank', () => {
       discoverStep('story', ctx(run)),
       discoverStep('emotion', ctx(run)),
       discoverStep('shorts', ctx(run)),
-      mergeStep,
+      mergeStep(),
       rankStep(ctx(run)),
     ]);
     expect(prompts.at(-1)).toContain('Sam (SPEAKER_00): s0');
@@ -144,13 +144,13 @@ describe('discovery settings', () => {
 
   it('asks Claude with the model the settings name', async () => {
     const { run, models } = fakeClaude([{ speakers: [], candidates: [] }]);
-    await discoverStep('emotion', ctx(run), null, sonnet).run(jobDir);
+    await discoverStep('emotion', ctx(run), null, { llm: sonnet }).run(jobDir);
     expect(models).toEqual(['sonnet']);
   });
 
   it('runs a pass again when its model changes', () => {
     const { run } = fakeClaude([]);
-    expect(discoverStep('emotion', ctx(run), null, sonnet).params).not.toEqual(
+    expect(discoverStep('emotion', ctx(run), null, { llm: sonnet }).params).not.toEqual(
       discoverStep('emotion', ctx(run)).params,
     );
   });

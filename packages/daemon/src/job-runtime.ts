@@ -12,6 +12,8 @@ import {
   kickVod,
   kickVodChat,
   kickVodClips,
+  type LiveCut,
+  liveMomentOf,
   localZone,
   pipelineSteps,
   RateLimitError,
@@ -33,13 +35,13 @@ import {
   type Source,
 } from '@snipster/shared';
 import { type Notify, raise, type WebDeps } from './alerts.ts';
-import { freeAllReady } from './cleanup.ts';
+import { dropLiveCuts, freeAllReady } from './cleanup.ts';
 import { compilationCandidates, queueCompilation } from './compilations.ts';
-import { idleMinutes } from './idle.ts';
 import { logSteps, throttle } from './job-log.ts';
 import { keepAwake } from './keep-awake.ts';
 import { learnCam } from './learn-cam.ts';
 import { liveOnly } from './live.ts';
+import { cutsRoot } from './live-cut.ts';
 import { recentOpeners } from './openers.ts';
 import { dataDir, jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
 import { createRunner } from './runner.ts';
@@ -105,6 +107,18 @@ const chatOfVod =
     }
   };
 
+// A live cut's spike (seconds into the cut) and streamer, for its pipeline; null for any other job.
+function liveCutOf(db: WebDeps['db'], jobId: string, source: Source): LiveCut | null {
+  const moment = liveMomentOf(db, jobId);
+  return moment
+    ? {
+        spikeS: (moment.at - moment.cutStart) / 1000,
+        ratio: moment.ratio,
+        channel: source.name,
+      }
+    : null;
+}
+
 // The job's pipeline, with each step's start, end and progress reported to the app. Its processes
 // stop when the job is cancelled.
 async function reportingSteps(job: Job, source: Source, { settings, signal }: Run, deps: WebDeps) {
@@ -125,6 +139,7 @@ async function reportingSteps(job: Job, source: Source, { settings, signal }: Ru
   const { profile: style, versionId } = await styleFor(db, source.niche);
   setJobStyleVersion(db, job.id, versionId);
   const steps = await pipelineSteps(job.url, ctx, {
+    live: liveCutOf(db, job.id, source),
     cam: source.cam,
     style,
     settings,
@@ -163,7 +178,8 @@ function jobChanged(notify: Notify, job: Job) {
   }
 }
 
-// Hourly: free what is ready, and queue the day's compilation (16e) once there is enough for one.
+// Hourly: free what is ready, delete the live cuts no longer needed, and queue the day's compilation
+// (16e) once there is enough for one.
 function startHousekeeping(db: Notify['db'], wake: () => void) {
   const cleanup = { db, jobsDir, jobFolder: jobIdFor };
   const failed = (what: string) => (error: unknown) => {
@@ -176,6 +192,7 @@ function startHousekeeping(db: Notify['db'], wake: () => void) {
   };
   setInterval(() => {
     freeAllReady(cleanup).catch(failed('cleanup'));
+    dropLiveCuts(cleanup, cutsRoot(), new Date()).catch(failed('live cuts'));
     compile().catch(failed('compilation'));
   }, CLEANUP_MS).unref();
 }
@@ -200,7 +217,6 @@ export function startJobs(notify: WebDeps, ready: () => boolean) {
       // A focus game live: found streams wait, so the PC and the network go to live clips.
       return !liveOnly(db) && inWindow(new Date(), windowStart, windowEnd, localZone());
     },
-    allowLive: () => idleMinutes() >= readSettings(db).live.idleMinutes,
     keepAwake,
   });
   // Runs queued jobs one after another until the queue is empty. While a job runs, runNext()

@@ -31,12 +31,35 @@ export function lastLiveMoment(db: DatabaseSync, sourceId: string): number | nul
   return row?.at === null || row?.at === undefined ? null : Number(row.at);
 }
 
-// Moments cut since `since` (epoch ms), across sources: the day's cap.
-export function liveCutsSince(db: DatabaseSync, since: number): number {
+// A source's cuts since `since` (epoch ms): the channel's cap for the day. A cut whose job failed
+// (or was deleted after failing) made no Short, so it doesn't count.
+export function liveCutsSince(db: DatabaseSync, sourceId: string, since: number): number {
   const row = db
-    .prepare('SELECT COUNT(*) AS n FROM live_moments WHERE job_id IS NOT NULL AND at >= ?')
-    .get(since);
+    .prepare(
+      `SELECT COUNT(*) AS n FROM live_moments m JOIN jobs j ON j.id = m.job_id
+       WHERE m.source_id = ? AND m.at >= ? AND j.status <> 'failed'`,
+    )
+    .get(sourceId, since);
   return Number(row?.n ?? 0);
+}
+
+// The moment a job was cut for, or null when the job is not a live cut. A job stays a live cut
+// whatever its origin became (Retry), since its file is one.
+export function liveMomentOf(
+  db: DatabaseSync,
+  jobId: string,
+): (LiveMoment & { readonly cutStart: number }) | null {
+  const row = db
+    .prepare('SELECT source_id, at, ratio, cut_start FROM live_moments WHERE job_id = ?')
+    .get(jobId);
+  return row
+    ? {
+        sourceId: String(row.source_id),
+        at: Number(row.at),
+        ratio: Number(row.ratio),
+        cutStart: Number(row.cut_start),
+      }
+    : null;
 }
 
 // When each live job's cut starts (epoch ms), for the poster's same-moment check.

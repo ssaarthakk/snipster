@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type Chat, NO_CHAT } from '@snipster/shared';
+import { type Chat, NO_CHAT, parseJson } from '@snipster/shared';
 import { z } from 'zod';
 import { runYtDlp, type YtDlpContext } from '../ytdlp.ts';
 
@@ -70,10 +70,11 @@ const LiveLineSchema = z.looseObject({
 const RendererSchema = z.looseObject({ timestampUsec: z.coerce.number() });
 
 // A live stream's chat line from yt-dlp (15c): each typed message's wall time (epoch ms). A line
-// without the expected shape counts nothing.
+// that is not JSON (cut off mid-write) or lacks the expected shape counts nothing: one bad line must
+// not stop that minute's watch of the stream.
 export function liveChatTimes(line: string): number[] {
-  const parsed = LiveLineSchema.safeParse(JSON.parse(line));
-  if (!parsed.success) {
+  const parsed = parseJson(line, LiveLineSchema);
+  if ('error' in parsed) {
     return [];
   }
   return parsed.data.replayChatItemAction.actions.flatMap((action) => {

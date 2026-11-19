@@ -15,7 +15,22 @@ describe('noShortsReason', () => {
     expect(noShortsReason(merged(), [])).toBe(
       'Claude found 69 moments, but none passed the checks: 66 had too many unclear words in the ' +
         'transcript, 3 needed context from earlier in the stream. Unclear words mostly mean noisy ' +
-        'audio or a wrongly detected language.',
+        'audio.',
+    );
+  });
+
+  it('does give the grades and the best moment’s reason when none was graded strong', () => {
+    const kept = { ...merged(), candidates: [{ id: 'c01' }] } as Merged;
+    const grade = (id: string, grade: 'maybe' | 'weak', reason: string) => ({
+      id,
+      grade,
+      kind: 'rp' as const,
+      reason,
+    });
+    const grades = [grade('c01', 'weak', 'No payoff.'), grade('c02', 'maybe', 'Cutscene talk.')];
+    expect(noShortsReason(kept, [], grades)).toBe(
+      'Claude graded no moment strong enough for a Short (1 maybe, 1 weak). The best one: ' +
+        'Cutscene talk.',
     );
   });
 

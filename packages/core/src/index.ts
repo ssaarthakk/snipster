@@ -34,6 +34,7 @@ export {
   lastLiveMoment,
   liveCutStarts,
   liveCutsSince,
+  liveMomentOf,
   setLiveCut,
 } from './db/live-moments.ts';
 export { openDb } from './db/open.ts';
@@ -125,6 +126,7 @@ export { statsWindow } from './learn/window.ts';
 export { runClaudeCli } from './llm/claude-cli.ts';
 export { readVideoIndex } from './media/video-index.ts';
 export { chatSpikes } from './moments/chat-spikes.ts';
+export type { LiveCut } from './moments/live-cut.ts';
 export { clock } from './moments/tagged-transcript.ts';
 export { breezeInstalled, type Comfy, localComfy } from './narration/comfy.ts';
 export { clipSteps, jobIdFor, pipelineSteps, referenceSteps } from './pipeline.ts';
@@ -142,6 +144,7 @@ export { resourcePath } from './resources.ts';
 export { BENCHMARK_FILE, benchmarkJudgeStep } from './steps/benchmark.ts';
 export { intentFile } from './steps/design.ts';
 export { refixShort, trimmedIntent } from './steps/edits.ts';
+export { probe } from './steps/fetch.ts';
 export { healHeld } from './steps/judge.ts';
 export type { Narrator } from './steps/narrate.ts';
 export { previewFile, previewsStep } from './steps/previews.ts';

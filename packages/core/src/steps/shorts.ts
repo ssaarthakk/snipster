@@ -222,17 +222,24 @@ export function renderStep(
       MUSIC_FILE,
     ],
     outputs: [SHORTS_LISTS.rendered],
-    run: async (jobDir) => {
-      const { shorts } = await readJson(join(jobDir, 'shorts', 'index.json'), ShortsSchema);
-      const render = await shortRenderer(ctx, jobDir, cam, director);
-      const rendered: Shorts['shorts'] = [];
-      for (const entry of shorts.filter((s) => s.error === null)) {
-        const intent = await readJson(join(jobDir, intentFile(entry.nn)), EdlIntentSchema);
-        await rm(join(jobDir, fixFile(entry.nn)), { force: true });
-        await rm(join(jobDir, framingFile(entry.nn)), { force: true });
-        rendered.push({ ...entry, ...(await render(entry.nn, intent)) });
-      }
-      await writeJson(join(jobDir, SHORTS_LISTS.rendered), { shorts: rendered });
-    },
+    run: async (jobDir) => renderDesigned(jobDir, await shortRenderer(ctx, jobDir, cam, director)),
   };
+}
+
+// Renders each designed Short. A moment Claude declined or could not design stays listed with its
+// reason (the Queue says why a job made no Shorts); every later step skips it.
+async function renderDesigned(jobDir: string, render: Awaited<ReturnType<typeof shortRenderer>>) {
+  const { shorts } = await readJson(join(jobDir, 'shorts', 'index.json'), ShortsSchema);
+  const rendered: Shorts['shorts'] = [];
+  for (const entry of shorts) {
+    if (entry.error !== null) {
+      rendered.push(entry);
+      continue;
+    }
+    const intent = await readJson(join(jobDir, intentFile(entry.nn)), EdlIntentSchema);
+    await rm(join(jobDir, fixFile(entry.nn)), { force: true });
+    await rm(join(jobDir, framingFile(entry.nn)), { force: true });
+    rendered.push({ ...entry, ...(await render(entry.nn, intent)) });
+  }
+  await writeJson(join(jobDir, SHORTS_LISTS.rendered), { shorts: rendered });
 }

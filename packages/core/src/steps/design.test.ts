@@ -4,7 +4,7 @@ import { EdlIntentSchema, type GRADES, type MOMENT_KINDS, ShortsSchema } from '@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeJson } from '../json-file.ts';
 import type { Row } from '../test-transcript.ts';
-import { designStep, designWindows, intentFile, pickDistinct } from './design.ts';
+import { designStep, designWindows, intentFile } from './design.ts';
 import { fakeClaude, jobWithAnalysis, stepContext, testProfile } from './test-job.ts';
 
 // The recorded design is a narrated single.
@@ -192,7 +192,7 @@ describe('designStep settings', () => {
 describe('designStep grades', () => {
   const designed = async (answers: unknown[]) => {
     const claude = fakeClaude(answers);
-    await designStep(stepContext(claude.run)).run(jobDir);
+    await designStep(stepContext(claude.run), AS_RECORDED).run(jobDir);
     return { ids: (await readShorts()).shorts.map((s) => s.candidateId), prompts: claude.prompts };
   };
 
@@ -216,6 +216,37 @@ describe('designStep grades', () => {
     const { prompts } = await designed([intent([{ from: 100, to: 114 }]), intent()]);
     expect(prompts[0]).toContain('Kind: rp (aim for 30–45 s)');
     expect(prompts[1]).toContain('Kind: chaos (aim for 12–30 s)');
+  });
+});
+
+describe('designStep for a live cut', () => {
+  const LIVE = { ...AS_RECORDED, live: { spikeS: 94, ratio: 6.2, channel: 'Kai Cenat' } };
+
+  it('does design the best-ranked moment, flagged with its grade, when none is strong', async () => {
+    await writeGrades(['c01', 'weak', 'talk'], ['c02', 'weak', 'rp']);
+    const { run } = fakeClaude([intent([{ from: 100, to: 114 }])]);
+    await designStep(stepContext(run), LIVE).run(jobDir);
+    expect((await readShorts()).shorts).toMatchObject([
+      { candidateId: 'c02', error: null, flags: ['Graded weak: weak rp'] },
+    ]);
+  });
+
+  it('does tell Claude what a live cut is, and that its Short is always made', async () => {
+    await writeGrades(['c02', 'strong', 'talk']);
+    const { run, prompts } = fakeClaude([intent([{ from: 100, to: 114 }])]);
+    await designStep(stepContext(run), LIVE).run(jobDir);
+    expect(prompts[0]).toContain('recorded from Kai Cenat’s live stream');
+    expect(prompts[0]).toContain('6.2 times faster than usual, about 1:34 into the cut');
+    expect(prompts[0]).toContain('`skip` must be null here');
+  });
+
+  it('does ask again when Claude declines the moment', async () => {
+    await writeGrades(['c02', 'maybe', 'talk']);
+    const declined = { ...intent([{ from: 100, to: 114 }]), skip: 'Only reads a menu aloud.' };
+    const { run, prompts } = fakeClaude([declined, intent([{ from: 100, to: 114 }])]);
+    await designStep(stepContext(run), LIVE).run(jobDir);
+    expect(prompts[1]).toContain('set skip to null');
+    expect((await readShorts()).shorts[0]?.error).toBeNull();
   });
 });
 
@@ -249,20 +280,5 @@ describe('designStep with a niche style profile', () => {
     const params = (notes: string) =>
       designStep(stepContext(fakeClaude([]).run), { style: testProfile(notes) }).params;
     expect(params('Short and loud.')).not.toEqual(params('Long stories.'));
-  });
-});
-
-describe('pickDistinct', () => {
-  it('skips a moment within 3 minutes of a better-ranked one', () => {
-    const at = (id: string, start: number) => merged(id, start / 10, start / 10 + 2);
-    const ranked = [at('a', 1000), at('b', 1100), at('c', 1400), at('d', 2000)];
-    expect(pickDistinct(ranked, 3, 7200).map((c) => c.id)).toEqual(['a', 'c', 'd']);
-  });
-
-  it('uses a smaller gap in a short video', () => {
-    const at = (id: string, start: number) => merged(id, start / 10, start / 10 + 2);
-    // A 20 minute video: the gap is 120 s, so a moment 120 s after the previous one ends counts.
-    const ranked = [at('a', 0), at('b', 150), at('c', 300)];
-    expect(pickDistinct(ranked, 3, 1200).map((c) => c.id)).toEqual(['a', 'b', 'c']);
   });
 });

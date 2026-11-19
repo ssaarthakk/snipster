@@ -95,9 +95,20 @@ export async function askJudge(
   return judgementOf(scores);
 }
 
+// The judge's failures, then the checks the moment failed earlier (merge, grade, review): each one
+// holds the Short, so you decide instead of it being dropped or posted unseen.
+const withFlags = (judge: Judgement, flags: readonly string[] = []): Judgement =>
+  judgementOf({
+    ...judge,
+    failures: [...judge.failures, ...flags.map((detail) => ({ kind: 'moment' as const, detail }))],
+  });
+
+// What the editor can fix: the judge's own failures. A `moment` flag is about the moment picked.
+const fixable = (judge: Judgement) => judge.failures.filter((f) => f.kind !== 'moment');
+
 async function judgeShort(ctx: WorkerContext, jobDir: string, source: Source, entry: ShortEntry) {
   const intent = await finalIntent(jobDir, entry.nn);
-  return askJudge(
+  const judge = await askJudge(
     ctx,
     {
       video: source.metadata.title,
@@ -112,6 +123,7 @@ async function judgeShort(ctx: WorkerContext, jobDir: string, source: Source, en
     },
     source.llm,
   );
+  return withFlags(judge, entry.flags);
 }
 
 // The editor that heals held Shorts: the channel's cam box and the review's model.
@@ -122,20 +134,23 @@ type Judged = { readonly entry: ShortEntry; readonly judge: Judgement };
 const UNJUDGED: Judgement = { failures: [], summary: '', verdict: 'hold' };
 
 const failureText = (judge: Judgement) =>
-  judge.failures.map((f) => `${f.kind}: ${f.detail}`).join('\n');
+  fixable(judge)
+    .map((f) => `${f.kind}: ${f.detail}`)
+    .join('\n');
 
 // A Short held for failures goes back to the editor once; if it was rendered anew, it is judged
 // again (`healed` when that passes). It stays as it was when the editor changed nothing.
 async function healer(ctx: WorkerContext, jobDir: string, source: Source, heal: Heal) {
   const review = await reviewer(ctx, jobDir, heal.cam, heal.llm);
   return async (held: Judged): Promise<Judged> => {
-    const redone = await review(held.entry, failureText(held.judge));
+    const redone = await review(held.entry, { feedback: failureText(held.judge) });
     // One round: the editor passed it as it was, so there is nothing new to judge.
     if ((redone.review?.rounds ?? 1) === 1 || redone.error !== null) {
       return held;
     }
     const judge = await judgeShort(ctx, jobDir, source, redone);
-    return { entry: { ...redone, healed: judge.verdict === 'post' }, judge };
+    // Healed: the editor fixed all the judge found (the moment's own flags may still hold it).
+    return { entry: { ...redone, healed: fixable(judge).length === 0 }, judge };
   };
 }
 
@@ -186,7 +201,7 @@ export function judgeStep(ctx: WorkerContext, options: JudgeOptions): Step {
           continue;
         }
         const first = { entry, judge: await judgeShort(ctx, jobDir, source, entry) };
-        const held = first.judge.verdict === 'hold' && healShort;
+        const held = fixable(first.judge).length > 0 && healShort;
         judged.push(held ? await healShort(first) : first);
       }
       await writeJudged(jobDir, judged, maxPosts);
@@ -207,7 +222,7 @@ export async function healHeld(
   const judged: Judged[] = [];
   for (const entry of shorts) {
     const judge = entry.judge ?? UNJUDGED;
-    const held = entry.nn === nn && entry.error === null && judge.failures.length > 0;
+    const held = entry.nn === nn && entry.error === null && fixable(judge).length > 0;
     judged.push(held ? await heal({ entry, judge }) : { entry, judge });
   }
   await writeJudged(jobDir, judged, options.maxPosts);

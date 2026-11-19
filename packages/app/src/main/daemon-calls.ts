@@ -101,7 +101,15 @@ function youtubeCalls(call: Call): YoutubeCalls {
 
 type ClipCalls = Pick<
   DaemonCalls,
-  'clips' | 'decide' | 'healClip' | 'liveNow' | 'pickHook' | 'research' | 'trimClip'
+  | 'clips'
+  | 'decide'
+  | 'healClip'
+  | 'liveNow'
+  | 'pickHook'
+  | 'recordStream'
+  | 'research'
+  | 'stopStream'
+  | 'trimClip'
 >;
 
 // Review: the finished Shorts, your decisions and edits; and Shorts research.
@@ -118,6 +126,12 @@ function clipCalls(call: Call): ClipCalls {
       await call('POST', `/clips/${jobId}/${nn}/hook`, { hookText });
     },
     liveNow: async () => LiveNowSchema.parse(await call('GET', '/live')),
+    stopStream: async (sourceId) => {
+      await call('POST', `/live/${encodeURIComponent(sourceId)}/stop`);
+    },
+    recordStream: async (sourceId) => {
+      await call('POST', `/live/${encodeURIComponent(sourceId)}/record`);
+    },
     research: async (query) =>
       ResearchResponseSchema.parse(await call('POST', '/research', query)).shorts,
     trimClip: async (jobId, nn, edit) => {

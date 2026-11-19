@@ -13,6 +13,7 @@ import {
 import { compilationSteps, isCompilation } from './compilation/steps.ts';
 import type { Step } from './jobs/manifest.ts';
 import type { VideoMode } from './media/video-index.ts';
+import type { LiveCut } from './moments/live-cut.ts';
 import {
   audioEventsStep,
   diarizeStep,
@@ -69,6 +70,8 @@ type PipelineOptions = {
   readonly candidates?: readonly CompCandidate[];
   // The channel's latest narration openers, for the design prompt (16h).
   readonly openers?: readonly string[];
+  // The job is a live cut (moments/live-cut.ts): its best moment always becomes a Short.
+  readonly live?: LiveCut | null;
 };
 
 // A link (Phase 9): the audio first, the Shorts designed from it, then only the video they can use.
@@ -87,12 +90,20 @@ export async function pipelineSteps(
     music = null,
     candidates = [],
     openers = [],
+    live = null,
   }: PipelineOptions = {},
 ): Promise<Step[]> {
   if (isCompilation(source)) {
     return compilationSteps(ctx, { candidates, llm: settings.models.design, narrator, music });
   }
   const mode: VideoMode = full || !isUrl(source) ? 'full' : 'sections';
+  const design = {
+    style,
+    llm: settings.models.design,
+    top: settings.shortsPerVideo,
+    openers,
+    live,
+  };
   return [
     mode === 'full' ? await fetchStep(source, ctx) : fetchAudioStep(source, ctx),
     audioStep(ctx, mode),
@@ -101,27 +112,44 @@ export async function pipelineSteps(
     transcriptStep,
     audioEventsStep(ctx),
     clipsStep(source, clipsOfVod),
-    chatStep(source, chatOfVod),
+    chatStep(source, chatOfVod, live),
     signalsStep(ctx, mode),
-    metadataStep(source, ctx),
-    ...LENSES.map((lens) => discoverStep(lens, ctx, style, settings.models.discover)),
-    mergeStep,
+    metadataStep(source, ctx, live?.channel),
+    ...LENSES.map((lens) =>
+      discoverStep(lens, ctx, style, { llm: settings.models.discover, live }),
+    ),
+    mergeStep(live),
     rankStep(ctx, settings.models.rank),
     // The rank model: grading is the same kind of judgment, so it has no setting of its own.
-    gradeStep(ctx, settings.models.rank),
-    designStep(ctx, { style, llm: settings.models.design, top: settings.shortsPerVideo, openers }),
+    gradeStep(ctx, settings.models.rank, live),
+    designStep(ctx, design),
     narrateStep(ctx, narrator),
     musicStep(ctx, music),
     ...(mode === 'sections' ? [fetchVideoStep(source, ctx)] : []),
     shotsStep(ctx, mode),
     facesStep(ctx, mode),
     speakersStep,
-    renderStep(ctx, cam, mode, settings.models.review),
-    reviewStep(ctx, cam, settings.models.review),
+    ...finishSteps(ctx, { cam, settings, mode, isLive: live !== null }),
+  ];
+}
+
+type Finish = {
+  readonly cam: CamBox | null;
+  readonly settings: Settings;
+  readonly mode: VideoMode;
+  readonly isLive: boolean;
+};
+
+// S9–S11: the render, then the checks before posting. A live cut's Short is never dropped in review.
+function finishSteps(ctx: WorkerContext, { cam, settings, mode, isLive }: Finish): Step[] {
+  const review = settings.models.review;
+  return [
+    renderStep(ctx, cam, mode, review),
+    reviewStep(ctx, cam, review, isLive),
     judgeStep(ctx, {
       llm: settings.models.judge,
       maxPosts: settings.postsPerVideo,
-      heal: { cam, llm: settings.models.review },
+      heal: { cam, llm: review },
     }),
   ];
 }

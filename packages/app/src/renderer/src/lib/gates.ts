@@ -2,7 +2,7 @@
 // ones it held that the editor fixed, and the ones it held that you approved anyway (all of them,
 // and by what it flagged). Only final stats
 // count; a group needs MIN_SHORTS of them before its average says anything.
-import { FAILURES, type StatsRow } from '@snipster/shared';
+import { HOLD_KINDS, type StatsRow } from '@snipster/shared';
 
 export const MIN_SHORTS = 10;
 
@@ -50,7 +50,7 @@ export function gateGroups(rows: readonly StatsRow[]): GateGroup[] {
       rows.filter((r) => r.gate === 'extra'),
     ),
     group('held', 'Held, you approved', held),
-    ...FAILURES.map((kind) =>
+    ...HOLD_KINDS.map((kind) =>
       group(
         kind,
         `Held for ${kind}`,

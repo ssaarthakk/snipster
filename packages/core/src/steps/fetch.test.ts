@@ -6,11 +6,13 @@ import type { Runner, RunResult } from '../proc.ts';
 import { encodeArgs, fetchStep, parseDownloadProgress, parseProbe } from './fetch.ts';
 
 // ffprobe output recorded from synthetic clips (ffmpeg 8.1.2): CFR, and the same clip made VFR.
-const probe = (avg: string) =>
+// `channels`: 0 is what a recording reports when its audio stream is declared but holds no sound
+// (a live recording whose audio input died).
+const probe = (avg: string, channels = 2) =>
   JSON.stringify({
     streams: [
       { codec_type: 'video', width: 1280, height: 720, r_frame_rate: '30/1', avg_frame_rate: avg },
-      { codec_type: 'audio', r_frame_rate: '0/0', avg_frame_rate: '0/0' },
+      { codec_type: 'audio', channels, r_frame_rate: '0/0', avg_frame_rate: '0/0' },
     ],
     format: { duration: '30.728000' },
   });
@@ -65,6 +67,16 @@ describe('parseProbe', () => {
 
   it('detects a variable frame rate source', () => {
     expect(parseProbe(probe('27630/1279')).reencodeReason).toBe('variable frame rate');
+  });
+
+  it('does refuse a source whose audio stream holds no sound', () => {
+    expect(() => parseProbe(probe('30/1', 0))).toThrow('The source has no audio track');
+  });
+
+  it('does refuse a source with no audio stream at all', () => {
+    const silent = JSON.parse(probe('30/1'));
+    silent.streams.pop();
+    expect(() => parseProbe(JSON.stringify(silent))).toThrow('The source has no audio track');
   });
 
   it('re-encodes a rotated phone video so frames are stored upright', () => {

@@ -28,8 +28,11 @@ export function scoreBenchmark(results: readonly BenchmarkResult[]): BenchmarkSc
     title: 0,
     context: 0,
   };
-  for (const failure of results.flatMap((r) => r.judgement.failures)) {
-    failures[failure.kind] += 1;
+  for (const { kind } of results.flatMap((r) => r.judgement.failures)) {
+    // A reference Short is judged alone, so it never carries a `moment` flag.
+    if (kind !== 'moment') {
+      failures[kind] += 1;
+    }
   }
   return {
     judged: { hit: count('hit', () => true), flop: count('flop', () => true) },

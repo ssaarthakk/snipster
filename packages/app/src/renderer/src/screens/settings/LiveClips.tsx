@@ -1,12 +1,12 @@
 // Settings › Automation › Live clips (15c/15d): focus streams that are live are watched; a chat
-// spike is cut and posted at once once the PC has been idle a few minutes.
+// spike is cut and made into a Short at once, ahead of every other job.
 import type { LiveSettings } from '@snipster/shared';
 import { Stepper, Toggle } from '../../components/controls.tsx';
 import { Row } from './parts.tsx';
 
 type Props = { readonly live: LiveSettings; readonly set: (live: LiveSettings) => void };
 
-// What this PC can take: recordings at once (download speed) and when live Shorts render.
+// What this PC can take: recordings at once (download speed), and found streams beside live ones.
 function LivePc({ live, set }: Props) {
   return (
     <>
@@ -30,18 +30,6 @@ function LivePc({ live, set }: Props) {
           max={8}
           label="streams recorded"
           onChange={(record) => set({ ...live, record })}
-        />
-      </Row>
-      <Row
-        label="Idle minutes before cutting"
-        hint="Live Shorts render once the PC has had no input this long."
-      >
-        <Stepper
-          value={live.idleMinutes}
-          min={0}
-          max={60}
-          label="idle minutes"
-          onChange={(idleMinutes) => set({ ...live, idleMinutes })}
         />
       </Row>
     </>

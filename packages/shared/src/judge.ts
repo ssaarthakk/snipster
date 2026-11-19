@@ -23,7 +23,16 @@ export const ReviewNoteSchema = z.object({
   issues: z.array(z.string()),
 });
 
-export const JudgementSchema = JudgeAnswerSchema.extend({ verdict: z.enum(VERDICTS) });
+// Why a Short is held: the judge's failures, or `moment` — a check its moment failed earlier (merge,
+// grade, review) that code kept as a flag instead of dropping it. Claude never answers `moment`.
+export const HOLD_KINDS = [...FAILURES, 'moment'] as const;
+export type HoldKind = (typeof HOLD_KINDS)[number];
+
+export const JudgementSchema = z.object({
+  failures: z.array(z.object({ kind: z.enum(HOLD_KINDS), detail: z.string() })),
+  summary: z.string(),
+  verdict: z.enum(VERDICTS),
+});
 export type Judgement = z.infer<typeof JudgementSchema>;
 
 // Where the gate leaves a Short: cleared (posts on its own), extra (cleared, but past the video's

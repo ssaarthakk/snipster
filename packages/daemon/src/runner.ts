@@ -18,7 +18,8 @@ import { CANCEL_STEP, type Job, type Settings, type Source, type Status } from '
 
 // After a Claude usage limit, a job waits this long before it is tried again (product-plan §11).
 const QUOTA_RETRY_MS = 30 * 60_000;
-// Why a running job was stopped when it makes way for one you started now (not a cancel).
+// Why a running job was stopped when it makes way for one you started now, or for a live cut (not a
+// cancel).
 const STEP_ASIDE = 'step-aside';
 
 export type RunnerDeps = {
@@ -37,8 +38,6 @@ export type RunnerDeps = {
   readonly schedule: (fn: () => void, ms: number) => void;
   // Whether jobs found automatically may run now (the nightly window, Phase 7).
   readonly allowAuto: () => boolean;
-  // Whether live cuts may run now (15d: the PC has been idle long enough).
-  readonly allowLive: () => boolean;
   // Keeps Windows from sleeping while a job runs; returns the function that lets it sleep again.
   readonly keepAwake: () => () => void;
 };
@@ -129,12 +128,24 @@ function createPicker(deps: RunnerDeps) {
       first = null;
       return picked?.status === 'pending'
         ? picked
-        : nextPendingJob(deps.db, { allowAuto: deps.allowAuto(), allowLive: deps.allowLive() });
+        : nextPendingJob(deps.db, { allowAuto: deps.allowAuto() });
     },
     pick(id: string) {
       first = id;
     },
   };
+}
+
+// The runner itself broke mid-job (the notifier, the database): the row must not stay running, or
+// the Queue would show it running until a restart and its channel's live cuts would wait on it.
+function failStuck(deps: RunnerDeps, id: string, error: unknown) {
+  if (getJob(deps.db, id).status !== 'running') {
+    return;
+  }
+  const reason = error instanceof Error ? error.message : String(error);
+  const updatedAt = new Date().toISOString();
+  setStepState(deps.db, id, 'runner', { status: 'failed', error: reason, updatedAt });
+  setJobStatus(deps.db, id, 'failed');
 }
 
 // A queued or waiting job fails as cancelled at once. Failed and done jobs are left alone.
@@ -145,8 +156,22 @@ function cancelWaiting(deps: RunnerDeps, id: string) {
   }
 }
 
+type Running = {
+  readonly id: string;
+  // A live cut, or a job you started now: neither makes way for a live cut.
+  readonly held: boolean;
+  readonly controller: AbortController;
+};
+
+// A live cut goes stale, so a running job of another kind makes way for one (as for Start now) and
+// resumes after it.
+const liveWaits = (deps: RunnerDeps, running: Running) =>
+  !running.held && nextPendingJob(deps.db, { allowAuto: false })?.origin === 'live';
+
 export function createRunner(deps: RunnerDeps) {
-  let running: { readonly id: string; readonly controller: AbortController } | null = null;
+  let running: Running | null = null;
+  // Start now's pick, until it runs: your own choice is not stopped for a live cut.
+  let started: string | null = null;
   const picker = createPicker(deps);
   return {
     // After a restart: jobs left running or waiting for quota go back in the queue.
@@ -154,17 +179,25 @@ export function createRunner(deps: RunnerDeps) {
       requeueStoppedJobs(deps.db);
     },
 
-    // Runs the next pending job to its end; null when the queue is empty or a job is running.
+    // Runs the next pending job to its end; null when the queue is empty or a job is running
+    // (which a waiting live cut stops first).
     async runNext(): Promise<Job | null> {
+      if (running && liveWaits(deps, running)) {
+        running.controller.abort(STEP_ASIDE);
+      }
       const job = running ? null : picker.next();
       if (!job) {
         return null;
       }
       const controller = new AbortController();
-      running = { id: job.id, controller };
+      running = { id: job.id, held: job.origin === 'live' || job.id === started, controller };
+      started = null;
       const sleepAgain = deps.keepAwake();
       try {
         await runQueuedJob(deps, job, controller.signal);
+      } catch (error) {
+        failStuck(deps, job.id, error);
+        throw error;
       } finally {
         sleepAgain();
         running = null;
@@ -180,6 +213,7 @@ export function createRunner(deps: RunnerDeps) {
       }
       retryNow(deps.db, id);
       picker.pick(id);
+      started = id;
       running?.controller.abort(STEP_ASIDE);
     },
 

@@ -63,6 +63,25 @@ describe('judgeStep', () => {
     expect(judged.map((s) => s.judge?.verdict ?? null)).toEqual(['post', 'hold', null]);
   });
 
+  it('does hold a Short the judge cleared when its moment carries a flag', async () => {
+    const reviewed = join(jobDir, 'shorts', 'reviewed.json');
+    const { shorts } = ShortsSchema.parse(JSON.parse(await readFile(reviewed, 'utf8')));
+    const [first, ...rest] = shorts;
+    await writeJson(reviewed, {
+      shorts: [{ ...first, flags: ['Graded weak: no payoff'] }, ...rest],
+    });
+    const { run, prompts } = fakeClaude([answer(true), answer(true)]);
+    await judgeStep(stepContext(run), OPTIONS).run(jobDir);
+    const text = await readFile(join(jobDir, 'shorts', 'judged.json'), 'utf8');
+    const [held, cleared] = ShortsSchema.parse(JSON.parse(text)).shorts;
+    expect(held?.judge).toMatchObject({
+      verdict: 'hold',
+      failures: [{ kind: 'moment', detail: 'Graded weak: no payoff' }],
+    });
+    expect(cleared?.judge?.verdict).toBe('post');
+    expect(prompts).toHaveLength(2);
+  });
+
   it('posts at most as many Shorts per video as the settings allow', async () => {
     const { run } = fakeClaude([answer(true), answer(true)]);
     await judgeStep(stepContext(run), { llm: OPUS, maxPosts: 1, heal: null }).run(jobDir);

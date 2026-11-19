@@ -13,10 +13,11 @@ import { finishedAt } from '../../lib/home.ts';
 import { formatBytes } from '../../lib/text.ts';
 import { useJobLog } from '../../lib/use-job-log.ts';
 import { fetches, useLiveLoad } from '../../lib/use-live.ts';
-import { loaded, updateSettings, useLoad } from '../../lib/use-load.ts';
+import { loaded, useLoad } from '../../lib/use-load.ts';
 import { DriveLinks } from './DriveLinks.tsx';
 import { JobCard } from './JobCard.tsx';
 import { LiveNow } from './LiveNow.tsx';
+import { PauseClipping, PauseLive } from './PauseButtons.tsx';
 
 // Each running job's latest step progress, from the daemon's live events.
 function useLiveProgress() {
@@ -238,40 +239,26 @@ const subtitle = (jobs: readonly Job[]) => {
   return `${count('running')} running, ${count('waiting_for_quota')} waiting, ${count('pending')} queued`;
 };
 
-// Pause or resume clipping (saved at once). A running job goes back in the queue and resumes from
-// its finished steps.
-function PauseClipping({ paused }: { readonly paused: boolean }) {
-  const run = useRun();
-  const set = (pause: boolean) =>
-    run(
-      () => updateSettings((s) => ({ ...s, clippingPaused: pause })),
-      pause ? 'Clipping paused' : 'Clipping resumed',
-      'settings',
-    );
-  return (
-    <Button
-      icon={paused ? 'play' : 'pause'}
-      variant={paused ? 'primary' : 'secondary'}
-      onClick={() => void set(!paused)}
-    >
-      {paused ? 'Resume clipping' : 'Pause clipping'}
-    </Button>
-  );
-}
-
 export function Queue({ onClip }: { readonly onClip: () => void }) {
   const { load, reload } = useLiveLoad(fetches.jobs, 'jobs');
   const jobs = loaded(load);
-  const paused = loaded(useLiveLoad(fetches.settings, 'settings').load)?.clippingPaused;
+  const settings = loaded(useLiveLoad(fetches.settings, 'settings').load);
+  const paused = settings?.clippingPaused;
   return (
     <Page
       title="Queue"
       subtitle={
-        [paused && 'Clipping paused', jobs && subtitle(jobs)].filter(Boolean).join(' · ') ||
-        undefined
+        [
+          paused && 'Clipping paused',
+          settings?.live.enabled === false && 'Live clips paused',
+          jobs && subtitle(jobs),
+        ]
+          .filter(Boolean)
+          .join(' · ') || undefined
       }
       actions={
         <>
+          {settings && <PauseLive on={settings.live.enabled} />}
           {paused !== undefined && <PauseClipping paused={paused} />}
           <Button icon="scissors" onClick={onClip}>
             Clip a stream

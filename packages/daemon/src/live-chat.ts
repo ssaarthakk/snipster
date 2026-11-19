@@ -1,7 +1,7 @@
 // Live chat, counted per wall second (15c). No logins: Twitch's anonymous IRC (Node's built-in
 // WebSocket), Kick's chat history API polled, and YouTube's chat through yt-dlp, which follows a
 // live stream's chat into a file as it comes.
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type Http, kickLatestChat, liveChatTimes, runProcess } from '@snipster/core';
@@ -81,8 +81,16 @@ export function kickChat(http: Http, channelId: number, onMessage: OnMessage): R
   };
 }
 
+const CHAT_FILES = ['chat.live_chat.json.part', 'chat.live_chat.json'];
+
 // yt-dlp writes the chat to `chat.live_chat.json(.part)`; each tick reads what it added since.
+// A reader starts from an empty folder: the last one's file would be read again from its start, and
+// every message in it counted twice.
 export function youtubeChat(ytDlp: string, url: string, dir: string, onMessage: OnMessage) {
+  for (const name of CHAT_FILES) {
+    // The last reader's yt-dlp, just stopped, can hold its file a moment longer (Windows).
+    rmSync(join(dir, name), { force: true, maxRetries: 3, retryDelay: 100 });
+  }
   const controller = new AbortController();
   let alive = true;
   const args = [
@@ -100,9 +108,7 @@ export function youtubeChat(ytDlp: string, url: string, dir: string, onMessage: 
     });
   let offset = 0;
   const read = async () => {
-    const file = [join(dir, 'chat.live_chat.json.part'), join(dir, 'chat.live_chat.json')].find(
-      existsSync,
-    );
+    const file = CHAT_FILES.map((name) => join(dir, name)).find(existsSync);
     if (!file) {
       return;
     }

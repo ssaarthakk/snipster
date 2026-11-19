@@ -2,15 +2,16 @@
 import { CHAT_BASE_S, CHAT_LAG_S, CHAT_SPIKE, type Chat, type Span } from '@snipster/shared';
 import { median } from '../analysis/mean.ts';
 
-const WINDOW_S = 10;
+// Chat is summed over windows this long; a spike is one window (or a run of them).
+export const CHAT_WINDOW_S = 10;
 // A few messages in a quiet chat are not a reaction.
 const MIN_PER_S = 1;
 
 export type ChatSpike = { readonly atS: number; readonly ratio: number };
 
 function windowSums(rate: readonly number[]): number[] {
-  return Array.from({ length: Math.ceil(rate.length / WINDOW_S) }, (_, i) =>
-    rate.slice(i * WINDOW_S, (i + 1) * WINDOW_S).reduce((sum, n) => sum + n, 0),
+  return Array.from({ length: Math.ceil(rate.length / CHAT_WINDOW_S) }, (_, i) =>
+    rate.slice(i * CHAT_WINDOW_S, (i + 1) * CHAT_WINDOW_S).reduce((sum, n) => sum + n, 0),
   );
 }
 
@@ -18,11 +19,11 @@ function windowSums(rate: readonly number[]): number[] {
 // `spike`: how many times faster than usual (live sets its own, Settings › Live clips).
 export function chatSpikes({ rate }: Chat, spike = CHAT_SPIKE): ChatSpike[] {
   const sums = windowSums(rate);
-  const half = Math.round(CHAT_BASE_S / WINDOW_S / 2);
+  const half = Math.round(CHAT_BASE_S / CHAT_WINDOW_S / 2);
   const ratios = sums.map((sum, i) => {
     // At least one message per window, so a silent chat's baseline is not 0.
     const base = Math.max(median(sums.slice(Math.max(0, i - half), i + half + 1)), 1);
-    return sum >= MIN_PER_S * WINDOW_S ? sum / base : 0;
+    return sum >= MIN_PER_S * CHAT_WINDOW_S ? sum / base : 0;
   });
   const spikes: ChatSpike[] = [];
   ratios.forEach((ratio, i) => {
@@ -34,7 +35,7 @@ export function chatSpikes({ rate }: Chat, spike = CHAT_SPIKE): ChatSpike[] {
     if (last && (ratios[i - 1] ?? 0) >= spike) {
       spikes[spikes.length - 1] = { atS: last.atS, ratio: Math.max(last.ratio, ratio) };
     } else {
-      spikes.push({ atS: i * WINDOW_S, ratio });
+      spikes.push({ atS: i * CHAT_WINDOW_S, ratio });
     }
   });
   return spikes;

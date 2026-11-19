@@ -51,7 +51,11 @@ const probed = (vfr: boolean, cutShort: boolean) => {
     ? { r_frame_rate: '30/1', avg_frame_rate: '25/1' }
     : { r_frame_rate: '60/1', avg_frame_rate: '60/1' };
   const duration = cutShort ? '120.0' : '300.4';
-  return done(JSON.stringify({ streams: [{ ...video, ...rates }], format: { duration } }));
+  const streams = [
+    { ...video, ...rates },
+    { codec_type: 'audio', channels: 2 },
+  ];
+  return done(JSON.stringify({ streams, format: { duration } }));
 };
 
 // yt-dlp, ffprobe and ffmpeg (the process boundary), simulating one stream.

@@ -23,6 +23,9 @@ const STATS_EVERY_MS = 6 * 60 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 const LIVE_EVERY_MS = 60_000;
 
+// daemon.log is read after a bad night: each line says when it was written.
+const stamped = (line: string) => `${new Date().toISOString()} ${line}\n`;
+
 function runEvery(name: string, ms: number, tick: () => Promise<void>): void {
   let running = false;
   const run = async () => {
@@ -33,8 +36,9 @@ function runEvery(name: string, ms: number, tick: () => Promise<void>): void {
     try {
       await tick();
     } catch (error) {
-      process.stderr.write(`${name}: ${error instanceof Error ? error.stack : String(error)}
-`);
+      process.stderr.write(
+        stamped(`${name}: ${error instanceof Error ? error.stack : String(error)}`),
+      );
     } finally {
       running = false;
     }
@@ -73,18 +77,16 @@ export function startLoops(base: WebDeps, wake: () => void, learn: () => Promise
     }
   });
   runEvery('disk', DISK_EVERY_MS, () => diskTick(base, dataDir()));
-  // 15c/15d: live focus streams are watched every minute (it also refreshes the idle time).
+  // 15c/15d: live focus streams are watched every minute.
   const ytDlpContext = {
     run: runProcess,
     ytDlp,
-    log: (m: string) =>
-      process.stdout.write(`${m}
-`),
+    log: (m: string) => process.stdout.write(stamped(m)),
   };
   runEvery('live', LIVE_EVERY_MS, () => liveTick({ ...base, wake, ytDlp: ytDlpContext }));
   // yt-dlp updates itself from GitHub at start and every day, so a YouTube change is usually fixed
   // before the night's downloads (a failed download also updates it).
-  const log = (message: string) => process.stdout.write(`${message}\n`);
+  const log = (message: string) => process.stdout.write(stamped(message));
   runEvery('yt-dlp', DAY_MS, () => updateYtDlp({ run: runProcess, ytDlp, log }));
   // Analytics numbers change once a day; a few looks a day catch them soon after they land.
   runEvery('stats', STATS_EVERY_MS, async () => {

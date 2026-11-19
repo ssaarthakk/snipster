@@ -20,9 +20,9 @@ import {
 } from '@snipster/core';
 import {
   EdlIntentSchema,
-  type Failure,
   type Gate,
   gateOf,
+  type HoldKind,
   type Job,
   type Label,
   type Post,
@@ -47,7 +47,7 @@ export function finalPosts(db: DatabaseSync, niche: string): Finished[] {
 
 type PostGate = {
   readonly gate: Gate | null;
-  readonly heldFor: Failure[];
+  readonly heldFor: HoldKind[];
   readonly healed: boolean;
 };
 const noGate: PostGate = { gate: null, heldFor: [], healed: false };

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fixture } from '../fake-http.ts';
 import type { Runner } from '../proc.ts';
 import { stepContext } from '../steps/test-job.ts';
-import { youtubeVodChat } from './youtube-chat.ts';
+import { liveChatTimes, youtubeVodChat } from './youtube-chat.ts';
 
 const VOD = 'https://www.youtube.com/watch?v=SfcOKSyA_B4';
 
@@ -39,5 +39,26 @@ describe('youtubeVodChat', () => {
     const { run, dirs } = ytDlp(null);
     expect(await youtubeVodChat(stepContext(run), VOD)).toEqual({ rate: [] });
     expect(dirs.some(existsSync)).toBe(false);
+  });
+});
+
+describe('liveChatTimes', () => {
+  // One typed message, as yt-dlp writes a live stream's chat (its time in microseconds).
+  const typed = (timestampUsec: string) =>
+    JSON.stringify({
+      replayChatItemAction: {
+        actions: [
+          { addChatItemAction: { item: { liveChatTextMessageRenderer: { timestampUsec } } } },
+        ],
+      },
+    });
+
+  it('does give each typed message’s wall time in ms', () => {
+    expect(liveChatTimes(typed('1795032986000000'))).toEqual([1795032986000]);
+  });
+
+  it('does count nothing for a line that is not JSON, or has another shape', () => {
+    expect(liveChatTimes('{"replayChatItemAction": {"actions": [')).toEqual([]);
+    expect(liveChatTimes('{"other": true}')).toEqual([]);
   });
 });

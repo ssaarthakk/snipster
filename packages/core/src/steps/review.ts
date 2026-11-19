@@ -109,8 +109,20 @@ async function rerender(render: Render, { jobDir, nn, intent, answer }: Redo) {
 // The answer ends the review: a pass, a drop, or no rounds left (a heal keeps the Short).
 const finished = (answer: Answer, round: number) =>
   answer.verdict === 'pass' || answer.verdict === 'drop' || round === MAX_ROUNDS;
-const ending = (answer: Answer, healing: boolean) =>
-  answer.verdict === 'pass' || healing ? {} : { error: `dropped in review: ${answer.reason}` };
+
+// How one review runs. `feedback`: a heal (the safety check's failures), which never drops the
+// Short. `keep`: a live cut, whose Short is flagged for you instead of dropped.
+type ReviewRun = { readonly feedback?: string | null; readonly keep?: boolean };
+
+function ending(answer: Answer, entry: ShortEntry, { feedback = null, keep = false }: ReviewRun) {
+  if (answer.verdict === 'pass' || feedback !== null) {
+    return {};
+  }
+  const flag = `The editor would have dropped it: ${answer.reason}`;
+  return keep
+    ? { flags: [...(entry.flags ?? []), flag] }
+    : { error: `dropped in review: ${answer.reason}` };
+}
 
 // Round 1 reviews the render; a fix or reframe is rendered and reviewed again; a Short still not
 // passing after the last round is dropped. With `feedback` (a heal), it is never dropped: the
@@ -123,7 +135,8 @@ export async function reviewer(
 ) {
   const ask = await reviewAsker(ctx, jobDir, llm);
   let render: Render | undefined;
-  return async (entry: ShortEntry, feedback: string | null = null): Promise<ShortEntry> => {
+  return async (entry: ShortEntry, how: ReviewRun = {}): Promise<ShortEntry> => {
+    const feedback = how.feedback ?? null;
     const healing = feedback !== null;
     const logPath = await freshLog(jobDir, `review-${entry.nn}${healing ? '-heal' : ''}`);
     let intent = await finalIntent(jobDir, entry.nn);
@@ -136,7 +149,7 @@ export async function reviewer(
       issues.push(...answer.issues.map((i) => `round ${round}, ${i.atS} s: ${i.problem}`));
       const review = { rounds: round, issues };
       if (finished(answer, round)) {
-        return { ...current, ...ending(answer, healing), review };
+        return { ...current, ...ending(answer, current, how), review };
       }
       render ??= await shortRenderer(ctx, jobDir, cam, llm);
       const next = await rerender(render, { jobDir, nn: entry.nn, intent, answer });
@@ -157,16 +170,19 @@ export const REVIEW_INPUTS = [
   ...TAG_INPUT_FILES,
 ];
 
+// `keep`: a live cut, whose Short is never dropped here (it is flagged, and held for you).
 export function reviewStep(
   ctx: WorkerContext,
   cam: CamBox | null,
   llm: StepModel = LLM_SETTINGS,
+  keep = false,
 ): Step {
+  const prompts = promptParams(['review-system', 'review'], llm);
   return {
     name: 'review',
     // 2: the reframe verdict (the framing director), 3 rounds.
     version: 2,
-    params: { ...promptParams(['review-system', 'review'], llm), rounds: MAX_ROUNDS, cam },
+    params: { ...prompts, rounds: MAX_ROUNDS, cam, ...(keep ? { keep } : {}) },
     inputs: [SHORTS_LISTS.rendered, ...REVIEW_INPUTS],
     outputs: [SHORTS_LISTS.reviewed],
     run: async (jobDir) => {
@@ -175,7 +191,7 @@ export function reviewStep(
       const reviewed: ShortEntry[] = [];
       for (const entry of shorts) {
         try {
-          reviewed.push(entry.error === null ? await review(entry) : entry);
+          reviewed.push(entry.error === null ? await review(entry, { keep }) : entry);
         } catch (error) {
           // A review Claude could not answer in shape leaves the Short as rendered: the judge
           // still scores its visuals. Anything else (Claude unreachable) fails the step.

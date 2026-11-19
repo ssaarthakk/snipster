@@ -25,6 +25,7 @@ import {
   CreateJobRequestSchema,
   DecisionRequestSchema,
   EdlIntentSchema,
+  GradesSchema,
   gateOf,
   type Job,
   type JobLog,
@@ -206,6 +207,7 @@ export const jobLog: Handler = async (deps, _body, [jobId = '']) => {
         ? noShortsReason(
             await readJsonIfExists(join(dir, 'merged.json'), MergedSchema),
             (await latestShorts(dir)) ?? [],
+            (await readJsonIfExists(join(dir, 'grades.json'), GradesSchema))?.grades,
           )
         : null,
   };
@@ -224,6 +226,10 @@ export const retryJob: Handler = async (deps, _body, [jobId = '']) => {
   const empty = job.status === 'done' && shorts.every((s) => s.error !== null);
   if (job.status !== 'failed' && !empty) {
     return error(409, 'only a failed job, or a finished one with no Shorts, can be retried');
+  }
+  // A live cut is a file on this PC, deleted a week after it was made.
+  if (job.origin === 'live' && !existsSync(job.url)) {
+    return error(409, 'this live cut’s recording was deleted, so it can’t run again');
   }
   retryNow(deps.db, jobId);
   deps.wake();

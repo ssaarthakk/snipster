@@ -51,6 +51,8 @@ const api: Api = {
   pickVoice: call('pickVoice'),
   alerts: call('alerts'),
   liveNow: call('liveNow'),
+  stopStream: call('stopStream'),
+  recordStream: call('recordStream'),
   dismissAlert: call('dismissAlert'),
   stats: call('stats'),
   setActiveStyle: call('setActiveStyle'),

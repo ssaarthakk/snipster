@@ -72,10 +72,9 @@ const DEFAULT_AUTONOMY = {
 };
 
 // 15c/15d: focus streams that are live are recorded and their chat watched; a chat spike is cut,
-// rendered and posted at once (outside the slots) once the PC has been idle a few minutes.
+// rendered and posted at once (outside the slots), ahead of every other job.
 const LiveSchema = z.object({
   enabled: z.boolean(),
-  idleMinutes: z.number().int().min(0).max(60),
   perDay: z.number().int().min(0).max(10),
   // How many times faster than usual chat must run to be a moment (launch-day tuning knob).
   ratio: z.number().min(1.5).max(10),
@@ -88,7 +87,6 @@ const LiveSchema = z.object({
 export type LiveSettings = z.infer<typeof LiveSchema>;
 const DEFAULT_LIVE: LiveSettings = {
   enabled: true,
-  idleMinutes: 5,
   perDay: 3,
   ratio: 3,
   record: 2,

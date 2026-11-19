@@ -27,12 +27,16 @@ import { readJson, writeJson } from '../json-file.ts';
 import { runLlm } from '../llm/index.ts';
 import { promptText, renderPrompt } from '../llm/prompts.ts';
 import type { Range } from '../media/sections.ts';
+import type { LiveCut } from '../moments/live-cut.ts';
+import { type Graded, pickDistinct, pickGraded } from '../moments/pick.ts';
 import { styleBlock } from '../style/prompt.ts';
 import type { WorkerContext } from '../worker.ts';
 import {
   candidatesFile,
   freshLog,
   LLM_SETTINGS,
+  liveNote,
+  liveParam,
   namedTagger,
   promptParams,
   TAG_INPUT_FILES,
@@ -116,44 +120,25 @@ async function designer(jobDir: string, style: StyleProfile | null, openers: rea
   return { prompt, words };
 }
 
-// Moments this close usually share a topic, and two Shorts on one topic compete with each other.
-// Short videos get a smaller gap (a tenth of their length), or they would yield only 1–2 Shorts.
-const MAX_APART_S = 180;
-
-const apart = (a: MergedCandidate, b: MergedCandidate, gap: number) =>
-  a.spans.every((x) => b.spans.every((y) => x.start - y.end >= gap || y.start - x.end >= gap));
-
-// The best-ranked moments, skipping any too close to one already chosen.
-export function pickDistinct(
-  ranked: readonly MergedCandidate[],
-  count: number,
-  videoS: number,
-): MergedCandidate[] {
-  const gap = Math.min(MAX_APART_S, videoS / 10);
-  const chosen: MergedCandidate[] = [];
-  for (const candidate of ranked) {
-    if (chosen.length < count && chosen.every((c) => apart(c, candidate, gap))) {
-      chosen.push(candidate);
-    }
-  }
-  return chosen;
-}
-
-// The best-ranked moments graded strong, at most `top`; a moment the grades left out counts as weak.
-async function topCandidates(jobDir: string, top: number) {
+// The best-ranked moments worth a Short (pickGraded), at most `top`.
+async function topCandidates(jobDir: string, top: number, live: boolean): Promise<Graded[]> {
   const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
   const { order } = await readJson(join(jobDir, 'ranking.json'), RankingSchema);
   const { grades } = await readJson(join(jobDir, 'grades.json'), GradesSchema);
   // Speech length stands in for video length (transcript.json is already an input of this step).
   const { words } = await readJson(join(jobDir, 'transcript.json'), TranscriptSchema);
   const byId = new Map(candidates.map((c) => [c.id, c]));
-  const strong = new Map(grades.filter((g) => g.grade === 'strong').map((g) => [g.id, g.kind]));
+  const picked = pickGraded(
+    order.flatMap((entry) => byId.get(entry.id) ?? []),
+    grades,
+    live,
+  );
   const chosen = pickDistinct(
-    order.flatMap((entry) => (strong.has(entry.id) ? (byId.get(entry.id) ?? []) : [])),
+    picked.map((p) => p.candidate),
     top,
     words.at(-1)?.end ?? 0,
   );
-  return chosen.map((candidate) => ({ candidate, kind: strong.get(candidate.id) ?? 'talk' }));
+  return picked.filter((p) => chosen.includes(p.candidate));
 }
 
 // One Short's edit, saved as its intent; or why it has none. An edit Claude could not get right
@@ -203,7 +188,12 @@ type DesignOptions = {
   readonly openers?: readonly string[];
   // Each Short's format and narrator (short-plan.ts); tests fix it.
   readonly roll?: (jobId: string, nn: string) => ShortPlan;
+  // A live cut: its best moment is always designed (pickGraded), and Claude may not decline it.
+  readonly live?: LiveCut | null;
 };
+
+const liveDesignTemplates = (live: LiveCut | null) => (live ? ['live-cut', 'live-design'] : []);
+const LIVE_NO_SKIP = 'This is a live cut and its best moment is always made: set skip to null';
 
 export function designStep(
   ctx: WorkerContext,
@@ -213,15 +203,18 @@ export function designStep(
     top = DEFAULT_SETTINGS.shortsPerVideo,
     openers = [],
     roll = rollPlan,
+    live = null,
   }: DesignOptions = {},
 ): Step {
-  const templates = ['design-system', 'design', ...(style ? ['design-style'] : [])];
+  const styled = style ? ['design-style'] : [];
+  const templates = ['design-system', 'design', ...styled, ...liveDesignTemplates(live)];
+  const extras = { ...(style ? { style } : {}), ...liveParam(live) };
   return {
     name: 'design',
     // 2: only moments graded strong, with a length per kind. 3: the hook scorer (16c). 4: rolled
     // format and narrator.
     version: 4,
-    params: { ...promptParams(templates, llm), top, ...(style ? { style } : {}) },
+    params: { ...promptParams(templates, llm), top, ...extras },
     inputs: [
       'metadata.json',
       'merged.json',
@@ -235,16 +228,19 @@ export function designStep(
       const { prompt, words } = await designer(jobDir, style, openers);
       await mkdir(join(jobDir, 'shorts'), { recursive: true });
       const shorts: Shorts['shorts'] = [];
-      for (const [i, { candidate, kind }] of (await topCandidates(jobDir, top)).entries()) {
+      const note = live ? `\n\n${liveNote(live)}\n\n${promptText('live-design')}` : '';
+      const picked = (await topCandidates(jobDir, top, live !== null)).entries();
+      for (const [i, { candidate, kind, flags }] of picked) {
         const nn = String(i + 1).padStart(2, '0');
         const plan = roll(basename(jobDir), nn);
         const request = prompt(candidate, kind, plan);
+        const schema = designSchema(words, { from: request.first, to: request.last }, plan);
         const done = await designOne(ctx, jobDir, nn, {
-          schema: designSchema(words, { from: request.first, to: request.last }, plan),
-          prompt: request.prompt,
+          schema: live ? schema.refine((intent) => intent.skip === null, LIVE_NO_SKIP) : schema,
+          prompt: request.prompt + note,
           llm,
         });
-        shorts.push({ nn, candidateId: candidate.id, ...done });
+        shorts.push({ nn, candidateId: candidate.id, ...done, ...(flags.length ? { flags } : {}) });
       }
       await writeJson(join(jobDir, 'shorts', 'index.json'), { shorts });
     },

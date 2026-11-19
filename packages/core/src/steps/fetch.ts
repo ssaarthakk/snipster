@@ -125,6 +125,7 @@ const FfprobeSchema = z.object({
   streams: z.array(
     z.looseObject({
       codec_type: z.string(),
+      channels: z.number().optional(),
       width: z.number().optional(),
       height: z.number().optional(),
       r_frame_rate: z.string().optional(),
@@ -148,6 +149,11 @@ export function parseProbe(json: string): Probe {
   if (!video?.width || !video.height) {
     throw new ProcessError('The source has no video stream');
   }
+  // Every later step needs sound (the transcript is the edit's index). A stream with no channels is
+  // declared but empty: a live recording whose audio input died keeps writing video like this.
+  if (!probe.streams.some((s) => s.codec_type === 'audio' && (s.channels ?? 0) > 0)) {
+    throw new ProcessError('The source has no audio track');
+  }
   const nominal = rate(video.r_frame_rate);
   const average = rate(video.avg_frame_rate);
   const rotated = video.side_data_list?.some((data) => (data.rotation ?? 0) % 360 !== 0);
@@ -163,10 +169,10 @@ export function parseProbe(json: string): Probe {
   };
 }
 
-export const probe = async (ctx: WorkerContext, path: string) => {
+export const probe = async (ctx: Pick<WorkerContext, 'run'>, path: string) => {
   const args = [
     ...['-v', 'error', '-of', 'json', '-show_entries'],
-    'stream=codec_type,width,height,r_frame_rate,avg_frame_rate:stream_side_data=rotation:format=duration',
+    'stream=codec_type,channels,width,height,r_frame_rate,avg_frame_rate:stream_side_data=rotation:format=duration',
     path,
   ];
   return parseProbe((await runChecked(ctx.run, 'ffprobe', args, { timeoutMs: MINUTE })).stdout);

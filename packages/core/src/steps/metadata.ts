@@ -116,17 +116,22 @@ async function ytDlpMetadata(ctx: WorkerContext, url: string, { sleep }: Metadat
   };
 }
 
-export function metadataStep(source: string, ctx: WorkerContext): Step {
+// `channel`: who a local file is from, when known (a live cut names its streamer).
+export function metadataStep(
+  source: string,
+  ctx: WorkerContext,
+  channel: string | null = null,
+): Step {
   return {
     name: 'metadata',
     version: 1,
-    params: { source },
+    params: { source, ...(channel ? { channel } : {}) },
     inputs: [],
     outputs: ['metadata.json'],
     run: async (jobDir) => {
       const metadata: Metadata = isUrl(source)
         ? await youTubeMetadata(ctx, source)
-        : { title: parse(source).name, description: '', channel: null, uploadDate: null };
+        : { title: parse(source).name, description: '', channel, uploadDate: null };
       await writeJson(join(jobDir, 'metadata.json'), metadata);
     },
   };

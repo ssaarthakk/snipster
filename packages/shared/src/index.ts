@@ -143,6 +143,8 @@ export {
   GATES,
   type Gate,
   gateOf,
+  HOLD_KINDS,
+  type HoldKind,
   type JudgeAnswer,
   JudgeAnswerSchema,
   type Judgement,

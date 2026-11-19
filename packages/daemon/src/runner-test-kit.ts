@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { insertJob, openDb, type Step, saveSource } from '@snipster/core';
-import type { Job } from '@snipster/shared';
+import type { Job, Origin } from '@snipster/shared';
 import { afterEach, beforeEach } from 'vitest';
 import type { RunnerDeps } from './runner.ts';
 
@@ -47,13 +47,12 @@ function setupIn(root: () => string, steps: () => Step[], allowed: boolean) {
     notify: (job) => updates.push(job),
     schedule: (fn, ms) => scheduled.push({ fn, ms }),
     allowAuto: () => window.open,
-    allowLive: () => true,
     keepAwake: () => {
       awake.push('on');
       return () => awake.push('off');
     },
   };
-  const add = (id: string, origin: 'manual' | 'auto' = 'manual') =>
+  const add = (id: string, origin: Origin = 'manual') =>
     insertJob(db, { id, url: `https://v/${id}`, sourceId: source.id, origin });
   return { db, deps, add, updates, scheduled, built, window, awake };
 }

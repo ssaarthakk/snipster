@@ -69,6 +69,8 @@ export const MergedSchema = z.object({
       hook: z.string(),
       payoff: z.string(),
       reasons: z.array(z.string()),
+      // Checks it failed without being dropped (merge, grade): its Short is held for you to decide.
+      flags: z.array(z.string()).optional(),
     }),
   ),
   // How many moments Claude found and how many each check dropped, so a stream with no Shorts can

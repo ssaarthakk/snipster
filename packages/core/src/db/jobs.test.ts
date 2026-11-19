@@ -10,6 +10,7 @@ import {
   listJobs,
   nextPendingJob,
   requeueStoppedJobs,
+  retryNow,
   setJobFreed,
   setJobStatus,
   setStepState,
@@ -95,6 +96,25 @@ describe('the job queue', () => {
     expect(nextPendingJob(db, { allowAuto: true })?.id).toBe('mine');
     expect(jobForUrl(db, 'a')?.id).toBe('found');
     expect(jobForUrl(db, 'z')).toBeNull();
+  });
+
+  it('does run a live cut before an older job you started, even outside the nightly window', () => {
+    const db = openDb(':memory:');
+    insertJob(db, { id: 'mine', url: 'a', sourceId: null });
+    insertJob(db, { id: 'cut', url: 'b', sourceId: null, origin: 'live' });
+    expect(nextPendingJob(db, { allowAuto: false })?.id).toBe('cut');
+  });
+
+  it('does keep a retried live cut live, with its old step states cleared', () => {
+    const db = openDb(':memory:');
+    insertJob(db, { id: 'cut', url: 'a', sourceId: null, origin: 'live' });
+    insertJob(db, { id: 'found', url: 'b', sourceId: null, origin: 'auto' });
+    setStepState(db, 'cut', 'fetch', { status: 'failed', error: 'no audio', updatedAt: 'now' });
+    setJobStatus(db, 'cut', 'failed');
+    retryNow(db, 'cut');
+    retryNow(db, 'found');
+    expect(getJob(db, 'cut')).toMatchObject({ status: 'pending', origin: 'live', stepStates: {} });
+    expect(getJob(db, 'found').origin).toBe('manual');
   });
 
   it('puts jobs that were running or waiting for quota back in the queue after a restart', () => {

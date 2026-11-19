@@ -11,6 +11,7 @@ import type {
   TwitchClips,
 } from '@snipster/shared';
 import { type ChatSpike, spikeSpan } from './chat-spikes.ts';
+import { type LiveCut, spikeCandidate } from './live-cut.ts';
 import { hotClips } from './tagged-transcript.ts';
 
 // Speech span before S8 tightens it (filler and pause cuts shorten a clip by 10–20%).
@@ -28,7 +29,25 @@ type Pass = { readonly lens: Lens; readonly candidates: readonly Candidate[] };
 
 type Ranked = Omit<MergedCandidate, 'id'>;
 
-type Found = { readonly lens: Lens; readonly candidate: Candidate; readonly spans: Span[] };
+type Check = 'context' | 'length' | 'unclear' | 'unpicked';
+
+// What Review shows for a moment kept despite a failed check (its Short is held, not dropped).
+const FLAGS: Record<Check, string> = {
+  context: 'It may need context from earlier in the stream.',
+  length: `Its speech runs under ${MIN_SPAN_S} s or over ${MAX_SPAN_S} s.`,
+  unclear: 'Over a third of its words are unclear in the transcript (noisy audio).',
+  unpicked: 'Claude picked no moment in this cut: this is the stretch chat reacted to.',
+};
+// A VOD drops a moment for these: it has plenty more. `unclear` only flags, since game audio scores
+// low on any stream with music. A live cut is two minutes around one spike, so it keeps them all.
+const VOD_DROPS: readonly Check[] = ['context', 'length'];
+
+type Found = {
+  readonly lens: Lens;
+  readonly candidate: Candidate;
+  readonly spans: Span[];
+  readonly failed: readonly Check[];
+};
 
 function sentenceAt(transcript: Transcript, index: number) {
   const sentence = transcript.sentences[index];
@@ -65,29 +84,27 @@ function lowConfidenceShare(transcript: Transcript, ranges: readonly SentenceRan
   return total ? low / total : 0;
 }
 
-type Drop = 'context' | 'length' | 'unclear';
-
-function dropReason(transcript: Transcript, found: Found): Drop | null {
-  const length = duration(found.spans);
-  if (found.candidate.needsContext) {
-    return 'context';
-  }
-  if (length < MIN_SPAN_S || length > MAX_SPAN_S) {
-    return 'length';
-  }
-  if (lowConfidenceShare(transcript, found.candidate.ranges) > MAX_LOW_CONFIDENCE) {
-    return 'unclear';
-  }
-  return null;
+function failedChecks(transcript: Transcript, candidate: Candidate, spans: Span[]): Check[] {
+  const length = duration(spans);
+  const unclear = lowConfidenceShare(transcript, candidate.ranges) > MAX_LOW_CONFIDENCE;
+  return [
+    ...(candidate.needsContext ? (['context'] as const) : []),
+    ...(length < MIN_SPAN_S || length > MAX_SPAN_S ? (['length'] as const) : []),
+    ...(unclear ? (['unclear'] as const) : []),
+  ];
 }
 
 const sameMoment = (a: Found, b: Found) =>
   overlap(a.spans, b.spans) / Math.min(duration(a.spans), duration(b.spans)) > SAME_MOMENT;
 
-// Greedy, best score first: each candidate joins the first cluster whose best member it overlaps.
+// Greedy, clean ones then best score first: each candidate joins the first cluster whose best
+// member it overlaps, so a moment found both clean and flagged is kept as the clean one.
 function cluster(found: readonly Found[]): Found[][] {
   const sorted = [...found].sort(
-    (a, b) => b.candidate.score - a.candidate.score || startOf(a.spans) - startOf(b.spans),
+    (a, b) =>
+      Math.sign(a.failed.length) - Math.sign(b.failed.length) ||
+      b.candidate.score - a.candidate.score ||
+      startOf(a.spans) - startOf(b.spans),
   );
   const clusters: Found[][] = [];
   for (const item of sorted) {
@@ -116,13 +133,15 @@ function toMerged(members: readonly Found[]): Ranked {
     hook: best.candidate.hook,
     payoff: best.candidate.payoff,
     reasons: members.map((m) => `${m.lens}: ${m.candidate.why}`),
+    ...(best.failed.length ? { flags: best.failed.map((check) => FLAGS[check]) } : {}),
   };
 }
 
 const byScore = (a: Ranked, b: Ranked) => b.score - a.score || startOf(a.spans) - startOf(b.spans);
+const flagged = (m: Ranked) => (m.flags?.length ? 1 : 0);
 
 // The CLIPPED_SLOTS moments with the most hot-clip views first, then the strongest chat spikes, then
-// the best scores.
+// the best scores, the unflagged ones first.
 function keep(
   merged: readonly Ranked[],
   clips: TwitchClips,
@@ -145,26 +164,47 @@ function keep(
     .sort((a, b) => ratio(b) - ratio(a) || byScore(a, b))
     .slice(0, CLIPPED_SLOTS - clipped.length);
   const slotted = [...clipped, ...chatted];
-  const rest = merged.filter((m) => !slotted.includes(m)).sort(byScore);
+  const rest = merged
+    .filter((m) => !slotted.includes(m))
+    .sort((a, b) => flagged(a) - flagged(b) || byScore(a, b));
   return [...slotted, ...rest].slice(0, KEEP);
 }
+
+function foundIn(transcript: Transcript, lens: Lens, candidate: Candidate): Found {
+  const spans = spansOf(transcript, candidate.ranges);
+  return { lens, candidate, spans, failed: failedChecks(transcript, candidate, spans) };
+}
+
+// Claude picked nothing in a live cut: the stretch chat reacted to is its moment, flagged as such.
+const unpicked = (transcript: Transcript, live: LiveCut): Found[] =>
+  spikeCandidate(transcript, live).map((candidate) => {
+    const found = foundIn(transcript, 'shorts', candidate);
+    return { ...found, failed: [...found.failed, 'unpicked'] };
+  });
+
+type MergeSignals = {
+  readonly clips?: TwitchClips;
+  readonly spikes?: readonly ChatSpike[];
+  // A live cut: no moment is dropped for a failed check, only flagged, and with none found the
+  // stretch around its chat spike is the moment.
+  readonly live?: LiveCut | null;
+};
 
 export function mergeCandidates(
   transcript: Transcript,
   passes: readonly Pass[],
-  clips: TwitchClips = [],
-  spikes: readonly ChatSpike[] = [],
+  { clips = [], spikes = [], live = null }: MergeSignals = {},
 ): Merged {
   const all = passes.flatMap((pass) =>
-    pass.candidates.map((candidate) => ({
-      lens: pass.lens,
-      candidate,
-      spans: spansOf(transcript, candidate.ranges),
-    })),
+    pass.candidates.map((c) => foundIn(transcript, pass.lens, c)),
   );
-  const drops = all.map((item) => dropReason(transcript, item));
-  const found = all.filter((_, i) => drops[i] === null);
-  const dropped = (reason: Drop) => drops.filter((d) => d === reason).length;
+  // Counted under the first check that drops it, as the Queue's "none passed the checks" reads.
+  const drops = all.map((item) =>
+    live ? null : (item.failed.find((check) => VOD_DROPS.includes(check)) ?? null),
+  );
+  const kept = all.filter((_, i) => drops[i] === null);
+  const found = live && !all.length ? unpicked(transcript, live) : kept;
+  const dropped = (reason: Check) => drops.filter((d) => d === reason).length;
   const best = keep(cluster(found).map(toMerged), clips, spikes).sort(
     (a, b) => startOf(a.spans) - startOf(b.spans),
   );

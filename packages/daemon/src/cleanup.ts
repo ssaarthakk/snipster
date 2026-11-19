@@ -2,7 +2,8 @@
 // needed: when every one of its Shorts is decided (by you, or cleared by the gate, which posts it on
 // its own), or 7 days after it finished. Undecided Shorts keep the source until then, so a held
 // Short can still be fixed and re-rendered.
-import { join } from 'node:path';
+import { readdir, rm } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   freeSourceFiles,
@@ -84,6 +85,37 @@ export async function freeIfReady(deps: CleanupDeps, jobId: string): Promise<voi
     )
   ) {
     await freeJob(deps, job);
+  }
+}
+
+const KEEP_CUT_MS = 7 * 24 * 60 * 60_000;
+
+// Cut folders (named by their moment's epoch ms) old enough to delete whatever became of their job.
+export const staleCuts = (folders: readonly string[], nowMs: number) =>
+  folders.filter((name) => nowMs - Number(name) >= KEEP_CUT_MS);
+
+// Live cuts (about 100 MB each) are deleted once they are no longer needed: when their job made a
+// Short (the job's folder holds its own copy of the video), or after 7 days. A cut whose job failed
+// or made no Short stays until then, so Retry can still run it.
+export async function dropLiveCuts(deps: CleanupDeps, cutsDir: string, now: Date): Promise<void> {
+  const done = listJobs(deps.db).filter((j) => j.origin === 'live' && j.status === 'done');
+  const used: string[] = [];
+  for (const job of done.filter((j) => resolve(dirname(dirname(j.url))) === resolve(cutsDir))) {
+    const shorts = (await latestShorts(jobDirIn(deps, job))) ?? [];
+    if (shorts.some((s) => s.error === null)) {
+      used.push(dirname(job.url));
+    }
+  }
+  // A cut whose job still has to run (clipping paused for a week, say) is kept however old.
+  const needed = new Set(
+    listJobs(deps.db)
+      .filter((j) => ACTIVE.has(j.status))
+      .map((j) => resolve(dirname(j.url))),
+  );
+  const names = await readdir(cutsDir).catch(() => []);
+  const stale = staleCuts(names, now.getTime()).map((name) => join(cutsDir, name));
+  for (const folder of new Set([...used, ...stale.filter((f) => !needed.has(resolve(f)))])) {
+    await rm(folder, { recursive: true, force: true });
   }
 }
 

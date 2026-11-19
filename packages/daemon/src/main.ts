@@ -28,6 +28,7 @@ import { createEventHub, type EventHub, serveEvents } from './events.ts';
 import { createHealer } from './heal.ts';
 import { startJobs } from './job-runtime.ts';
 import { createLearner } from './learner.ts';
+import { stopLive } from './live.ts';
 import { syncLoginItem } from './login-item.ts';
 import { startLoops } from './loops.ts';
 import { dataDir, jobDirOf, jobsDir, workerDir, ytDlp } from './paths.ts';
@@ -150,6 +151,10 @@ function apiDeps(
         jobs.pause();
       } else {
         jobs.wake();
+      }
+      // Live clips paused or turned off: recordings stop now, not at the watcher's next minute.
+      if (!settings.live.enabled) {
+        stopLive();
       }
       settingsSaved(base, settings);
     },

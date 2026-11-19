@@ -1,0 +1,4 @@
+This video is a live cut
+- It is about two minutes recorded from {channel}’s live stream, cut around a moment when chat suddenly ran {ratio} times faster than usual, about {spike} into the cut. The [CHAT] tag marks it: what chat reacted to is usually in the 20 seconds before that tag.
+- Nothing from before the cut exists, for the viewer or for you. Judge each moment by what happens inside these two minutes. A moment that would be clearer with the earlier stream still counts when a viewer can follow it with one line of on-screen context; only call it dependent on context when even that would not make it work.
+- The streamer plays and talks over the game, so game dialogue, music and [LOW-CONF] lines are normal here and are not a reason to pass on a moment. Go by the streamer's reaction and by what happens in the game.

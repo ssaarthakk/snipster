@@ -270,6 +270,8 @@ export const ShortsSchema = z.object({
       error: z.string().nullable(),
       durationS: z.number().optional(),
       title: z.string().optional(),
+      // Checks the moment failed without being dropped; the judge holds the Short for them.
+      flags: z.array(z.string()).optional(),
       // Set by the review step (shorts/reviewed.json) and the judge step (shorts/judged.json).
       review: ReviewNoteSchema.optional(),
       judge: JudgementSchema.optional(),
