@@ -8,6 +8,7 @@ Phase 17: Silent moments. Plan: docs/plans/2026-11-19-phase-17-silent-moments.md
 **Fixes (2026-11-20).**
 - Compilation pick failed twice on "clip lasts 14.3 s": Claude saw only when each line starts, so a stretch ending on a long last line ran past 12 s. Each line now shows its start and end (`(22.5–28.2 s)`), and the clip-length error gives the stretch's times, so the repair try has the numbers. The compile prompt is changed; `pnpm eval` has no compile case.
 - fetch-audio deleted every download of a Twitch VOD: its audio honestly ran 61+ s past the listed 4 h 41 min, over the 60 s "doubled download" slack. That check now runs only when yt-dlp resumed a `.part` (the only way a file comes out doubled).
+- Compilation compose failed "No downloaded video covers 38.4–48.3 s": `compEdl` summed clip lengths unrounded (48.267000000001914), past the joined video's rounded 48.267. Each clip's place is now rounded to the ms. Checked by rendering the failed job's copy: a 48.1 s Short.
 - Live clips record each niche's biggest live focus stream first (`pickRecorded`, live.ts): with 2 recordings, one streamer and one vtuber. A niche with nothing live gives its slot to the biggest of the rest. Vtubers still need the focus game (GTA 6) for now (user decision).
 
 **Live clips hardening (2026-11-19).** Plan: docs/plans/2026-11-19-live-hardening.md; ADR-0015. Launch night (Speed on YouTube, Kai Cenat on Twitch) logged ~200 chat spikes, cut 11 and made 0 Shorts. What was found, and what changed:

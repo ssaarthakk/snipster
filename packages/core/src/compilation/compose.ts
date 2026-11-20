@@ -2,6 +2,7 @@
 // into the job's own 1080×1920 source, then rendered like any Short. The render EDL is built here
 // (pure): one full-frame piece per clip, the narrator's line as each clip starts, and the overlays.
 import type { ClipWord, CompFile, Overlay, RenderEdl, SpokenLine } from '@snipster/shared';
+import { ms } from '../media/sections.ts';
 
 const W = 1080;
 const H = 1920;
@@ -24,12 +25,13 @@ export function streamWords(edl: RenderEdl): ClipWord[] {
     .map(({ text, start, end }) => ({ text, start, end }));
 }
 
-// Each clip with its place in the Short.
+// Each clip with its place in the Short, to the millisecond: an unrounded sum ended the last clip
+// 2e-12 s past the joined video (probe.json's rounded length), and the render found no video there.
 function placed(comp: CompFile) {
   let offset = 0;
   return comp.clips.map((clip) => {
     const start = offset;
-    offset += clip.end - clip.start;
+    offset = ms(offset + clip.end - clip.start);
     return { clip, start, end: offset };
   });
 }
@@ -87,7 +89,7 @@ function voices(clips: Placed, spoken: readonly SpokenLine[], durationS: number)
 export function compEdl(comp: CompFile, spoken: readonly SpokenLine[]): RenderEdl {
   const clips = placed(comp);
   const last = clips.at(-1) ?? { start: 0, end: 0 };
-  const durationS = Math.round(last.end * 1000) / 1000;
+  const durationS = last.end;
   return {
     source: { width: W, height: H },
     fps: COMP_FPS,

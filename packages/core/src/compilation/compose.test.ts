@@ -75,6 +75,21 @@ describe('compEdl', () => {
     expect(edl.thumbnailS).toBe(22.5);
   });
 
+  it('does end the last clip exactly at the Short’s length when the clip times add up unevenly', () => {
+    // Clip times from a real pick (2026-11-20): their plain sum is 48.267000000001914.
+    const times = [
+      { start: 9.577666666666666, end: 17.6 },
+      { start: 15.666999999996188, end: 22.89066666666404 },
+      { start: 5.575333333333338, end: 16.75566666666667 },
+      { start: 15.03966666666667, end: 26.980333333333334 },
+      { start: 26.15766666666095, end: 36.05766666666168 },
+    ];
+    const uneven = { ...ranking, clips: times.map((t, i) => clip(i, t)) };
+    const edl = compEdl(uneven, []);
+    expect(edl.durationS).toBe(48.267);
+    expect(edl.inputs.at(-1)?.srcEnd).toBe(48.267);
+  });
+
   it('does start each clip’s line as it starts, waiting for a long line before', () => {
     const narrated = {
       ...ranking,
