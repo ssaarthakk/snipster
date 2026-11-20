@@ -22,7 +22,7 @@ function LivePc({ live, set }: Props) {
       </Row>
       <Row
         label="Streams recorded at once"
-        hint="Biggest audience first. Each takes about 6 Mbps of download; too many and every recording breaks up."
+        hint="The biggest stream of each channel first, then by audience. Each takes about 6 Mbps of download; too many and every recording breaks up."
       >
         <Stepper
           value={live.record}

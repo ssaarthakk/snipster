@@ -53,6 +53,8 @@ export type CompileInput = {
   readonly frame: Frame;
   // The job's spoken narration lines (narration.json); the intent's lines are found by text.
   readonly narration: readonly SpokenLine[];
+  // The source's length (s): no run plays past it.
+  readonly sourceS: number;
 };
 
 type Span = { srcStart: number; srcEnd: number };
@@ -193,7 +195,13 @@ export function compileIntent(input: CompileInput): RenderEdl {
   const fps = outputFps(input.frame.fps);
   const lines = spokenLines(input.intent.narration, input.narration);
   const held = holdEnding(placedRuns(input, lines, fps), input.words, fps);
-  const placed = withEdges(held, lines, fps);
+  // The end hold, a pad or a narration tail can pass the last word of the source (often the last
+  // word of a live cut): the run stops on the source's last whole frame instead.
+  const sourceEnd = Math.floor(input.sourceS * fps - 1e-6) / fps;
+  const placed = withEdges(held, lines, fps).map((p) => ({
+    ...p,
+    run: { ...p.run, srcEnd: Math.min(p.run.srcEnd, sourceEnd) },
+  }));
   const { captions, thumbnailS, durationS } = captionsOf(input.intent, placed);
   const voices = placeNarration(placed, lines, durationS);
   if (durationS < MIN_S || durationS > MAX_S) {

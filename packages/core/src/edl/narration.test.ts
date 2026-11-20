@@ -51,6 +51,7 @@ function compile(lines: NarrationLine[], spoken: SpokenLine[]) {
       camSamples: [],
     },
     narration: spoken,
+    sourceS: 60,
   };
   return compileIntent(input);
 }

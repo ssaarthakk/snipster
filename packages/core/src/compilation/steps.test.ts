@@ -85,7 +85,9 @@ describe.runIf(available)('compilationSteps (ffmpeg)', () => {
     const comp = await readJson(join(jobDir, 'comp.json'), CompFileSchema);
     // Words 10–59: from 0.1 s before word 10 to 0.35 s after word 59, never into word 60.
     expect(comp.clips[0]).toMatchObject({ start: 0.9, end: 6, streamer: 'Streamer 1' });
-    expect(claude.prompts[0]).toContain('[job1/01] "Short 1" by Streamer 1');
+    expect(claude.prompts[0]).toContain(
+      '[job1/01] "Short 1" by Streamer 1\n(0.0–8.0 s) w0{0} w1{1}',
+    );
     const probe = await runProcess('ffprobe', [
       ...['-v', 'error', '-of', 'json', '-show_entries', 'format=duration'],
       join(jobDir, 'shorts', '01.mp4'),

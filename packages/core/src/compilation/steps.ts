@@ -39,13 +39,24 @@ const TAIL_S = 0.35;
 // A line of the prompt starts after a pause this long.
 const LINE_GAP_S = 0.7;
 
-// One clip as Claude reads it: its words with their indices, a line per pause with its time.
+// One clip as Claude reads it: its words with their indices, a line per pause with its start and
+// end. With only the start, Claude could not tell how long a stretch ending on a line runs.
 function clipText(c: CompCandidate): string {
-  const words = c.words.map((w, i) => {
-    const pause = i === 0 || w.start - (c.words[i - 1]?.end ?? 0) > LINE_GAP_S;
-    return `${pause ? `\n(${w.start.toFixed(1)} s) ` : ''}${w.text}{${i}}`;
+  const lines: { start: number; end: number; words: string[] }[] = [];
+  c.words.forEach((w, i) => {
+    const line = lines.at(-1);
+    const word = `${w.text}{${i}}`;
+    if (!line || w.start - line.end > LINE_GAP_S) {
+      lines.push({ start: w.start, end: w.end, words: [word] });
+    } else {
+      line.end = w.end;
+      line.words.push(word);
+    }
   });
-  return `[${c.id}] "${c.title}" by ${c.streamer}${words.join(' ')}`;
+  const text = lines.map(
+    (l) => `\n(${l.start.toFixed(1)}–${l.end.toFixed(1)} s) ${l.words.join(' ')}`,
+  );
+  return `[${c.id}] "${c.title}" by ${c.streamer}${text.join('')}`;
 }
 
 // The stretch's seconds in its clean copy, never into the next word.

@@ -78,7 +78,8 @@ const LiveSchema = z.object({
   perDay: z.number().int().min(0).max(10),
   // How many times faster than usual chat must run to be a moment (launch-day tuning knob).
   ratio: z.number().min(1.5).max(10),
-  // Streams recorded at once, biggest audience first: each takes about 6 Mbps at 1080p60.
+  // Streams recorded at once, the biggest of each niche first, then by audience: each takes about
+  // 6 Mbps at 1080p60.
   record: z.number().int().min(1).max(8).default(2),
   // Off: while a focus stream is live, discovery and found streams wait (the PC and the network go
   // to live clips).

@@ -1,5 +1,5 @@
 // S1 fetch: URL (yt-dlp) or local file → job/source.mp4 + probe.json (product-plan §6 S1).
-import { rename, rm, stat } from 'node:fs/promises';
+import { readdir, rename, rm, stat } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { formatDuration, outputFps, type SourceInfo } from '@snipster/shared';
 import { z } from 'zod';
@@ -44,7 +44,9 @@ const ytDlpArgs = (url: string, { format, output }: DownloadRequest) => [
 // yt-dlp resumes an HLS .part whose .ytdl record is lost or corrupt from the first fragment and
 // appends the whole stream to what was saved: a 7.4 h VOD came out as 12.7 h of audio, and Shorts
 // past 7.4 h pointed at video that doesn't exist (2026-10-31). Twitch segments are 10 s; this is
-// well above any honest difference between yt-dlp's duration and the file's.
+// well above any honest difference between yt-dlp's duration and the file's. Only a resumed
+// download is checked: a fresh one can't be doubled, and a Twitch audio file honestly ran 61+ s
+// past its listed duration and was deleted on every try (2026-11-19).
 const DOUBLED_SLACK_S = 60;
 
 const field = (value = 'NA') => (value === 'NA' ? null : Number(value));
@@ -74,8 +76,9 @@ export async function durationOf(ctx: WorkerContext, path: string): Promise<numb
   return Number(DurationSchema.parse(JSON.parse(stdout)).format.duration);
 }
 
-// The saved file, or null (deleted) when it is longer than the stream (DOUBLED_SLACK_S).
+// The saved file, or null (deleted) when a resumed download is longer than the stream.
 async function saveOnce(ctx: WorkerContext, url: string, jobDir: string, request: DownloadRequest) {
+  const resumed = (await readdir(jobDir)).some((name) => name.includes('.part'));
   const onLine = (line: string) => {
     const progress = parseDownloadProgress(line);
     if (progress) {
@@ -93,6 +96,9 @@ async function saveOnce(ctx: WorkerContext, url: string, jobDir: string, request
     );
   }
   const path = resolve(jobDir, name);
+  if (!resumed) {
+    return path;
+  }
   // NA (unknown duration) gives NaN: nothing to compare with.
   const expectedS = Number(result.stdout.trim().split('\n').at(-2));
   const savedS = await durationOf(ctx, path);

@@ -6,7 +6,7 @@ The formats that work (YouTube research, November 2026)
 
 How to pick
 - Choose the format the clips support. A ranking needs 5 clips you can order from good to best. A montage needs 4–6 clips that share one clear theme, preferably from different streamers.
-- Each word of a clip is followed by its index in that clip, in braces: `money{12}`. Each clip is a stretch of one clip's words: `from` and `to` are indices into that clip's own words, inclusive. Take only the payoff: the punchline, the crash, the reaction. Each stretch lasts 2.5–12 s, and all of them together 20–55 s. The times in brackets show where each line starts.
+- Each word of a clip is followed by its index in that clip, in braces: `money{12}`. Each clip is a stretch of one clip's words: `from` and `to` are indices into that clip's own words, inclusive. Take only the payoff: the punchline, the crash, the reaction. Each stretch lasts 2.5–12 s, and all of them together 20–55 s. The times in brackets show where each line starts and ends.
 - Play order: list the clips as they play. A ranking counts down: the first clip is #5, the last is #1, the best.
 - `label` (at most 20 characters): the slot's text in a ranking ("COP CHASE FAIL"). In a montage the streamer's name shows instead: still give a short label.
 - `caption` (at most 60 characters): one reaction line for the white box, written like a viewer would react ("he really thought that would work"). No emoji: the font has none.

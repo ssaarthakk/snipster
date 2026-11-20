@@ -178,10 +178,12 @@ describe('fetchStep', () => {
 
   it('downloads again when a resumed download comes out longer than the stream', async () => {
     const dir = tempDir();
+    writeFileSync(join(dir, 'download.mp4.part'), 'saved before an interruption');
     let downloads = 0;
     const ctx = scripted((command, args) => {
       if (command === 'yt-dlp') {
         downloads += 1;
+        rmSync(join(dir, 'download.mp4.part'), { force: true });
         writeFileSync(join(dir, 'download.mp4'), `video ${downloads}`);
         return ok('26632\ndownload.mp4\n');
       }
@@ -194,6 +196,25 @@ describe('fetchStep', () => {
     await (await fetchStep('https://www.twitch.tv/videos/1', ctx)).run(dir);
     expect(downloads).toBe(2);
     expect(readFileSync(join(dir, 'source.mp4'), 'utf8')).toBe('video 2');
+  });
+
+  it('does keep a fresh download that runs a minute past the listed duration', async () => {
+    const dir = tempDir();
+    let downloads = 0;
+    const ctx = scripted((command, args) => {
+      if (command === 'yt-dlp') {
+        downloads += 1;
+        writeFileSync(join(dir, 'download.mp4'), 'video');
+        return ok('16860\ndownload.mp4\n');
+      }
+      // A Twitch VOD listed at 4 h 41 min whose audio honestly ran 4 h 42 min (2026-11-19).
+      if (args.includes('format=duration')) {
+        return ok(JSON.stringify({ format: { duration: '16925' } }));
+      }
+      return ok(probe('30/1'));
+    });
+    await (await fetchStep('https://www.twitch.tv/videos/1', ctx)).run(dir);
+    expect(downloads).toBe(1);
   });
 
   it('reports the download’s progress from yt-dlp’s progress lines', async () => {

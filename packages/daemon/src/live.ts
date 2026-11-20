@@ -1,6 +1,7 @@
 // The live watcher (15c, 15d). Each minute: which allowed sources stream the focus game live now;
-// the biggest are watched (live-watch.ts: chat counted, the stream recorded, chat spikes cut and
-// queued as live jobs). You can stop one stream, or pause live clips altogether.
+// the biggest of each niche, then the biggest of the rest, are watched (live-watch.ts: chat
+// counted, the stream recorded, chat spikes cut and queued as live jobs). You can stop one stream,
+// or pause live clips altogether.
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { listSources, readSettings } from '@snipster/core';
@@ -66,6 +67,15 @@ async function findLive(deps: LiveDeps, sources: readonly Source[], focus: Focus
 const weight = ({ source, stream }: Found) =>
   stream.viewers * (watches.has(source.id) ? STICKY : 1);
 
+// Each niche's biggest stream first, so every channel gets live clips (one streamer, one vtuber);
+// slots left over go to the biggest of the rest. `ranked` is biggest first.
+export function pickRecorded(ranked: readonly Found[], limit: number): Found[] {
+  const firsts = ranked.filter(
+    (f, i) => ranked.findIndex((g) => g.source.niche === f.source.niche) === i,
+  );
+  return [...firsts, ...ranked.filter((f) => !firsts.includes(f))].slice(0, limit);
+}
+
 // The folders of streams no longer watched are deleted (about 1 GB of segments each, and the chat
 // file). A recorder that has just stopped may still hold its last file: the next minute deletes it.
 async function dropRecordings(deps: LiveDeps, watched: ReadonlySet<string>) {
@@ -107,8 +117,9 @@ async function drainOthers(deps: LiveDeps, kept: readonly Found[]): Promise<stri
   return draining;
 }
 
-// Each minute: the biggest live focus streams (Settings › Live clips' limit) are watched and
-// recorded; the rest are listed as skipped, since every recording takes about 6 Mbps.
+// Each minute: each niche's biggest live focus stream, then the biggest of the rest, are watched
+// and recorded up to Settings › Live clips' limit; the rest are listed as skipped, since every
+// recording takes about 6 Mbps.
 export async function liveTick(deps: LiveDeps): Promise<void> {
   const { live, autonomy } = readSettings(deps.db);
   const sources = live.enabled ? listSources(deps.db).filter((s) => s.allowed && s.channelUrl) : [];
@@ -118,9 +129,9 @@ export async function liveTick(deps: LiveDeps): Promise<void> {
     forgetEnded(found, unknown);
   }
   const ranked = found.filter((f) => !isStopped(f)).sort((a, b) => weight(b) - weight(a));
-  const kept = ranked.slice(0, live.record);
+  const kept = pickRecorded(ranked, live.record);
   skipped = ranked
-    .slice(live.record)
+    .filter((f) => !kept.includes(f))
     .map((f) => ({ name: f.source.name, viewers: f.stream.viewers }));
   const draining = await drainOthers(deps, kept);
   await dropRecordings(deps, new Set([...kept.map((f) => f.source.id), ...draining]));

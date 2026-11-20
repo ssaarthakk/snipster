@@ -643,6 +643,7 @@ Each phase gets a one-page plan (`/plan-feature`), is built test-first for pure 
 | 12 | Standalone Windows app | Installer and Start menu entry, bundled tools, worker set up on first run, no dev terminal; for your own use (selling is a separate, later decision) |
 | 13 | GTA 6 launch | Twitch clips, game sounds, game-first framing, ideas ported from openshorts, installer 1.7.0, optional effects test (plan: docs/plans/2026-11-09-phase-13-gta-launch.md) |
 | 14 | Kick + Instagram Reels | Kick as a source; Reels auto-posting from the same queue. TikTok skipped: no payout from India (plan: docs/plans/2026-11-12-phase-14-kick-instagram.md) |
+| 17 | Silent moments | Gameplay with no speech becomes pickable and stays in the Short: silence indexed as ticks, a tick-tolerant editor, wordless Shorts, and a look step where Claude describes frames of silent candidates (plan: docs/plans/2026-11-19-phase-17-silent-moments.md) |
 
 **Phase 0 deliverables:**
 - `shared` schemas: job, step state, settings.

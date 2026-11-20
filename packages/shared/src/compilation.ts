@@ -55,10 +55,14 @@ function clipErrors(c: PickedClip, candidate: CompCandidate | undefined): string
   if (c.from > c.to || c.to >= words) {
     return [`clip ${c.clip}: words ${c.from}–${c.to} must be in order within 0–${words - 1}`];
   }
-  const seconds = span(candidate, c.from, c.to);
+  // The times let Claude fix the stretch on the repair try; the length alone left it guessing.
+  const [start, end] = [candidate?.words[c.from]?.start ?? 0, candidate?.words[c.to]?.end ?? 0];
+  const seconds = end - start;
   return [
     ...(seconds < CLIP_MIN_S || seconds > CLIP_MAX_S
-      ? [`clip ${c.clip} lasts ${seconds.toFixed(1)} s; keep each ${CLIP_MIN_S}–${CLIP_MAX_S} s`]
+      ? [
+          `clip ${c.clip}: words ${c.from}–${c.to} run ${start.toFixed(1)}–${end.toFixed(1)} s (${seconds.toFixed(1)} s); keep each ${CLIP_MIN_S}–${CLIP_MAX_S} s`,
+        ]
       : []),
     ...((c.narration?.split(/\s+/).length ?? 0) > LINE_MAX_WORDS
       ? [`clip ${c.clip}: the narration line has more than ${LINE_MAX_WORDS} words`]

@@ -48,9 +48,23 @@ const input = (i: EdlIntent, cuts: number[] = []): CompileInput => ({
     camSamples: [],
   },
   narration: [],
+  sourceS: 60,
 });
 
 describe('compileIntent', () => {
+  it('ends at the end of the source when the last word is in its last second', () => {
+    const edl = compileIntent({
+      ...input(intent({ segments: [{ from: 60, to: 99 }] })),
+      sourceS: 50,
+    });
+    expect(edl.inputs[0]?.srcEnd).toBeLessThanOrEqual(50);
+    expect(edl.inputs[0]?.srcEnd).toBeGreaterThan(49.9);
+    expect(edl.durationS).toBeCloseTo(
+      edl.pieces.reduce((s, p) => s + p.srcEnd - p.srcStart, 0),
+      3,
+    );
+  });
+
   it('plays the hook first, then the body, each from its own input', () => {
     const edl = compileIntent(input(intent({ hook: { from: 60, to: 64 } })));
     expect(edl.inputs.map((i) => Math.round(i.srcStart))).toEqual([30, 5]);

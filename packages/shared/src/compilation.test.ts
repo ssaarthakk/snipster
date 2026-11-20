@@ -49,7 +49,7 @@ describe('compilationSchema', () => {
   it('does reject a clip that is too short or out of range, and a total that is too short', () => {
     const result = issues(pick([clip(1, 0, 10), clip(2, 50, 120), clip(3), clip(4)], 'montage'));
     expect(result).toEqual([
-      'clip c1 lasts 1.1 s; keep each 2.5–12 s',
+      'clip c1: words 0–10 run 0.0–1.1 s (1.1 s); keep each 2.5–12 s',
       'clip c2: words 50–120 must be in order within 0–99',
       'the clips last 13.0 s; keep them 20–55 s',
     ]);

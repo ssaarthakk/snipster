@@ -1,7 +1,14 @@
 # Progress
 
 ## Current phase
-Phase 15 resumed (2026-11-18, user decision: Speed streams GTA 6 live). 15c and 15d are built together, without new tests or a dry run (the user's call). Phase 16 is built; its real-video checks are still to do.
+Phase 17: Silent moments. Plan: docs/plans/2026-11-19-phase-17-silent-moments.md. Started 2026-11-19. Next: 17a. A tick-tolerant editor.
+
+**Before Phase 17.** Phase 15 resumed (2026-11-18, user decision: Speed streams GTA 6 live). 15c and 15d are built together, without new tests or a dry run (the user's call). Phase 16 is built; its real-video checks are still to do.
+
+**Fixes (2026-11-20).**
+- Compilation pick failed twice on "clip lasts 14.3 s": Claude saw only when each line starts, so a stretch ending on a long last line ran past 12 s. Each line now shows its start and end (`(22.5–28.2 s)`), and the clip-length error gives the stretch's times, so the repair try has the numbers. The compile prompt is changed; `pnpm eval` has no compile case.
+- fetch-audio deleted every download of a Twitch VOD: its audio honestly ran 61+ s past the listed 4 h 41 min, over the 60 s "doubled download" slack. That check now runs only when yt-dlp resumed a `.part` (the only way a file comes out doubled).
+- Live clips record each niche's biggest live focus stream first (`pickRecorded`, live.ts): with 2 recordings, one streamer and one vtuber. A niche with nothing live gives its slot to the biggest of the rest. Vtubers still need the focus game (GTA 6) for now (user decision).
 
 **Live clips hardening (2026-11-19).** Plan: docs/plans/2026-11-19-live-hardening.md; ADR-0015. Launch night (Speed on YouTube, Kai Cenat on Twitch) logged ~200 chat spikes, cut 11 and made 0 Shorts. What was found, and what changed:
 - **A live cut always yields a Short.** Four gates deleted every moment of a two-minute cut; 21 of 24 failed "unclear words", which is the alignment score (0.50–0.62 on game audio against a 0.6 cutoff).
@@ -12,6 +19,7 @@ Phase 15 resumed (2026-11-18, user decision: Speed streams GTA 6 live). 15c and 
   - Skipped designs stay listed in `rendered.json`, and `noShortsReason` gives the grades, so a job with no Shorts says why.
 - **Live first.** The idle gate is gone (`idle.ts`, `live.idleMinutes`). `runNext` steps a running job of another kind aside when a live cut waits; it resumes from its manifests. A job you started with Start now is not stepped aside. Retry keeps `origin = 'live'` and clears the old step states (a migration restores the jobs retried before). A runner that throws can't leave a `running` row.
 - **No broken clip.** YouTube live has only separate video and audio streams; on launch night the audio input died and ffmpeg went on writing video. `parseProbe` now needs an audio stream with channels. Each minute `recorderFault` probes the newest finished segment and restarts a stalled or audio-less recorder; `cutSegments` probes the cut (video, audio, ≥ 60 % of the span) before a job is queued.
+- **A Short ending on the source's last word renders** (2026-11-19, after 1.8.0). The 0.4 s end hold ran past the file (140.4 s asked of a 140.16 s cut), so render failed with "No downloaded video covers…" on every retry. `compileIntent` now stops every run on the source's last whole frame (`CompileInput.sourceS`, from `probe.json`). Not yet re-run on the failed cut (its job was deleted).
 - **Best spike first** (`daemon/live-cut.ts`): moments wait while their recording lasts (pure `triage`); one live job per channel in the queue; 20 cuts per channel per day, failed jobs not counted (was 9 for all channels, failures counted: it ran out at 02:54). A moment never cut is logged with the reason.
 - **Pause and Stop.** Queue: "Pause live clips" (the Live clips switch; recordings stop at once) and Stop / Record on each stream under Live now (`POST /live/<source>/stop|record`; in memory until the stream ends).
 - **Live context.** The cut's spike becomes its `chat.json` (`liveChat`), so `[CHAT ×n]` and merge's chat slots work; `prompts/live-cut.md` is added to discover, grade and design and `live-design.md` to design, for live cuts only; the streamer's name is the cut's channel. With no moment found, the sentences around the spike are one (`spikeCandidate`).

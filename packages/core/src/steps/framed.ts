@@ -56,6 +56,7 @@ export async function loadFrame(jobDir: string, cam: CamBox | null) {
     events,
     shots,
     narration,
+    sourceS: probe.durationS,
   };
   // An action Short's beats when it has no game sound (edl/beats.ts).
   const loud = transcript.sentences.map((s, i) => ({
