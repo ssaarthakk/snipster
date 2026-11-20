@@ -10,17 +10,21 @@ const SILENCE_LUFS = -70;
 
 const within = (t: number, start: number, end: number) => t >= start && t <= end;
 
-function meanLoudness(samples: readonly LoudnessSample[], start: number, end: number) {
-  const values = samples.filter((s) => within(s.t, start, end) && s.lufs > SILENCE_LUFS);
-  if (!values.length) {
-    return null;
-  }
-  return Math.round(mean(values.map((s) => s.lufs)) * 10) / 10;
+const tenth = (n: number) => Math.round(n * 10) / 10;
+
+// The mean and the loudest 0.1 s sample (silent stretches are loud by their peak, Phase 17).
+function loudness(samples: readonly LoudnessSample[], start: number, end: number) {
+  const values = samples
+    .filter((s) => within(s.t, start, end) && s.lufs > SILENCE_LUFS)
+    .map((s) => s.lufs);
+  return values.length
+    ? { loudnessLufs: tenth(mean(values)), peakLufs: tenth(Math.max(...values)) }
+    : { loudnessLufs: null, peakLufs: null };
 }
 
 export function computeSignals(
   transcript: Transcript,
-  loudness: readonly LoudnessSample[],
+  samples: readonly LoudnessSample[],
 ): Signals {
   return {
     sentences: transcript.sentences.map((sentence, i) => {
@@ -28,8 +32,8 @@ export function computeSignals(
       const wordCount = sentence.lastWord - sentence.firstWord + 1;
       return {
         index: sentence.index,
-        loudnessLufs: meanLoudness(loudness, sentence.start, sentence.end),
-        wordsPerSecond: Math.round((wordCount / duration) * 10) / 10,
+        ...loudness(samples, sentence.start, sentence.end),
+        wordsPerSecond: tenth(wordCount / duration),
         speakerSwitch: i > 0 && transcript.sentences[i - 1]?.speaker !== sentence.speaker,
       };
     }),

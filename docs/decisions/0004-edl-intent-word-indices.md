@@ -50,3 +50,10 @@ Framing caused 34 of 57 real holds and 32 of 37 review drops. The causes were a 
 
 ## Note (2026-11-12, 13j): action Shorts push in on beats
 Action Shorts drop the alternating 1.0 ↔ 1.1 punch-in. Their game panel pushes in to 1.12× on beats instead, and code places these zooms, not Claude: `edl/beats.ts` picks the Short's game sounds, else its loudest sentences, at least 18 s apart. Talking Shorts keep the alternating punch-in.
+
+## Amendment (2026-11-21, Phase 17b): silence is indexed as ticks
+A gameplay moment where the streamer says nothing had no index, so Claude could not pick it, and the editor cut it as a pause. Plan: docs/plans/2026-11-19-phase-17-silent-moments.md.
+- **Ticks:** every stretch of 3 s or more without speech (before the first word, between sentences, after the last, or a whole file without speech) becomes silent sentences of at most 10 s (`analysis/silence.ts`). Each is a run of about 1 s **ticks**: words with empty text and speaker, `silent: true`. Words and sentences stay one numbered sequence, so every step refers to silence the way it refers to speech, and Claude still writes only indices.
+- **The rule Claude reads:** ticks at the start or end of a segment play; ticks between spoken words inside a segment are a pause and are cut like any pause. A Short that never starts or ends on a tick compiles as before (17a made the editor tolerate ticks).
+- **Tags:** a silent sentence is its own numbered `no speech` line, tagged with the sounds that start in it, chat when nobody spoke in the spike's span, and `[LOUD]` by its peak against the silence around it.
+- **Cost:** a transcript re-run renumbers every index, so every later step runs again; finished jobs keep their old transcript. Edits and fixes are refused while a job runs again.

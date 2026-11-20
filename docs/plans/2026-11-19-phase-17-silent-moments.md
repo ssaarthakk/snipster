@@ -110,7 +110,7 @@ No transcript has ticks yet, so nothing re-runs and no version is bumped.
   - merge: does not call a moment unclear for its ticks.
   - judge: does write "(no speech)" for a wordless range.
 
-### [ ] 17b. Silence gets an index
+### [x] 17b. Silence gets an index
 **Ship with an empty queue.** Any job re-run after this (Retry, a queued job, a job stepped aside
 for a live cut) rebuilds `transcript.json`; every index shifts and every later step runs again.
 Finished jobs are untouched: trim, hook and heal read their old transcript and intents from disk.

@@ -51,9 +51,19 @@ describe('computeSignals', () => {
     expect(signals.sentences[0]?.loudnessLufs).toBe(-22);
   });
 
+  it('does give each sentence its loudest 0.1 s sample', () => {
+    const loudness = [
+      { t: 0.5, lufs: -30 },
+      { t: 1, lufs: -12.34 },
+      { t: 3, lufs: -5 },
+    ];
+    const signals = computeSignals(transcript(sentence(0, 0, 2, 'A', 5)), loudness);
+    expect(signals.sentences[0]?.peakLufs).toBe(-12.3);
+  });
+
   it('reports null loudness when a sentence has only silence', () => {
     const signals = computeSignals(transcript(sentence(0, 0, 2, 'A', 5)), [{ t: 1, lufs: -120 }]);
-    expect(signals.sentences[0]?.loudnessLufs).toBeNull();
+    expect(signals.sentences[0]).toMatchObject({ loudnessLufs: null, peakLufs: null });
   });
 
   it('reads the audio and transcript only, no video (Phase 9)', () => {
@@ -61,6 +71,7 @@ describe('computeSignals', () => {
     expect(Object.keys(signals.sentences[0] ?? {}).sort()).toEqual([
       'index',
       'loudnessLufs',
+      'peakLufs',
       'speakerSwitch',
       'wordsPerSecond',
     ]);

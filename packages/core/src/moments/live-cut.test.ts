@@ -30,6 +30,20 @@ describe('spikeCandidate', () => {
     expect(spikeCandidate(early, live(94))[0]?.ranges).toEqual([{ from: 2, to: 2 }]);
   });
 
+  it('does pick the silent sentences around the spike', () => {
+    const quiet = transcriptOf([
+      [0, 50, 'S0', 'we start here'],
+      [50, 60, '', ''],
+      [60, 70, '', ''],
+      [70, 80, '', ''],
+      [80, 90, '', ''],
+      [90, 100, '', ''],
+      [100, 110, '', ''],
+      [110, 140, 'S0', 'that was insane'],
+    ]);
+    expect(spikeCandidate(quiet, live(94))[0]?.ranges).toEqual([{ from: 2, to: 6 }]);
+  });
+
   it('does give no candidate for an empty transcript', () => {
     expect(spikeCandidate(transcriptOf([]), live(94))).toEqual([]);
   });

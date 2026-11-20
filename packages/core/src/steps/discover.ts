@@ -158,8 +158,9 @@ export function discoverStep(
     run: async (jobDir) => {
       const inputs = await loadTagInputs(jobDir);
       const count = inputs.transcript.sentences.length;
+      // Silence has sentences too (Phase 17), so only a file too short for one has none.
       if (!count) {
-        throw new Error('The transcript is empty: there is no speech to find moments in');
+        throw new Error('The transcript is empty: the video is too short to find moments in');
       }
       const request = {
         schema: discoverSchema(count),

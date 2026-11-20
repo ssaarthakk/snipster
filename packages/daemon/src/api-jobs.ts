@@ -137,27 +137,6 @@ export const listClips: Handler = async (deps) => {
   return ok({ clips: perJob.flat() });
 };
 
-// Fix & recheck: only a Short the safety check held for a failure, that you haven't decided on,
-// whose source video is still on disk (the heal renders it again).
-export const healClip: Handler = async (deps, _body, [jobId = '', nn = '']) => {
-  if (!jobExists(deps.db, jobId)) {
-    return error(404, 'unknown job');
-  }
-  const job = getJob(deps.db, jobId);
-  const short = ((await latestShorts(jobDirIn(deps, job))) ?? []).find((s) => s.nn === nn);
-  if (!short || gateOf(short.judge) !== 'held') {
-    return error(409, 'only a Short the safety check held can be fixed');
-  }
-  if (job.freedAt) {
-    return error(409, 'its source video was already deleted to free space');
-  }
-  if (listDecisions(deps.db).has(`${jobId}/${nn}`)) {
-    return error(409, 'you already decided on this Short');
-  }
-  deps.heal(job, nn);
-  return ok(null, 202);
-};
-
 // Cleared or rejected: a post that isn't uploaded yet (or was cancelled) goes, so the Short is back
 // in review and never uploads. One already on YouTube stays (delete it in Studio).
 function takeBack(deps: ApiDeps, jobId: string, nn: string) {

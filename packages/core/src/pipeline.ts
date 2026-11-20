@@ -109,7 +109,7 @@ export async function pipelineSteps(
     audioStep(ctx, mode),
     transcribeStep(ctx),
     diarizeStep(ctx),
-    transcriptStep,
+    transcriptStep(mode),
     audioEventsStep(ctx),
     clipsStep(source, clipsOfVod),
     chatStep(source, chatOfVod, live),

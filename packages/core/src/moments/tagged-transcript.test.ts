@@ -35,22 +35,16 @@ describe('tagger', () => {
   const lines = tagger(inputs).full().split('\n');
 
   it('numbers each sentence with its time and speaker', () => {
-    expect(lines[1]).toBe('[0] (0:05–0:09) SPEAKER_00: Nobody tells you this.');
+    expect(lines[0]).toBe('[0] (0:05–0:09) SPEAKER_00: Nobody tells you this.');
   });
 
   it('marks sentences 6 LU above the episode median as loud', () => {
-    expect(lines[2]).toContain('[LOUD]');
+    expect(lines[1]).toContain('[LOUD]');
     expect(lines.filter((line) => line.includes('[LOUD]'))).toHaveLength(1);
   });
 
   it('tags laughter on the sentence it follows, and no visual cues (Phase 9: text and audio only)', () => {
-    expect(lines[3]).toBe('[2] (0:13–0:15) SPEAKER_01: No way. [LAUGHTER 1.8s]');
-  });
-
-  it('writes non-speech stretches of 3 s or more as their own lines', () => {
-    expect(lines[0]).toBe('[—] (0:00–0:05) no speech');
-    expect(lines[4]).toBe('[—] (0:15–0:25) no speech: laughter, cheering');
-    expect(lines.at(-1)).toBe('[3] (0:25–0:28) SPEAKER_00: We did it anyway. [LOW-CONF]');
+    expect(lines[2]).toBe('[2] (0:13–0:15) SPEAKER_01: No way. [LAUGHTER 1.8s]');
   });
 
   it('uses speaker names when known', () => {
@@ -128,7 +122,6 @@ describe('tagger with game sounds', () => {
   it('does keep laughter on the sentence it follows', () => {
     expect(line(event('laughter', 15.5, 17.3), event('laughter', 22, 24))).toBe(
       '[2] (0:13–0:15) SPEAKER_01: No way. [LAUGHTER 1.8s]\n' +
-        '[—] (0:15–0:25) no speech: laughter\n' +
         '[3] (0:25–0:28) SPEAKER_00: We did it anyway. [LOW-CONF]',
     );
   });
@@ -149,5 +142,93 @@ describe('tagger word ranges', () => {
   it('gives every word its global index for word-level edits', () => {
     const line = tagger(inputs).wordRange({ from: 2, to: 2 });
     expect(line).toBe('[2] (0:13–0:15) SPEAKER_01: No{10} way.{11} [LAUGHTER 1.8s]');
+  });
+});
+
+describe('tagger with silence', () => {
+  const silent = transcriptOf([
+    [5, 9, 'SPEAKER_00', 'Watch this jump.'],
+    [9, 15, '', ''],
+    [15, 18, 'SPEAKER_00', 'Oh no!'],
+    [18, 28, '', ''],
+    [28, 38, '', ''],
+    [38, 45, '', ''],
+    [45, 47, 'SPEAKER_00', 'Again.'],
+  ]);
+  // Spoken lines by their mean, silent ones by their peak; the silent means are loud on purpose.
+  const levels: [number, number | null][] = [
+    [-20, null],
+    [-10, -10],
+    [-13.5, null],
+    [-10, -10],
+    [-10, -3],
+    [-10, -10],
+    [-20, null],
+  ];
+  const quiet: Signals = {
+    sentences: levels.map(([mean, peakLufs], index) => ({ ...signal(index, mean), peakLufs })),
+  };
+  const sound = (label: string, start: number, end: number) => ({
+    label,
+    start,
+    end,
+    confidence: 0.5,
+  });
+  const silence = (chat = { rate: [] as number[] }) =>
+    tagger({
+      transcript: silent,
+      signals: quiet,
+      events: { events: [sound('laughter', 9.5, 11), sound('crash', 12, 14)] },
+      clips: [],
+      chat,
+    });
+  const lines = silence().full().split('\n');
+
+  it('does give each silent sentence its own numbered no-speech line', () => {
+    expect(lines).toHaveLength(7);
+    expect(lines[5]).toBe('[5] (0:38–0:45) no speech');
+  });
+
+  it('does keep laughter on the sentence it follows when silence follows', () => {
+    expect(lines[0]).toBe('[0] (0:05–0:09) SPEAKER_00: Watch this jump. [LAUGHTER 1.5s]');
+  });
+
+  it('does keep `just before` on the reaction and tag the crash on its silent line', () => {
+    expect(lines[1]).toBe('[1] (0:09–0:15) no speech [LAUGHTER 1.5s] [CRASH 2.0s]');
+    expect(lines[2]).toContain('Oh no! [LOUD] [CRASH 2.0s just before]');
+  });
+
+  it('does not count silence toward the loud median', () => {
+    expect(lines.filter((line) => line.includes('[LOUD]'))).toEqual([
+      '[2] (0:15–0:18) SPEAKER_00: Oh no! [LOUD] [CRASH 2.0s just before]',
+      '[4] (0:28–0:38) no speech [LOUD]',
+    ]);
+  });
+
+  it('does mark a silent sentence loud against the silence around it', () => {
+    expect(lines[4]).toBe('[4] (0:28–0:38) no speech [LOUD]');
+    expect(lines[3]).toBe('[3] (0:18–0:28) no speech');
+  });
+
+  // Ten minutes of chat at 1 message a second, with a burst of 6 a second at `atS`.
+  const spikeAt = (atS: number) => {
+    const rate = Array.from({ length: 600 }, () => 1);
+    rate.fill(6, atS, atS + 10);
+    return silence({ rate }).full().split('\n');
+  };
+
+  it('does tag chat on the spoken sentence when one is in the span', () => {
+    expect(spikeAt(20)[2]).toContain('Oh no! [LOUD] [CRASH 2.0s just before] [CHAT ×6]');
+  });
+
+  it('does tag chat on the last silent sentence when nobody spoke in the span', () => {
+    expect(spikeAt(40)[5]).toBe('[5] (0:38–0:45) no speech [CHAT ×6]');
+  });
+
+  it('does show a silent sentence’s tick range in the word view', () => {
+    expect(silence().wordRange({ from: 1, to: 2 })).toBe(
+      '[1] (0:09–0:15) no speech·{3–8} [LAUGHTER 1.5s] [CRASH 2.0s]\n' +
+        '[2] (0:15–0:18) SPEAKER_00: Oh{9} no!{10} [LOUD] [CRASH 2.0s just before]',
+    );
   });
 });

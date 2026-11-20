@@ -1,6 +1,8 @@
-// asr.json + diarization.json → transcript.json (product-plan §6 S3).
+// asr.json + diarization.json → transcript.json (product-plan §6 S3), with silence as ticks
+// (Phase 17).
 import type { AsrOutput, Sentence, Transcript, Turn, Word } from '@snipster/shared';
 import { mean } from './mean.ts';
+import { silentSentences, type Unnumbered } from './silence.ts';
 
 const SENTENCE_GAP_S = 0.8;
 const LOW_CONFIDENCE = 0.6;
@@ -68,17 +70,18 @@ function toSentence(words: readonly Word[], index: number): Sentence {
     start: first?.start ?? 0,
     end: last?.end ?? 0,
     speaker: first?.speaker ?? DEFAULT_SPEAKER,
-    text: words.map((word) => word.text).join(' '),
+    text: first?.silent ? '' : words.map((word) => word.text).join(' '),
     confidence,
     lowConfidence: confidence < LOW_CONFIDENCE,
     firstWord: first?.index ?? 0,
     lastWord: last?.index ?? 0,
+    ...(first?.silent && { silent: true }),
   };
 }
 
-function splitOnBoundaries(words: readonly Word[]): Word[][] {
-  const groups: Word[][] = [];
-  let current: Word[] = [];
+function splitOnBoundaries(words: readonly Unnumbered[]): Unnumbered[][] {
+  const groups: Unnumbered[][] = [];
+  let current: Unnumbered[] = [];
   words.forEach((word, i) => {
     current.push(word);
     const next = words[i + 1];
@@ -102,9 +105,9 @@ const MIN_PART_S = 3;
 const CLAUSE_END = /[,;:—–]["')\]]*$/;
 const CLAUSE_BONUS_S = 0.3;
 
-const span = (words: readonly Word[]) => (words.at(-1)?.end ?? 0) - (words[0]?.start ?? 0);
+const span = (words: readonly Unnumbered[]) => (words.at(-1)?.end ?? 0) - (words[0]?.start ?? 0);
 
-function splitLong(words: readonly Word[]): Word[][] {
+function splitLong(words: readonly Unnumbered[]): Unnumbered[][] {
   if (span(words) <= MAX_SENTENCE_S) {
     return [[...words]];
   }
@@ -129,20 +132,39 @@ function splitLong(words: readonly Word[]): Word[][] {
     : [...splitLong(words.slice(0, best + 1)), ...splitLong(words.slice(best + 1))];
 }
 
-const splitSentences = (words: readonly Word[]): Sentence[] =>
-  splitOnBoundaries(words)
-    .flatMap(splitLong)
-    .map((group, index) => toSentence(group, index));
+const spanOf = (words: readonly Unnumbered[]) => ({
+  start: words[0]?.start ?? 0,
+  end: words.at(-1)?.end ?? 0,
+});
 
-export function buildTranscript(asr: AsrOutput, turns: readonly Turn[]): Transcript {
-  const words: Word[] = fillTimes(asr.words)
+// Spoken and silent sentences in time order, words and sentences numbered once.
+function numbered(groups: readonly Unnumbered[][]): Pick<Transcript, 'words' | 'sentences'> {
+  const words: Word[] = [];
+  const sentences = [...groups]
+    .sort((a, b) => spanOf(a).start - spanOf(b).start)
+    .map((group, index) => {
+      const first = words.length;
+      words.push(...group.map((word, k) => ({ ...word, index: first + k })));
+      return toSentence(words.slice(first), index);
+    });
+  return { words, sentences };
+}
+
+// `durationS`: the source's length, so silence after the last word (or a file without speech)
+// gets ticks too.
+export function buildTranscript(
+  asr: AsrOutput,
+  turns: readonly Turn[],
+  durationS: number,
+): Transcript {
+  const spoken: Unnumbered[] = fillTimes(asr.words)
     .map((word) => ({ ...word, text: word.text.trim() }))
     .filter((word) => word.text.length > 0)
-    .map((word, index) => ({ ...word, index, speaker: speakerAt(word.start, word.end, turns) }));
+    .map((word) => ({ ...word, speaker: speakerAt(word.start, word.end, turns) }));
+  const sentences = splitOnBoundaries(spoken).flatMap(splitLong);
   return {
     language: asr.language,
-    speakers: [...new Set(words.map((word) => word.speaker))],
-    words,
-    sentences: splitSentences(words),
+    speakers: [...new Set(spoken.map((word) => word.speaker))],
+    ...numbered([...sentences, ...silentSentences(sentences.map(spanOf), durationS)]),
   };
 }

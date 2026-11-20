@@ -114,6 +114,8 @@ export const SignalsSchema = z.object({
     z.object({
       index: z.number().int(),
       loudnessLufs: z.number().nullable(),
+      // The loudest 0.1 s sample (Phase 17); missing in signals.json written before.
+      peakLufs: z.number().nullable().optional(),
       wordsPerSecond: z.number(),
       speakerSwitch: z.boolean(),
     }),

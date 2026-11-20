@@ -1,7 +1,8 @@
 // The numbered, tagged transcript that discovery and ranking read (product-plan §6 S5):
 //   [143] (12:09–12:15) SPEAKER_01: The first ten investors all said no. [LOUD]
-//   [—] (12:15–12:22) no speech: cheering
-// Non-speech lines keep action-driven videos (stunts, reveals) visible to a text-only reader. Tags come
+//   [144] (12:15–12:22) no speech [CHEERING 2.1s]
+// No-speech lines (silent sentences, Phase 17) keep action (stunts, reveals, gameplay) visible to a
+// text-only reader, and let Claude pick it by index. Tags come
 // from the audio, the VOD's clips and its chat (Phase 9, 13, 15): moments are found before any video
 // is downloaded.
 import {
@@ -27,12 +28,15 @@ export type TagInputs = {
 
 // Bump when the line format or a threshold changes: the Claude steps that read it then re-run.
 // 2: no expression or cut tags (Phase 9). 3: [CLIPPED] tags, and game sounds on the sentence after
-// them (Phase 13). 4: [CHAT ×n] tags (Phase 15).
-export const TAGGER_VERSION = 4;
+// them (Phase 13). 4: [CHAT ×n] tags (Phase 15). 5: indexed no-speech lines (Phase 17).
+export const TAGGER_VERSION = 5;
 
 const LOUD_LU = 6;
 const EVENT_AFTER_S = 1.5;
-const GAP_S = 3;
+// ponytail: a silent sentence is loud by its peak against the silence around it (game sound has
+// no speech to compare with); both guesses, tune them on the first GTA jobs.
+const SILENT_LOUD_LU = 6;
+const SILENT_AROUND_S = 60;
 
 export function clock(seconds: number): string {
   const total = Math.floor(seconds);
@@ -56,22 +60,30 @@ function causedSentence(sentences: readonly Sentence[], event: Event): Sentence 
   return near && GAME_EVENTS.includes(event.label) ? next : null;
 }
 
-// Each event is tagged once: on the sentence it starts in, the one a game sound comes just before,
-// or the one it follows closely (laughter comes right after the joke).
+// Each event is tagged once on a spoken sentence: the one it starts in, the one a game sound comes
+// just before, or the one it follows closely (laughter comes right after the joke). One that starts
+// in silence is also tagged on that silent sentence.
 function eventTagsBySentence(inputs: TagInputs): Map<number, string[]> {
   const tags = new Map<number, string[]>();
-  const { sentences } = inputs.transcript;
+  const add = (sentence: Sentence, tag: string) =>
+    tags.set(sentence.index, [...(tags.get(sentence.index) ?? []), tag]);
+  const spoken = inputs.transcript.sentences.filter((s) => !s.silent);
+  const silent = inputs.transcript.sentences.filter((s) => s.silent);
   for (const event of inputs.events.events) {
-    const inside = sentences.find((s) => event.start >= s.start && event.start <= s.end);
-    const caused = inside ? null : causedSentence(sentences, event);
+    const startsIn = (s: Sentence) => event.start >= s.start && event.start <= s.end;
+    const inside = spoken.find(startsIn);
+    const caused = inside ? null : causedSentence(spoken, event);
     const sentence =
       inside ??
       caused ??
-      sentences.findLast((s) => event.start > s.end && event.start <= s.end + EVENT_AFTER_S);
+      spoken.findLast((s) => event.start > s.end && event.start <= s.end + EVENT_AFTER_S);
+    const label = `${event.label.toUpperCase()} ${(event.end - event.start).toFixed(1)}s`;
     if (sentence) {
-      const length = `${(event.end - event.start).toFixed(1)}s${caused ? ' just before' : ''}`;
-      const tag = `[${event.label.toUpperCase()} ${length}]`;
-      tags.set(sentence.index, [...(tags.get(sentence.index) ?? []), tag]);
+      add(sentence, `[${label}${caused ? ' just before' : ''}]`);
+    }
+    const quiet = inside ? undefined : silent.find(startsIn);
+    if (quiet) {
+      add(quiet, `[${label}]`);
     }
   }
   return tags;
@@ -98,14 +110,14 @@ function clipTagsBySentence({ clips, transcript }: TagInputs): Map<number, strin
   return tags;
 }
 
-// A spike is tagged on the last sentence in the stretch before it: chat reacts after the moment.
+// A spike is tagged on the last spoken sentence in the stretch before it (chat reacts after the
+// moment), else on the last silent one.
 function chatTagsBySentence({ chat, transcript }: TagInputs): Map<number, string[]> {
   const tags = new Map<number, string[]>();
   for (const spike of chatSpikes(chat)) {
     const span = spikeSpan(spike);
-    const sentence = transcript.sentences.findLast(
-      (s) => s.start <= span.end && s.end >= span.start,
-    );
+    const hits = transcript.sentences.filter((s) => s.start <= span.end && s.end >= span.start);
+    const sentence = hits.findLast((s) => !s.silent) ?? hits.at(-1);
     if (sentence) {
       tags.set(sentence.index, [`[CHAT ×${Math.round(spike.ratio)}]`]);
     }
@@ -113,29 +125,43 @@ function chatTagsBySentence({ chat, transcript }: TagInputs): Map<number, string
   return tags;
 }
 
-function gapLine(inputs: TagInputs, start: number, end: number): string {
-  const labels = new Set(
-    inputs.events.events.filter((e) => e.start < end && e.end > start).map((e) => e.label),
-  );
-  const details = [...labels];
-  return `[—] (${clock(start)}–${clock(end)}) no speech${details.length ? `: ${details.join(', ')}` : ''}`;
+// Spoken sentences 6 LU over the median spoken sentence; silent ones by their peak against the
+// silent sentences around them.
+function loudSentences({ transcript, signals }: TagInputs): Set<number> {
+  const byIndex = new Map(signals.sentences.map((s) => [s.index, s]));
+  const spoken = transcript.sentences.filter((s) => !s.silent);
+  const silent = transcript.sentences.filter((s) => s.silent);
+  const means = spoken.flatMap((s) => byIndex.get(s.index)?.loudnessLufs ?? []);
+  const loudAt = (median(means) ?? Number.POSITIVE_INFINITY) + LOUD_LU;
+  const peak = (s: Sentence) => byIndex.get(s.index)?.peakLufs ?? null;
+  const loudSilence = (s: Sentence, lufs: number) => {
+    const around = silent.filter((n) => Math.abs(n.start - s.start) <= SILENT_AROUND_S);
+    return lufs >= (median(around.flatMap((n) => peak(n) ?? [])) ?? lufs) + SILENT_LOUD_LU;
+  };
+  const loud = [
+    ...spoken.filter(
+      (s) => (byIndex.get(s.index)?.loudnessLufs ?? Number.NEGATIVE_INFINITY) >= loudAt,
+    ),
+    ...silent.filter((s) => {
+      const lufs = peak(s);
+      return lufs !== null && loudSilence(s, lufs);
+    }),
+  ];
+  return new Set(loud.map((s) => s.index));
 }
 
 type Context = {
   readonly inputs: TagInputs;
   readonly names: ReadonlyMap<string, string>;
-  readonly signals: ReadonlyMap<number, Signals['sentences'][number]>;
-  readonly loudAt: number;
+  readonly loud: ReadonlySet<number>;
   readonly events: ReadonlyMap<number, string[]>;
   readonly clips: ReadonlyMap<number, string[]>;
   readonly chat: ReadonlyMap<number, string[]>;
 };
 
 function tags(ctx: Context, s: Sentence): string[] {
-  const signal = ctx.signals.get(s.index);
-  const loud = signal?.loudnessLufs != null && signal.loudnessLufs >= ctx.loudAt;
   return [
-    ...(loud ? ['[LOUD]'] : []),
+    ...(ctx.loud.has(s.index) ? ['[LOUD]'] : []),
     ...(ctx.events.get(s.index) ?? []),
     ...(ctx.clips.get(s.index) ?? []),
     ...(ctx.chat.get(s.index) ?? []),
@@ -143,48 +169,29 @@ function tags(ctx: Context, s: Sentence): string[] {
   ];
 }
 
-// With `withWords`, every word carries its index ("money{2214}") for edits at word level.
+// With `withWords`, every word carries its index ("money{2214}") for edits at word level, and a
+// silent sentence its tick range ("no speech·{5510–5516}").
 function sentenceLine(ctx: Context, s: Sentence, withWords: boolean): string {
+  const head = `[${s.index}] (${clock(s.start)}–${clock(s.end)})`;
+  if (s.silent) {
+    const ticks = withWords ? `·{${s.firstWord}–${s.lastWord}}` : '';
+    return [`${head} no speech${ticks}`, ...tags(ctx, s)].join(' ');
+  }
   const name = ctx.names.get(s.speaker);
   const speaker = name ? `${name} (${s.speaker})` : s.speaker;
   const words = ctx.inputs.transcript.words.slice(s.firstWord, s.lastWord + 1);
   const said = withWords ? words.map((w) => `${w.text}{${w.index}}`).join(' ') : s.text;
-  const text = `[${s.index}] (${clock(s.start)}–${clock(s.end)}) ${speaker}: ${said}`;
-  return [text, ...tags(ctx, s)].join(' ');
+  return [`${head} ${speaker}: ${said}`, ...tags(ctx, s)].join(' ');
 }
 
-function rangeLines(ctx: Context, { from, to }: SentenceRange, withWords = false): string[] {
-  const sentences = ctx.inputs.transcript.sentences.slice(from, to + 1);
-  return sentences.flatMap((s, i) => {
-    const previous = sentences[i - 1];
-    const gap = previous && s.start - previous.end >= GAP_S;
-    return [
-      ...(gap ? [gapLine(ctx.inputs, previous.end, s.start)] : []),
-      sentenceLine(ctx, s, withWords),
-    ];
-  });
-}
-
-function fullLines(ctx: Context): string[] {
-  const { sentences } = ctx.inputs.transcript;
-  const first = sentences[0];
-  const last = sentences.at(-1);
-  if (!first || !last) {
-    return [];
-  }
-  return [
-    ...(first.start >= GAP_S ? [gapLine(ctx.inputs, 0, first.start)] : []),
-    ...rangeLines(ctx, { from: 0, to: sentences.length - 1 }),
-  ];
-}
+const rangeLines = (ctx: Context, { from, to }: SentenceRange, withWords = false): string[] =>
+  ctx.inputs.transcript.sentences.slice(from, to + 1).map((s) => sentenceLine(ctx, s, withWords));
 
 export function tagger(inputs: TagInputs, names: ReadonlyMap<string, string> = new Map()) {
-  const loudness = inputs.signals.sentences.flatMap((s) => s.loudnessLufs ?? []);
   const ctx: Context = {
     inputs,
     names,
-    signals: new Map(inputs.signals.sentences.map((s) => [s.index, s])),
-    loudAt: (median(loudness) ?? Number.POSITIVE_INFINITY) + LOUD_LU,
+    loud: loudSentences(inputs),
     events: eventTagsBySentence(inputs),
     clips: clipTagsBySentence(inputs),
     chat: chatTagsBySentence(inputs),
@@ -192,6 +199,6 @@ export function tagger(inputs: TagInputs, names: ReadonlyMap<string, string> = n
   return {
     range: (range: SentenceRange) => rangeLines(ctx, range).join('\n'),
     wordRange: (range: SentenceRange) => rangeLines(ctx, range, true).join('\n'),
-    full: () => fullLines(ctx).join('\n'),
+    full: () => rangeLines(ctx, { from: 0, to: inputs.transcript.sentences.length - 1 }).join('\n'),
   };
 }

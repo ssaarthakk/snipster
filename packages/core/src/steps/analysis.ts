@@ -6,6 +6,7 @@ import {
   DiarizationOutputSchema,
   FacesSchema,
   type FaceTrack,
+  MediaSchema,
   ShotsSchema,
   TranscriptSchema,
 } from '@snipster/shared';
@@ -90,18 +91,24 @@ function sectionFacesStep(ctx: WorkerContext): Step {
   };
 }
 
-export const transcriptStep: Step = {
-  name: 'transcript',
-  // 2: run-on sentences over 15 s are split at their best pause.
-  version: 2,
-  inputs: ['asr.json', 'diarization.json'],
-  outputs: ['transcript.json'],
-  run: async (jobDir) => {
-    const asr = await readJson(join(jobDir, 'asr.json'), AsrOutputSchema);
-    const { turns } = await readJson(join(jobDir, 'diarization.json'), DiarizationOutputSchema);
-    await writeJson(join(jobDir, 'transcript.json'), buildTranscript(asr, turns));
-  },
-};
+export function transcriptStep(mode: VideoMode): Step {
+  // The source's length, for the silence after the last word: a link knows it from its audio
+  // (media.json), a local file or full download from its probe. Both have `durationS`.
+  const lengthFile = mode === 'full' ? 'probe.json' : 'media.json';
+  return {
+    name: 'transcript',
+    // 2: run-on sentences over 15 s are split at their best pause. 3: silence as ticks (Phase 17).
+    version: 3,
+    inputs: ['asr.json', 'diarization.json', lengthFile],
+    outputs: ['transcript.json'],
+    run: async (jobDir) => {
+      const asr = await readJson(join(jobDir, 'asr.json'), AsrOutputSchema);
+      const { turns } = await readJson(join(jobDir, 'diarization.json'), DiarizationOutputSchema);
+      const { durationS } = await readJson(join(jobDir, lengthFile), MediaSchema);
+      await writeJson(join(jobDir, 'transcript.json'), buildTranscript(asr, turns, durationS));
+    },
+  };
+}
 
 export const speakersStep: Step = {
   name: 'speakers',

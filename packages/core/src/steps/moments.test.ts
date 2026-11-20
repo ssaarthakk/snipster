@@ -96,6 +96,17 @@ describe('discover → merge → rank', () => {
     expect(prompts).toHaveLength(2);
     expect(prompts[1]).toContain('did not match the required schema');
   });
+
+  it('does not throw on a speechless job: its silence has indices', async () => {
+    const quiet = await jobWithAnalysis([
+      [0, 10, '', ''],
+      [10, 20, '', ''],
+    ]);
+    const { run, prompts } = fakeClaude([{ speakers: [], candidates: [candidate(0, 1, 60)] }]);
+    await discoverStep('emotion', ctx(run)).run(quiet);
+    expect(prompts[0]).toContain('[1] (0:10–0:20) no speech');
+    await rm(quiet, { recursive: true, force: true });
+  });
 });
 
 describe('judgeRound', () => {

@@ -38,8 +38,9 @@ export function parseLoudness(stdout: string): LoudnessSample[] {
 export function signalsStep(ctx: WorkerContext, mode: VideoMode = 'full'): Step {
   return {
     name: 'signals',
-    // 2: no facial expressions (Phase 9: no video yet when moments are found).
-    version: 2,
+    // 2: no facial expressions (Phase 9: no video yet when moments are found). 3: peak loudness,
+    // and silent sentences (Phase 17).
+    version: 3,
     inputs: [mode === 'full' ? WAV_48K.file : AUDIO_SOURCE, 'transcript.json'],
     outputs: ['signals.json'],
     run: async (jobDir) => {

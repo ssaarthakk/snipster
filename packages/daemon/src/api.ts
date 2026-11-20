@@ -12,7 +12,7 @@ import {
   putGoogleClient,
   putTwitchClient,
 } from './api-channels.ts';
-import { hookClip, trimClip } from './api-edits.ts';
+import { healClip, hookClip, trimClip } from './api-edits.ts';
 import {
   type ApiDeps,
   type ApiRequest,
@@ -27,7 +27,6 @@ import {
   createJob,
   decide,
   freeNow,
-  healClip,
   jobLog,
   listClips,
   removeJob,

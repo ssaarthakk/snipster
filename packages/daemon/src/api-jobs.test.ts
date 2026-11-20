@@ -182,6 +182,7 @@ describe('Fix & recheck', () => {
     const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
       .body as { id: string };
     await finishedJob(d, 'https://youtu.be/v1');
+    setJobStatus(d.db, job.id, 'done');
     expect((await call(d, 'POST', `/clips/${job.id}/02/heal`)).status).toBe(202);
     expect(d.healed).toEqual([`${job.id}/02`]);
     expect((await call(d, 'POST', `/clips/${job.id}/01/heal`)).status).toBe(409);
@@ -210,6 +211,7 @@ describe('Review edits', () => {
     const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
       .body as { id: string };
     await finishedJob(d, 'https://youtu.be/v1');
+    setJobStatus(d.db, job.id, 'done');
     await writeFile(
       join(jobsRoot(), 'folder-v1', 'shorts', '02.intent.json'),
       JSON.stringify(intent),
@@ -244,6 +246,29 @@ describe('Review edits', () => {
     expect((await call(d, 'POST', `/clips/${job.id}/02/trim`, { edge: 'end', by: 2 })).status).toBe(
       400,
     );
+    expect(d.healed).toEqual([]);
+  });
+
+  // A re-run job has its old intents beside a new transcript until design ends (Phase 17).
+  it('does refuse an edit or a fix while the job runs', async () => {
+    const d = deps();
+    const { id } = await addSource(d);
+    const job = (await call(d, 'POST', '/jobs', { url: 'https://youtu.be/v1', sourceId: id }))
+      .body as { id: string };
+    await finishedJob(d, 'https://youtu.be/v1');
+    await writeFile(
+      join(jobsRoot(), 'folder-v1', 'shorts', '02.intent.json'),
+      JSON.stringify(intent),
+    );
+    setJobStatus(d.db, job.id, 'running');
+    const refused = {
+      status: 409,
+      body: { error: 'the job is running again: wait until it is done' },
+    };
+    expect(
+      await call(d, 'POST', `/clips/${job.id}/02/trim`, { edge: 'end', by: -1 }),
+    ).toMatchObject(refused);
+    expect(await call(d, 'POST', `/clips/${job.id}/02/heal`)).toMatchObject(refused);
     expect(d.healed).toEqual([]);
   });
 });
