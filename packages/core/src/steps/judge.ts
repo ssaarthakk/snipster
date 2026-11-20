@@ -28,16 +28,14 @@ import { freshLog, LLM_SETTINGS, promptParams } from './discover.ts';
 import { finalIntent, REVIEW_INPUTS, reviewer } from './review.ts';
 import { SHORTS_LISTS } from './shorts.ts';
 
-// The Short's words in playing order: the hook, then the segments.
+// The Short's words in playing order: the hook, then the segments. Ticks have no words.
 function spokenText(words: readonly Word[], intent: EdlIntent): string {
   const ranges = [...(intent.hook ? [intent.hook] : []), ...intent.segments];
   return ranges
-    .map((r) =>
-      words
-        .slice(r.from, r.to + 1)
-        .map((w) => w.text)
-        .join(' '),
-    )
+    .map((r) => {
+      const spoken = words.slice(r.from, r.to + 1).filter((w) => !w.silent);
+      return spoken.length ? spoken.map((w) => w.text).join(' ') : '(no speech)';
+    })
     .join('\n');
 }
 

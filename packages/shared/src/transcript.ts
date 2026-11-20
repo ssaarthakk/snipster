@@ -28,6 +28,9 @@ const WordSchema = z.object({
   end: z.number(),
   confidence: z.number(),
   speaker: z.string(),
+  // A tick (Phase 17): about 1 s of footage without speech, indexed like a word. Its text and
+  // speaker are empty.
+  silent: z.literal(true).optional(),
 });
 export type Word = z.infer<typeof WordSchema>;
 
@@ -42,6 +45,8 @@ const SentenceSchema = z.object({
   lowConfidence: z.boolean(),
   firstWord: z.number().int(),
   lastWord: z.number().int(),
+  // A silent sentence: a run of ticks.
+  silent: z.literal(true).optional(),
 });
 export type Sentence = z.infer<typeof SentenceSchema>;
 
@@ -52,3 +57,27 @@ export const TranscriptSchema = z.object({
   sentences: z.array(SentenceSchema),
 });
 export type Transcript = z.infer<typeof TranscriptSchema>;
+
+type Range = { readonly from: number; readonly to: number };
+
+// The nearest spoken word from word i in one direction, skipping ticks. A loop, not a slice:
+// tighten calls it on the whole transcript.
+function nearestSpoken(words: readonly Word[], i: number, step: 1 | -1): Word | undefined {
+  for (let j = i + step; j >= 0 && j < words.length; j += step) {
+    const word = words[j];
+    if (word && !word.silent) {
+      return word;
+    }
+  }
+  return undefined;
+}
+
+export const spokenBefore = (words: readonly Word[], i: number) => nearestSpoken(words, i, -1);
+export const spokenAfter = (words: readonly Word[], i: number) => nearestSpoken(words, i, 1);
+
+// A tick with spoken words on both sides inside the range: a pause, cut like any pause.
+export function interiorTick(words: readonly Word[], range: Range, i: number): boolean {
+  const before = spokenBefore(words, i)?.index ?? Number.NEGATIVE_INFINITY;
+  const after = spokenAfter(words, i)?.index ?? Number.POSITIVE_INFINITY;
+  return words[i]?.silent === true && before >= range.from && after <= range.to;
+}

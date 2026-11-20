@@ -59,3 +59,18 @@ describe('isAction', () => {
     expect(isAction(pieces, talking, [event('explosion', 18, 40)])).toBe(false);
   });
 });
+
+describe('isAction with ticks', () => {
+  it('does call a tick-only Short action', () => {
+    const ticks: Word[] = Array.from({ length: 20 }, (_, i) => ({
+      index: i,
+      text: '',
+      start: i,
+      end: i + 1,
+      confidence: 1,
+      speaker: '',
+      silent: true,
+    }));
+    expect(isAction(pieces, ticks, [])).toBe(true);
+  });
+});

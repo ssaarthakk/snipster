@@ -164,3 +164,19 @@ describe('overlap', () => {
     ).toBe(10);
   });
 });
+
+describe('mergeCandidates with ticks (17a)', () => {
+  it('does count only spoken words toward an unclear moment', () => {
+    // A low-confidence spoken sentence, then 20 s without speech (20 ticks).
+    const quiet = transcriptOf(
+      [
+        [0, 10, 'S0', 'line 0'],
+        [10, 20, '', ''],
+        [20, 30, '', ''],
+      ],
+      [0],
+    );
+    const merged = mergeCandidates(quiet, [{ lens: 'story', candidates: [candidate(0, 2, 90)] }]);
+    expect(merged.candidates[0]?.flags).toEqual([expect.stringContaining('unclear')]);
+  });
+});

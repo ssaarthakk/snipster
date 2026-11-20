@@ -9,11 +9,13 @@ const ACTION_SHARE = 0.25;
 type Span = { readonly start: number; readonly end: number };
 type Piece = { readonly srcStart: number; readonly srcEnd: number };
 
+// Gaps between words, and every tick (silence indexed like a word, Phase 17).
 function speechless(words: readonly Word[]): Span[] {
-  return words.slice(1).flatMap((next, i) => {
+  const gaps = words.slice(1).flatMap((next, i) => {
     const end = words[i]?.end ?? next.start;
     return next.start - end > MIN_SPEECHLESS_S ? [{ start: end, end: next.start }] : [];
   });
+  return [...gaps, ...words.filter((w) => w.silent)];
 }
 
 // Seconds of the piece that any span covers, overlaps counted once.

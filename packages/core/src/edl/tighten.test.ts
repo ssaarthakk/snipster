@@ -2,7 +2,7 @@ import type { Word } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
 import { tightenRange } from './tighten.ts';
 
-// [text, start, end] → transcript words with global indices.
+// [text, start, end] → transcript words with global indices; empty text is a tick (17a).
 const words = (...rows: [string, number, number][]): Word[] =>
   rows.map(([text, start, end], index) => ({
     index,
@@ -11,6 +11,7 @@ const words = (...rows: [string, number, number][]): Word[] =>
     end,
     confidence: 0.9,
     speaker: 'A',
+    ...(text === '' && { confidence: 1, speaker: '', silent: true as const }),
   }));
 
 const tight = (w: Word[], from: number, to: number, keep = new Set<number>()) =>
@@ -120,5 +121,60 @@ describe('tightenRange with game sounds', () => {
 
   it('does keep the whole pause when the game sound runs up to the next word', () => {
     expect(tightenRange(w, { from: 1, to: 2 }, game([event('crash', 11, 13.4)]))).toHaveLength(1);
+  });
+});
+
+describe('tightenRange with ticks', () => {
+  // "go", three 1 s ticks, "now", two ticks: indices 0, 1–3, 4, 5–6.
+  const w = words(
+    ['go', 0, 0.5],
+    ['', 0.5, 1.5],
+    ['', 1.5, 2.5],
+    ['', 2.5, 3.5],
+    ['now', 3.5, 4],
+    ['', 4, 5],
+    ['', 5, 6],
+  );
+  const crash = { label: 'crash', start: 1, end: 2.5, confidence: 0.5 };
+  const withEvents = (from: number, to: number, events: (typeof crash)[]) =>
+    tightenRange(w, { from, to }, { keepPauses: new Set(), holds: new Map(), events, fps: 30 });
+
+  it('does play ticks at the end of a range', () => {
+    const runs = tight(w, 4, 6);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.words).toHaveLength(3);
+    expect(runs[0]?.srcEnd).toBeGreaterThan(6);
+  });
+
+  it('does play a tick-only range as one run', () => {
+    const runs = tight(w, 1, 3);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.srcStart).toBeCloseTo(0.5, 6);
+    expect(runs[0]?.srcEnd).toBeCloseTo(3.5, 6);
+  });
+
+  it('does cut ticks between spoken words like a pause', () => {
+    expect(spans(tight(w, 0, 4)).map((s) => s[2])).toEqual(['go', 'now']);
+  });
+
+  it('does keep a game sound in that pause', () => {
+    const runs = withEvents(0, 4, [crash]);
+    expect(runs).toHaveLength(2);
+    expect(runs[0]?.srcEnd).toBeCloseTo(2.5, 6);
+  });
+
+  it('does still lead in on a crash when ticks come before the first word', () => {
+    expect(withEvents(4, 4, [{ ...crash, start: 1.5, end: 2 }])[0]?.srcStart).toBeCloseTo(1.5, 6);
+  });
+
+  it('does drop a filler that stands alone between ticks', () => {
+    const filler = words(
+      ['so', 0, 0.3],
+      ['', 0.3, 1.3],
+      ['um', 1.3, 1.5],
+      ['', 1.5, 2.5],
+      ['yes', 2.5, 3],
+    );
+    expect(spans(tight(filler, 0, 4)).map((s) => s[2])).toEqual(['so', 'yes']);
   });
 });

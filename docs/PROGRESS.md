@@ -1,7 +1,13 @@
 # Progress
 
 ## Current phase
-Phase 17: Silent moments. Plan: docs/plans/2026-11-19-phase-17-silent-moments.md. Started 2026-11-19. Next: 17a. A tick-tolerant editor.
+Phase 17: Silent moments. Plan: docs/plans/2026-11-19-phase-17-silent-moments.md. Started 2026-11-19. Next: 17b. Silence gets an index.
+
+**17a. A tick-tolerant editor (2026-11-20).** No transcript has ticks yet, so nothing re-runs and no version is bumped. `Word` and `Sentence` take `silent: true` (a tick: about 1 s without speech, empty text and speaker, confidence 1). Pure helpers in `shared/transcript.ts`: `spokenBefore`, `spokenAfter` (one loop each way, no slice: tighten calls them on the whole transcript) and `interiorTick`.
+- Editor: `tightenRange` drops interior ticks, so the pause between spoken words is cut, held for a game sound or kept as before; ticks at a range's edges play. `toRun`'s neighbours, `isLoneFiller`'s pauses and `holdEnding` look at spoken words only, so the crash lead-in and the 0.4 s ending hold still work with ticks around. Captions skip ticks (the thumbnail may sit on one); `speakerOf` ignores them; `isAction` counts every tick as speechless.
+- Checks: `endsThought` accepts an ending on a tick or before one. A narration word anchor's room runs to the next spoken word (capped at 4 s); an anchor on a tick that is cut is an error. Merge's unclear share counts spoken sentences only; judge writes `(no speech)` for a wordless range. `test-transcript.ts`: a row with empty text is a silent sentence of 1 s ticks.
+- Not done: `evaluate.ts:72` (pass spoken words to `matchClip`). `matchClip` already drops words whose text normalises to empty, so ticks never reach it; a filter there would do nothing.
+- Tests: tighten (6), compile (3), edl (2), narration (2), action, merge and judge (1 each). No prompt or schema Claude sees changed. Not checked on real video yet: re-render one finished job and compare its EDLs (the plan's 17a check; they must be identical).
 
 **Before Phase 17.** Phase 15 resumed (2026-11-18, user decision: Speed streams GTA 6 live). 15c and 15d are built together, without new tests or a dry run (the user's call). Phase 16 is built; its real-video checks are still to do.
 

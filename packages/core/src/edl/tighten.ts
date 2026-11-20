@@ -2,11 +2,15 @@
 // cuts, and "um"/"uh" standing alone between pauses are dropped. Cuts fall in the gap between
 // words and snap to the output frame grid. A game sound (crash, explosion, siren) is the cause of the
 // reaction, so the cut starts on one just before the range and never jump-cuts one in a pause.
+// Ticks (silence, Phase 17) at a range's edges play; between spoken words they are that pause.
 import {
   type AudioEvents,
   GAME_EVENT_LEAD_S,
   GAME_EVENTS,
+  interiorTick,
   type SentenceRange,
+  spokenAfter,
+  spokenBefore,
   type Word,
 } from '@snipster/shared';
 
@@ -32,8 +36,8 @@ const normalize = (text: string) => text.toLowerCase().replace(/[^a-z]/g, '');
 
 function isLoneFiller(words: readonly Word[], i: number): boolean {
   const word = words[i];
-  const previous = words[i - 1];
-  const next = words[i + 1];
+  const previous = spokenBefore(words, i);
+  const next = spokenAfter(words, i);
   if (!word || !FILLER.test(normalize(word.text))) {
     return false;
   }
@@ -54,8 +58,8 @@ function toRun(all: readonly Word[], group: Word[], { lead, tail }: Edges, fps: 
   const snapUp = (t: number) => Math.ceil(t * fps - 1e-6) / fps;
   // Snapping may cross a neighbouring word's edge by less than half a frame.
   const slack = 0.5 / fps;
-  const before = all[first.index - 1]?.end ?? 0;
-  const after = all[last.index + 1]?.start ?? Number.POSITIVE_INFINITY;
+  const before = spokenBefore(all, first.index)?.end ?? 0;
+  const after = spokenAfter(all, last.index)?.start ?? Number.POSITIVE_INFINITY;
   const start = Math.max(before - slack, snapDown(Math.max(before, first.start - lead)));
   const end = Math.min(after + slack, snapUp(Math.min(after, last.end + tail)));
   return { srcStart: Math.max(0, start), srcEnd: end, words: group };
@@ -109,7 +113,9 @@ export function tightenRange(
 ): Run[] {
   const { events, fps, holds } = options;
   const range = all.slice(from, to + 1);
-  const kept = range.filter((_, i) => !isLoneFiller(range, i));
+  const kept = range.filter(
+    (_, i) => !isLoneFiller(range, i) && !interiorTick(all, { from, to }, from + i),
+  );
   const game = events.filter((e) => GAME_EVENTS.includes(e.label));
   const runs: Run[] = [];
   let group: Word[] = [];

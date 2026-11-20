@@ -77,7 +77,9 @@ export const overlap = (a: readonly Span[], b: readonly Span[]) =>
   );
 
 function lowConfidenceShare(transcript: Transcript, ranges: readonly SentenceRange[]): number {
-  const sentences = ranges.flatMap((r) => transcript.sentences.slice(r.from, r.to + 1));
+  const sentences = ranges
+    .flatMap((r) => transcript.sentences.slice(r.from, r.to + 1))
+    .filter((s) => !s.silent);
   const words = (s: (typeof sentences)[number]) => s.lastWord - s.firstWord + 1;
   const total = sentences.reduce((sum, s) => sum + words(s), 0);
   const low = sentences.filter((s) => s.lowConfidence).reduce((sum, s) => sum + words(s), 0);

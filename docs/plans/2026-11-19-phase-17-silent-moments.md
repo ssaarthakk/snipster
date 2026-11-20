@@ -68,7 +68,7 @@ handle ticks before any transcript contains one.
 
 ## Features (built in order; each ends with `pnpm check` green)
 
-### [ ] 17a. A tick-tolerant editor (no behaviour change yet)
+### [x] 17a. A tick-tolerant editor (no behaviour change yet)
 No transcript has ticks yet, so nothing re-runs and no version is bumped.
 - **Schema** (`packages/shared/src/transcript.ts:24-46`): `silent: z.literal(true).optional()` on
   `WordSchema` and `SentenceSchema`. Pure helpers there: `spokenBefore(words, i)`,

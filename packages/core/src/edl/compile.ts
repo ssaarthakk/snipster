@@ -11,6 +11,7 @@ import {
   SENTENCE_END,
   type Shots,
   type SpokenLine,
+  spokenAfter,
   type Word,
 } from '@snipster/shared';
 import { EdlError } from '../errors.ts';
@@ -109,10 +110,11 @@ function splitLong(span: Span, words: readonly Word[]): Span[] {
   ];
 }
 
+// A piece with only ticks has no speaker (null), which frameFor takes.
 function speakerOf(span: Span, words: readonly Word[]): string | null {
   const counts = new Map<string, number>();
   for (const w of words) {
-    if (w.start < span.srcEnd && w.end > span.srcStart) {
+    if (!w.silent && w.start < span.srcEnd && w.end > span.srcStart) {
       counts.set(w.speaker, (counts.get(w.speaker) ?? 0) + 1);
     }
   }
@@ -164,8 +166,8 @@ function captionsOf(intent: EdlIntent, placed: readonly Placed[]) {
         !previous || SENTENCE_END.test(previous.text) || start - previous.end > LINE_GAP_S;
       const text = censorWord(word.text);
       // Unsure words (a language switch, mumbling) would show wrong text: better no caption. A
-      // reveal's tease shows none either: they would spell out the payoff.
-      if (!p.blur && word.confidence >= MIN_CAPTION_CONFIDENCE) {
+      // reveal's tease shows none either: they would spell out the payoff. A tick has no words.
+      if (!p.blur && !word.silent && word.confidence >= MIN_CAPTION_CONFIDENCE) {
         captions.push({ text, start, end, lineStart });
       }
       // Never a reveal's blurred tease.
@@ -178,14 +180,14 @@ function captionsOf(intent: EdlIntent, placed: readonly Placed[]) {
   return { captions, thumbnailS: thumbnailS ?? Math.min(1, offset), durationS: offset };
 }
 
-// Lets the Short end a beat after its last word (never into the next one).
+// Lets the Short end a beat after its last word (never into the next spoken one).
 function holdEnding(placed: Placed[], words: readonly Word[], fps: number): Placed[] {
   const last = placed.at(-1);
   const word = last?.run.words.at(-1);
   if (!last || !word) {
     return placed;
   }
-  const next = words[word.index + 1]?.start ?? Number.POSITIVE_INFINITY;
+  const next = spokenAfter(words, word.index)?.start ?? Number.POSITIVE_INFINITY;
   const held = Math.ceil(Math.min(next, word.end + END_HOLD_S) * fps) / fps;
   const run = { ...last.run, srcEnd: Math.max(last.run.srcEnd, Math.min(held, next)) };
   return [...placed.slice(0, -1), { ...last, run }];

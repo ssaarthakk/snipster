@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Word } from './transcript.ts';
+import { interiorTick, spokenAfter, type Word } from './transcript.ts';
 
 // Phase 16a: a narrator over the clip (docs/plans/2026-11-17-phase-16-narration-formats.md).
 // Claude anchors each line to a word index or the Short's start or end, never a time (ADR-0004).
@@ -34,14 +34,14 @@ const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 // Where a Short's lines may go: its hook and segments, and a guess's freeze word (16d).
 type Anchors = { readonly ranges: readonly Range[]; readonly frozen: number | null };
 
-// The source seconds a line has: a word anchor gets the silence after its word; the freeze word
-// gets a held frame as long as its line.
+// The source seconds a line has: a word anchor gets the silence up to the next spoken word (ticks
+// are that silence); the freeze word gets a held frame as long as its line.
 function roomOf(words: readonly Word[], at: NarrationAnchor, frozen: number | null): number {
   if (typeof at !== 'number' || at === frozen) {
     return NARRATION_MAX_S;
   }
   const word = words[at];
-  const next = words[at + 1];
+  const next = spokenAfter(words, at);
   if (!word) {
     return 0;
   }
@@ -54,6 +54,9 @@ function lineErrors(words: readonly Word[], line: NarrationLine, { ranges, froze
   const { at } = line;
   if (typeof at === 'number' && !ranges.some((r) => at >= r.from && at <= r.to)) {
     return [`narration at word ${at}: that word is not in the Short's hook or segments`];
+  }
+  if (typeof at === 'number' && ranges.some((r) => interiorTick(words, r, at))) {
+    return [`narration at word ${at}: that silence is cut; anchor the spoken word before it`];
   }
   const room = roomOf(words, at, frozen);
   const fits = Math.floor(room * NARRATION_WPS);

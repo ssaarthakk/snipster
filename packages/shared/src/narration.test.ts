@@ -61,3 +61,35 @@ describe('checkNarration', () => {
     expect(checkNarration(words, lines, { ...anchors, frozen: 2 })).toEqual([]);
   });
 });
+
+describe('checkNarration with ticks', () => {
+  // w0–w5 spoken (i to i + 0.5), three 1 s ticks from 5.5 to 8.5, then w9–w11 spoken.
+  const quiet: Word[] = Array.from({ length: 12 }, (_, i) => {
+    if (i >= 6 && i <= 8) {
+      const start = 5.5 + (i - 6);
+      return {
+        index: i,
+        text: '',
+        start,
+        end: start + 1,
+        confidence: 1,
+        speaker: '',
+        silent: true,
+      };
+    }
+    const start = i <= 5 ? i : i - 0.5;
+    return { index: i, text: `w${i}`, start, end: start + 0.5, confidence: 0.9, speaker: 'A' };
+  });
+  const all = { ranges: [{ from: 0, to: 11 }], frozen: null };
+
+  it('does give a spoken anchor its whole silent stretch', () => {
+    const lines = [{ at: 5, text: 'one two three four five six seven eight' }];
+    expect(checkNarration(quiet, lines, all)).toEqual([]);
+  });
+
+  it('does refuse an anchor on a tick that is cut', () => {
+    expect(checkNarration(quiet, [{ at: 7, text: 'Then it happened.' }], all)).toEqual([
+      'narration at word 7: that silence is cut; anchor the spoken word before it',
+    ]);
+  });
+});

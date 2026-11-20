@@ -185,3 +185,36 @@ describe('compileIntent formats (16d)', () => {
     expect(compileIntent(input(guess)).pieces.map((p) => p.freezeS ?? 0)).toContain(1.5);
   });
 });
+
+describe('compileIntent with ticks (17a)', () => {
+  // w0–w49 as above (w49 ends at 24.9 s), then five 1 s ticks: indices 50–54.
+  const quiet: Word[] = [
+    ...words.slice(0, 50),
+    ...Array.from({ length: 5 }, (_, k) => ({
+      index: 50 + k,
+      text: '',
+      start: 24.9 + k,
+      end: 25.9 + k,
+      confidence: 1,
+      speaker: '',
+      silent: true as const,
+    })),
+  ];
+  const compileQuiet = (overrides: Partial<EdlIntent>) =>
+    compileIntent({ ...input(intent(overrides)), words: quiet });
+
+  it('does hold the ending 0.4 s when a tick follows the last word', () => {
+    expect(compileQuiet({}).inputs[0]?.srcEnd).toBeCloseTo(25.3, 6);
+  });
+
+  it('does caption no tick', () => {
+    const edl = compileQuiet({ segments: [{ from: 10, to: 54 }] });
+    expect(edl.captions).toHaveLength(40);
+    expect(edl.captions.at(-1)?.text).toBe('w49.');
+  });
+
+  it('does place the thumbnail on a tick', () => {
+    const edl = compileQuiet({ segments: [{ from: 10, to: 54 }], thumbnailWord: 52 });
+    expect(edl.thumbnailS).toBeCloseTo(26.9 - (edl.inputs[0]?.srcStart ?? 0), 6);
+  });
+});

@@ -61,3 +61,31 @@ describe('designSchema formats (16d)', () => {
     ]);
   });
 });
+
+describe('designSchema endings with ticks (17a)', () => {
+  // w0–w48 as above (w48 has no full stop), then ten 1 s ticks from 24.4 s.
+  const quiet: Word[] = [
+    ...words.slice(0, 49),
+    ...Array.from({ length: 10 }, (_, k) => ({
+      index: 49 + k,
+      text: '',
+      start: 24.4 + k,
+      end: 25.4 + k,
+      confidence: 1,
+      speaker: '',
+      silent: true as const,
+    })),
+  ];
+  const quietErrors = (extra: object) => {
+    const result = designSchema(quiet, { from: 0, to: 58 }).safeParse(intent(extra));
+    return result.success ? [] : result.error.issues.map((i) => i.message);
+  };
+
+  it('does accept an ending on the word before a tick', () => {
+    expect(quietErrors({ segments: [{ from: 10, to: 48 }] })).toEqual([]);
+  });
+
+  it('does accept an ending on a tick', () => {
+    expect(quietErrors({ segments: [{ from: 10, to: 52 }] })).toEqual([]);
+  });
+});

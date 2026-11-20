@@ -12,12 +12,20 @@ const RAW_MAX_S = 60;
 // Sentence punctuation at the end of a word, including closing quotes and Japanese marks.
 export const SENTENCE_END = /[.?!…。！？]["')\]]*$/;
 // A Short ends on a finished thought: sentence punctuation, or a clear pause after the last word.
+// A tick is that pause (its gap to the word is 0), so ending on one or before one counts too.
 const END_PAUSE_S = 0.5;
 
 function endsThought(words: readonly Word[], last: Range | undefined): boolean {
   const word = last ? words[last.to] : undefined;
   const next = last ? words[last.to + 1] : undefined;
-  return !word || !next || SENTENCE_END.test(word.text) || next.start - word.end >= END_PAUSE_S;
+  return (
+    !word ||
+    !next ||
+    word.silent === true ||
+    next.silent === true ||
+    SENTENCE_END.test(word.text) ||
+    next.start - word.end >= END_PAUSE_S
+  );
 }
 
 type Range = { readonly from: number; readonly to: number };

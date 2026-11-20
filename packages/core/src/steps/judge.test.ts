@@ -97,3 +97,30 @@ describe('judgeStep', () => {
     expect(prompts[0]).not.toContain('SECRET');
   });
 });
+
+describe('judgeStep with ticks (17a)', () => {
+  it('does write "(no speech)" for a wordless range', async () => {
+    const quietDir = await jobWithAnalysis([...rows, [200, 203, '', '']]);
+    try {
+      await mkdir(join(quietDir, 'shorts', 'review', '01'), { recursive: true });
+      await writeJson(join(quietDir, 'shorts', '01.intent.json'), {
+        hook: { from: 100, to: 102 },
+        segments: [{ from: 5, to: 9 }],
+        hookText: null,
+        skip: null,
+        keepPauses: [],
+        meta: { title: 'Short 01', description: 'd', hashtags: [] },
+        thumbnailWord: 6,
+        why: '',
+      });
+      await writeJson(join(quietDir, 'shorts', 'reviewed.json'), {
+        shorts: [{ nn: '01', candidateId: 'c', error: null, durationS: 20 }],
+      });
+      const { run, prompts } = fakeClaude([answer(true)]);
+      await judgeStep(stepContext(run), OPTIONS).run(quietDir);
+      expect(prompts[0]).toContain('(no speech)\na1 b1 c1 d1 e1.');
+    } finally {
+      await rm(quietDir, { recursive: true, force: true });
+    }
+  });
+});
