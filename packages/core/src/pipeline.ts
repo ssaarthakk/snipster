@@ -32,6 +32,7 @@ import { fetchAudioStep } from './steps/fetch-audio.ts';
 import { fetchVideoStep } from './steps/fetch-video.ts';
 import { gradeStep } from './steps/grade.ts';
 import { judgeStep } from './steps/judge.ts';
+import { lookStep } from './steps/look.ts';
 import { metadataStep } from './steps/metadata.ts';
 import { musicStep } from './steps/music.ts';
 import { type Narrator, narrateStep } from './steps/narrate.ts';
@@ -119,6 +120,8 @@ export async function pipelineSteps(
       discoverStep(lens, ctx, style, { llm: settings.models.discover, live }),
     ),
     mergeStep(live),
+    // The review model: like the framing director, it looks at frames.
+    lookStep(ctx, mode, settings.models.review),
     rankStep(ctx, settings.models.rank),
     // The rank model: grading is the same kind of judgment, so it has no setting of its own.
     gradeStep(ctx, settings.models.rank, live),

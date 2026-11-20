@@ -18,7 +18,7 @@ export const PHASES = [
       'metadata',
     ],
   },
-  { label: 'Find moments', steps: ['discover', 'merge', 'rank', 'grade'] },
+  { label: 'Find moments', steps: ['discover', 'merge', 'look', 'rank', 'grade'] },
   {
     label: 'Edit',
     steps: ['design', 'narrate', 'music', 'fetch-video', 'shots', 'faces', 'speakers', 'render'],

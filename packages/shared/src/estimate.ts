@@ -26,6 +26,8 @@ export const STEP_COSTS: readonly StepCost[] = [
   cost('metadata', 0, 5),
   ...LENSES.map((lens) => cost(`discover-${lens}`, 20, 60)),
   cost('merge', 0, 1),
+  // Phase 17: up to 8 Claude calls with images on a local file or live cut; none for a link yet.
+  cost('look', 0, 120),
   cost('rank', 0, 100),
   cost('grade', 0, 60),
   cost('design', 0, 100),

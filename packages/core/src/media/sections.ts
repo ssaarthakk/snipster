@@ -51,8 +51,8 @@ export const fullIndex = (durationS: number): VideoIndex => ({
   sections: [{ file: 'source.mp4', start: 0, end: durationS }],
 });
 
-// `count` source times spread evenly over the video that was downloaded.
-export function spreadTimes(sections: readonly VideoSection[], count: number): number[] {
+// `count` source times spread evenly over the ranges (the video that was downloaded, a moment).
+export function spreadTimes(sections: readonly Range[], count: number): number[] {
   const total = sections.reduce((sum, s) => sum + (s.end - s.start), 0);
   return Array.from({ length: count }, (_, i) => {
     let into = (total * (i + 0.5)) / count;

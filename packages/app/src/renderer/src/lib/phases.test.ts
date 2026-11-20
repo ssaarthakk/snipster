@@ -60,8 +60,8 @@ describe('phaseCounts', () => {
     const [fetch, understand, find] = phaseCounts(job);
     expect(fetch).toEqual({ done: 2, total: 2 });
     expect(understand).toEqual({ done: 0, total: 8 });
-    // Three discovery lenses, then merge, rank and grade.
-    expect(find).toEqual({ done: 0, total: 6 });
+    // Three discovery lenses, then merge, look, rank and grade.
+    expect(find).toEqual({ done: 0, total: 7 });
   });
 
   it('counts a step only some jobs run (a local file’s fetch) once it ran', () => {

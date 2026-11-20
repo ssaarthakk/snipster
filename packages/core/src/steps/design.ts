@@ -219,6 +219,7 @@ export function designStep(
       'merged.json',
       'ranking.json',
       'grades.json',
+      'looks.json',
       candidatesFile('story'),
       ...TAG_INPUT_FILES,
     ],

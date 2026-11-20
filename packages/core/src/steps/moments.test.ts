@@ -1,8 +1,9 @@
-import { readFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MergedSchema, RankingSchema } from '@snipster/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Step } from '../jobs/manifest.ts';
+import { fingerprint, type Step } from '../jobs/manifest.ts';
+import { writeJson } from '../json-file.ts';
 import { promptText } from '../llm/prompts.ts';
 import type { Pairing } from '../moments/tournament.ts';
 import type { Row } from '../test-transcript.ts';
@@ -106,6 +107,20 @@ describe('discover → merge → rank', () => {
     await discoverStep('emotion', ctx(run)).run(quiet);
     expect(prompts[0]).toContain('[1] (0:10–0:20) no speech');
     await rm(quiet, { recursive: true, force: true });
+  });
+});
+
+describe('rank', () => {
+  it('does re-run when the look saw something new', async () => {
+    await writeJson(join(jobDir, 'merged.json'), { candidates: [] });
+    await mkdir(join(jobDir, 'candidates'));
+    await writeJson(join(jobDir, 'candidates', 'story.json'), { speakers: [], candidates: [] });
+    await writeJson(join(jobDir, 'looks.json'), { looks: [] });
+    const step = rankStep(ctx(fakeClaude([]).run));
+    const before = await fingerprint(jobDir, step);
+    const look = { id: 'c01', sentence: 1, seen: 'A crash.', visible: true, payoffAt: null };
+    await writeJson(join(jobDir, 'looks.json'), { looks: [look] });
+    expect(await fingerprint(jobDir, step)).not.toBe(before);
   });
 });
 

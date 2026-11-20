@@ -196,7 +196,7 @@ Finished jobs are untouched: trim, hook and heal read their old transcript and i
   - design step: does design a tick-only moment end to end.
   - compilations: does skip a wordless Short.
 
-### [ ] 17d. Look: Claude describes the silent candidates (live cuts and local files)
+### [x] 17d. Look: Claude describes the silent candidates (live cuts and local files; fixture pending, see PROGRESS)
 - **Step** `core/src/steps/look.ts`, between merge and rank (`pipeline.ts:121-122`), using
   `settings.models.review`.
   - Takes merged candidates whose spans are at least 50 % silent, the best 8 by `score`

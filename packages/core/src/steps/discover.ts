@@ -1,4 +1,5 @@
 // S5 discover (three Claude passes, one lens each) and S6 merge (product-plan §6 S5, S6).
+import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -10,6 +11,7 @@ import {
   discoverSchema,
   LENSES,
   type Lens,
+  LooksSchema,
   MetadataSchema,
   SignalsSchema,
   type StepModel,
@@ -55,9 +57,16 @@ async function loadTagInputs(jobDir: string): Promise<TagInputs> {
   return { transcript, signals, events, clips, chat };
 }
 
-// The tagger with the story pass's speaker names: how rank, grade and design show the transcript.
+// What the look saw (steps/look.ts); a job designed before the look existed has no file.
+async function loadLooks(jobDir: string) {
+  const path = join(jobDir, 'looks.json');
+  return existsSync(path) ? (await readJson(path, LooksSchema)).looks : [];
+}
+
+// The tagger with the story pass's speaker names and the looks: how rank, grade and design show the
+// transcript.
 export async function namedTagger(jobDir: string) {
-  const inputs = await loadTagInputs(jobDir);
+  const inputs = { ...(await loadTagInputs(jobDir)), looks: await loadLooks(jobDir) };
   const story = await readJson(join(jobDir, candidatesFile('story')), DiscoverOutputSchema);
   const names = new Map(story.speakers.map((s) => [s.id, s.name]));
   return { inputs, names, text: tagger(inputs, names) };

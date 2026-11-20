@@ -113,7 +113,13 @@ export function rankStep(ctx: WorkerContext, llm: StepModel = LLM_SETTINGS): Ste
     name: 'rank',
     version: 1,
     params: promptParams(['rank-system', 'rank'], llm),
-    inputs: ['metadata.json', 'merged.json', candidatesFile('story'), ...TAG_INPUT_FILES],
+    inputs: [
+      'metadata.json',
+      'merged.json',
+      'looks.json',
+      candidatesFile('story'),
+      ...TAG_INPUT_FILES,
+    ],
     outputs: ['ranking.json'],
     run: async (jobDir) => {
       const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);

@@ -152,6 +152,13 @@ export {
   type Verdict,
 } from './judge.ts';
 export {
+  type Look,
+  type LookAnswer,
+  type Looks,
+  LooksSchema,
+  lookAnswerSchema,
+} from './look.ts';
+export {
   type CamBox,
   CamBoxSchema,
   type Candidate,

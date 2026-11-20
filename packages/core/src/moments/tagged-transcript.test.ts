@@ -232,3 +232,33 @@ describe('tagger with silence', () => {
     );
   });
 });
+
+describe('tagger with looks', () => {
+  const look = (sentence: number, visible: boolean, payoffAt: number | null) => ({
+    id: 'c01',
+    sentence,
+    seen: 'A car flips over a wall.',
+    visible,
+    payoffAt,
+  });
+  const lines = (...looks: ReturnType<typeof look>[]) =>
+    tagger({ ...inputs, looks })
+      .full()
+      .split('\n');
+
+  it('does show the look and its payoff word on its sentence', () => {
+    expect(lines(look(3, true, 14))[3]).toBe(
+      '[3] (0:25–0:28) SPEAKER_00: We did it anyway. [SEEN: A car flips over a wall. | payoff ·{14}] [LOW-CONF]',
+    );
+  });
+
+  it('does say when the look saw nothing happen', () => {
+    expect(lines(look(0, false, null))[0]).toBe(
+      '[0] (0:05–0:09) SPEAKER_00: Nobody tells you this. [SEEN, nothing happens: A car flips over a wall.]',
+    );
+  });
+
+  it('does show a look without a payoff word', () => {
+    expect(lines(look(0, true, null))[0]).toContain('[SEEN: A car flips over a wall.]');
+  });
+});

@@ -166,6 +166,7 @@ export async function reviewer(
 export const REVIEW_INPUTS = [
   'metadata.json',
   'merged.json',
+  'looks.json',
   candidatesFile('story'),
   ...TAG_INPUT_FILES,
 ];

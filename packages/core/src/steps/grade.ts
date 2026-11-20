@@ -59,7 +59,13 @@ export function gradeStep(
       ...promptParams(['grade-system', 'grade', ...liveTemplates(live)], llm),
       ...liveParam(live),
     },
-    inputs: ['metadata.json', 'merged.json', candidatesFile('story'), ...TAG_INPUT_FILES],
+    inputs: [
+      'metadata.json',
+      'merged.json',
+      'looks.json',
+      candidatesFile('story'),
+      ...TAG_INPUT_FILES,
+    ],
     outputs: ['grades.json'],
     run: async (jobDir) => {
       const { ids, prompt } = await gradePrompt(jobDir, live);

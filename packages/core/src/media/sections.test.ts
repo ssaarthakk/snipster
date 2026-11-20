@@ -53,8 +53,8 @@ describe('spreadTimes', () => {
   it('spreads sample times evenly over the video that was downloaded', () => {
     const times = spreadTimes(
       [
-        { file: 'a', start: 0, end: 100 },
-        { file: 'b', start: 1000, end: 1100 },
+        { start: 0, end: 100 },
+        { start: 1000, end: 1100 },
       ],
       4,
     );

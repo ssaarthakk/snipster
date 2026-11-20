@@ -4,12 +4,13 @@
 // No-speech lines (silent sentences, Phase 17) keep action (stunts, reveals, gameplay) visible to a
 // text-only reader, and let Claude pick it by index. Tags come
 // from the audio, the VOD's clips and its chat (Phase 9, 13, 15): moments are found before any video
-// is downloaded.
+// is downloaded. After merge, the look adds what it saw in mostly silent moments ([SEEN …]).
 import {
   type AudioEvents,
   type Chat,
   GAME_EVENT_LEAD_S,
   GAME_EVENTS,
+  type Look,
   type Sentence,
   type SentenceRange,
   type Signals,
@@ -24,12 +25,15 @@ export type TagInputs = {
   readonly events: AudioEvents;
   readonly clips: TwitchClips;
   readonly chat: Chat;
+  // What the look saw in mostly silent moments (Phase 17); none before the look step has run.
+  readonly looks?: readonly Look[];
 };
 
 // Bump when the line format or a threshold changes: the Claude steps that read it then re-run.
 // 2: no expression or cut tags (Phase 9). 3: [CLIPPED] tags, and game sounds on the sentence after
-// them (Phase 13). 4: [CHAT ×n] tags (Phase 15). 5: indexed no-speech lines (Phase 17).
-export const TAGGER_VERSION = 5;
+// them (Phase 13). 4: [CHAT ×n] tags (Phase 15). 5: indexed no-speech lines (Phase 17). 6: [SEEN]
+// tags from the look.
+export const TAGGER_VERSION = 6;
 
 const LOUD_LU = 6;
 const EVENT_AFTER_S = 1.5;
@@ -150,6 +154,23 @@ function loudSentences({ transcript, signals }: TagInputs): Set<number> {
   return new Set(loud.map((s) => s.index));
 }
 
+function lookTag(look: Look): string {
+  if (!look.visible) {
+    return `[SEEN, nothing happens: ${look.seen}]`;
+  }
+  return look.payoffAt === null
+    ? `[SEEN: ${look.seen}]`
+    : `[SEEN: ${look.seen} | payoff ·{${look.payoffAt}}]`;
+}
+
+function lookTagsBySentence({ looks = [] }: TagInputs): Map<number, string[]> {
+  const tags = new Map<number, string[]>();
+  for (const look of looks) {
+    tags.set(look.sentence, [...(tags.get(look.sentence) ?? []), lookTag(look)]);
+  }
+  return tags;
+}
+
 type Context = {
   readonly inputs: TagInputs;
   readonly names: ReadonlyMap<string, string>;
@@ -157,6 +178,7 @@ type Context = {
   readonly events: ReadonlyMap<number, string[]>;
   readonly clips: ReadonlyMap<number, string[]>;
   readonly chat: ReadonlyMap<number, string[]>;
+  readonly looks: ReadonlyMap<number, string[]>;
 };
 
 function tags(ctx: Context, s: Sentence): string[] {
@@ -165,6 +187,7 @@ function tags(ctx: Context, s: Sentence): string[] {
     ...(ctx.events.get(s.index) ?? []),
     ...(ctx.clips.get(s.index) ?? []),
     ...(ctx.chat.get(s.index) ?? []),
+    ...(ctx.looks.get(s.index) ?? []),
     ...(s.lowConfidence ? ['[LOW-CONF]'] : []),
   ];
 }
@@ -195,6 +218,7 @@ export function tagger(inputs: TagInputs, names: ReadonlyMap<string, string> = n
     events: eventTagsBySentence(inputs),
     clips: clipTagsBySentence(inputs),
     chat: chatTagsBySentence(inputs),
+    looks: lookTagsBySentence(inputs),
   };
   return {
     range: (range: SentenceRange) => rangeLines(ctx, range).join('\n'),
