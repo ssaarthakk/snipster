@@ -65,7 +65,7 @@ async function jobCandidates(scan: Scan, job: Job): Promise<Found[]> {
       (autoPosts(gateOf(s.judge)) || scan.decisions.get(`${job.id}/${s.nn}`) === 'approved') &&
       existsSync(join(dir, cleanFile(s.nn))),
   );
-  return Promise.all(
+  const found = await Promise.all(
     posting.map(async (s) => {
       const edl = await readJson(join(dir, edlFile(s.nn)), RenderEdlSchema);
       const candidate = {
@@ -79,6 +79,8 @@ async function jobCandidates(scan: Scan, job: Job): Promise<Found[]> {
       return { candidate, sourceId: source.id, niche: source.niche };
     }),
   );
+  // A compilation's clips are word ranges: a wordless Short (17c) has nothing to cut from.
+  return found.filter((f) => f.candidate.words.length > 0);
 }
 
 // Every channel's candidates from the last week, newest first.

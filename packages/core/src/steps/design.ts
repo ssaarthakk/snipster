@@ -211,9 +211,8 @@ export function designStep(
   const extras = { ...(style ? { style } : {}), ...liveParam(live) };
   return {
     name: 'design',
-    // 2: only moments graded strong, with a length per kind. 3: the hook scorer (16c). 4: rolled
-    // format and narrator.
-    version: 4,
+    // 2: strong only, length per kind. 3: hook scorer. 4: rolled plan. 5: silent Shorts' hooks.
+    version: 5,
     params: { ...promptParams(templates, llm), top, ...extras },
     inputs: [
       'metadata.json',

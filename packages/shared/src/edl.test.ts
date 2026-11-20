@@ -89,3 +89,73 @@ describe('designSchema endings with ticks (17a)', () => {
     expect(quietErrors({ segments: [{ from: 10, to: 52 }] })).toEqual([]);
   });
 });
+
+describe('designSchema silent Shorts (17c)', () => {
+  // w0–w9 spoken (0–4.9 s, w9 ends a sentence), then thirty 1 s ticks from 5 s.
+  const tick = (index: number, start: number): Word => ({
+    index,
+    text: '',
+    start,
+    end: start + 1,
+    confidence: 1,
+    speaker: '',
+    silent: true,
+  });
+  const gameplay: Word[] = [
+    ...words.slice(0, 10),
+    ...Array.from({ length: 30 }, (_, k) => tick(10 + k, 5 + k)),
+  ];
+  const options = ['He never saw the truck', 'POV: your first GTA 6 drive', 'Wait for the bridge'];
+  const silentErrors = (words: readonly Word[], extra: object) => {
+    const silent = { segments: [{ from: 0, to: 30 }], thumbnailWord: 20, ...extra };
+    const result = designSchema(words, { from: 0, to: words.length - 1 }).safeParse(intent(silent));
+    return result.success ? [] : result.error.issues.map((i) => i.message);
+  };
+
+  it('does require hook options when most of the Short is ticks', () => {
+    expect(silentErrors(gameplay, {})).toEqual([
+      'a Short with little speech needs hookOptions that say what is happening',
+    ]);
+    expect(silentErrors(gameplay, { hookOptions: options })).toEqual([]);
+  });
+
+  it('does not count a cut pause as silence', () => {
+    // w0–w9, twenty ticks (5–25 s), then w30–w49 spoken from 25 s: the ticks are a pause, cut.
+    const paused: Word[] = [
+      ...gameplay.slice(0, 30),
+      ...words.slice(30, 50).map((w, k) => ({ ...w, start: 25 + k * 0.5, end: 25.4 + k * 0.5 })),
+    ];
+    expect(silentErrors(paused, { segments: [{ from: 0, to: 49 }] })).toEqual([]);
+  });
+
+  it('does require hook options when ending ticks outweigh speech around a cut pause', () => {
+    // ~15 s spoken around a 20 s cut pause, then fifteen ending ticks that play (35–50 s).
+    const paused: Word[] = [
+      ...gameplay.slice(0, 30),
+      ...words.slice(30, 50).map((w, k) => ({ ...w, start: 25 + k * 0.5, end: 25.4 + k * 0.5 })),
+      ...Array.from({ length: 15 }, (_, k) => tick(50 + k, 35 + k)),
+    ];
+    expect(silentErrors(paused, { segments: [{ from: 0, to: 64 }] })).toEqual([
+      'a Short with little speech needs hookOptions that say what is happening',
+    ]);
+  });
+
+  it('does accept a hook made of ticks', () => {
+    const hook = { from: 33, to: 35 };
+    expect(silentErrors(gameplay, { hook, hookOptions: options })).toEqual([]);
+  });
+
+  it('does accept a guess that freezes on a tick', () => {
+    const guess = {
+      format: 'guess',
+      segments: [
+        { from: 0, to: 20 },
+        { from: 21, to: 30 },
+      ],
+      freezeAt: 20,
+      hookOptions: options,
+      narration: [{ at: 20, text: 'What does he hit first?' }],
+    };
+    expect(silentErrors(gameplay, guess)).toEqual([]);
+  });
+});

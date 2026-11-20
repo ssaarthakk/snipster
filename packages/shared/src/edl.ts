@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { JudgementSchema, ReviewNoteSchema } from './judge.ts';
 import { checkNarration, narrationShape } from './narration.ts';
-import type { Word } from './transcript.ts';
+import { tickShare, type Word } from './transcript.ts';
 
 // EDL intent (Claude) → render EDL (code). ADR-0004: Claude only writes word indices.
 
@@ -9,6 +9,8 @@ const HOOK_MAX_S = 3.5;
 // Before tightening; pause and filler cuts shorten a Short by 10–30%.
 const RAW_MIN_S = 15;
 const RAW_MAX_S = 60;
+// 17c: a mostly silent Short has no opening line, so its on-screen text says what is happening.
+const SILENT_SHARE = 0.5;
 // Sentence punctuation at the end of a word, including closing quotes and Japanese marks.
 export const SENTENCE_END = /[.?!…。！？]["')\]]*$/;
 // A Short ends on a finished thought: sentence punctuation, or a clear pause after the last word.
@@ -168,6 +170,9 @@ export function designSchema(words: readonly Word[], window: Range, plan?: Short
         ...checkRanges(words, intent.hook, intent.segments),
         ...checkFormat(intent),
         ...(plan ? checkPlan(intent, plan) : []),
+        ...(tickShare(words, ranges) >= SILENT_SHARE && !intent.hookOptions.length
+          ? ['a Short with little speech needs hookOptions that say what is happening']
+          : []),
         ...(narrated
           ? checkNarration(words, intent.narration, { ranges, frozen: intent.freezeAt })
           : []),

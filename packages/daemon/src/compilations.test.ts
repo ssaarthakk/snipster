@@ -35,8 +35,13 @@ const source = (name: string) =>
     cam: null,
   });
 
-// A finished job of `sourceId` with one Short you approved, its clean copy on disk.
-async function finishedJob(n: number, sourceId: string, { clean = true, approved = true } = {}) {
+// A finished job of `sourceId` with one Short you approved, its clean copy on disk. `spoken: false`:
+// the streamer says nothing (only the narrator's caption).
+async function finishedJob(
+  n: number,
+  sourceId: string,
+  { clean = true, approved = true, spoken = true } = {},
+) {
   const url = `https://www.twitch.tv/videos/${n}`;
   const job = insertJob(db, { id: `j${n}`, url, sourceId });
   setJobStatus(db, job.id, 'done');
@@ -64,7 +69,7 @@ async function finishedJob(n: number, sourceId: string, { clean = true, approved
     action: false,
     inputs: [],
     pieces: [],
-    captions: [caption('Narrated', 0.2), caption('Oh', 2)],
+    captions: [caption('Narrated', 0.2), ...(spoken ? [caption('Oh', 2)] : [])],
     hookText: null,
     narration: [{ file: 'n.flac', start: 0, durationS: 1 }],
     durationS: 10,
@@ -91,6 +96,12 @@ describe('compilationCandidates', () => {
       streamer: 'xqc',
       words: [{ text: 'Oh', start: 2, end: 2.3 }],
     });
+  });
+
+  it('does skip a wordless Short, since its clips are word ranges', async () => {
+    const xqc = source('xqc');
+    await finishedJob(1, xqc.id, { spoken: false });
+    expect(await compilationCandidates(db, jobsDir, 'streamers', NOW)).toEqual([]);
   });
 });
 

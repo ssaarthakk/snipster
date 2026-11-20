@@ -8,5 +8,5 @@ The Short ({durationS} s)
 Images (open all of them):
 {images}
 
-What is said, in order:
+What is said, in order (few or no words is normal for a gameplay Short):
 {spoken}

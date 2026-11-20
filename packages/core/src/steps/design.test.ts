@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { EdlIntentSchema, type GRADES, type MOMENT_KINDS, ShortsSchema } from '@snipster/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeJson } from '../json-file.ts';
-import type { Row } from '../test-transcript.ts';
+import { type Row, transcriptOf } from '../test-transcript.ts';
 import { designStep, designWindows, intentFile } from './design.ts';
 import { fakeClaude, jobWithAnalysis, stepContext, testProfile } from './test-job.ts';
 
@@ -280,5 +280,25 @@ describe('designStep with a niche style profile', () => {
     const params = (notes: string) =>
       designStep(stepContext(fakeClaude([]).run), { style: testProfile(notes) }).params;
     expect(params('Short and loud.')).not.toEqual(params('Long stories.'));
+  });
+});
+
+describe('designStep for a moment without speech (17c)', () => {
+  // Sentences 50–52 (c01) are silent: thirty 1 s ticks, words 250–279.
+  const quiet: Row[] = rows.map((row, i) => (i >= 50 && i <= 52 ? [row[0], row[1], '', ''] : row));
+  const ticksOnly = { ...intent([{ from: 250, to: 269 }]), hookOptions: [] };
+
+  it('does design a tick-only moment end to end, asking for hook text', async () => {
+    await writeJson(join(jobDir, 'transcript.json'), transcriptOf(quiet));
+    await writeGrades(['c01', 'strong', 'chaos']);
+    const { run, prompts } = fakeClaude([ticksOnly, intent([{ from: 250, to: 269 }])]);
+    await designStep(stepContext(run), AS_RECORDED).run(jobDir);
+    expect(prompts[0]).toContain('no speech·{250–259}');
+    expect(prompts[1]).toContain('a Short with little speech needs hookOptions');
+    expect((await readShorts()).shorts.map((s) => s.error)).toEqual([null]);
+    const saved = EdlIntentSchema.parse(
+      JSON.parse(await readFile(join(jobDir, intentFile('01')), 'utf8')),
+    );
+    expect(saved.segments).toEqual([{ from: 250, to: 269 }]);
   });
 });

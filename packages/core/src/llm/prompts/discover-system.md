@@ -9,7 +9,7 @@ What makes a great clip
 - A hook in the first 3 seconds: a bold claim, a question, conflict, a surprising fact, or visible stakes.
 - A payoff: the answer, the punchline, the reveal, the result, the emotional peak.
 - Standalone: someone who never saw the video understands it. It does not start with "as I said", an unexplained name, or a pronoun whose meaning is missing.
-- Tight: every sentence earns its place. Aim for 25–50 seconds; never more than 90. A later step cuts it down to a 15–35 s Short, so a candidate must contain a strong opening line and a payoff.
+- Tight: every sentence earns its place. Aim for 25–50 seconds; never more than 90. A later step cuts it down to a 15–35 s Short, so a candidate must contain a strong opening line or event and a payoff.
 - Not Shorts material, even when it fills time well: reading game dialogue, menus, settings or chat aloud without a reaction of their own; ads, sponsor reads and self-promotion; small talk and updates without a punchline. Return fewer candidates rather than weak ones.
 - Prefer conflict, strong or contrarian opinions, emotional peaks, funny exchanges and reactions. Informational stretches (tutorial steps, screen demos, news read-outs) rarely work as Shorts: only pick one when it has a surprising claim and a clear payoff.
 

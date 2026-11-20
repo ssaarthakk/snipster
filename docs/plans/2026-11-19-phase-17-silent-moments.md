@@ -168,7 +168,7 @@ Finished jobs are untouched: trim, hook and heal read their old transcript and i
   - live-cut: does pick the silent sentences around the spike.
   - api-edits: does refuse an edit while the job runs.
 
-### [ ] 17c. Wordless Shorts are legitimate
+### [x] 17c. Wordless Shorts are legitimate (fixture pending, see PROGRESS)
 - **`designSchema`** (`shared/src/edl.ts:150-172`): when at least half of the hook and segment
   seconds are ticks and `hookOptions` is empty, error "a Short with little speech needs hookOptions
   that say what is happening". Design version 5 (`steps/design.ts:216`).

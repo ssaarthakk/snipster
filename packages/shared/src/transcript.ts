@@ -81,3 +81,25 @@ export function interiorTick(words: readonly Word[], range: Range, i: number): b
   const after = spokenAfter(words, i)?.index ?? Number.POSITIVE_INFINITY;
   return words[i]?.silent === true && before >= range.from && after <= range.to;
 }
+
+// The share of the ranges' played seconds that are ticks. An interior tick is a cut pause: it
+// counts neither as silence nor toward the Short's length.
+export function tickShare(words: readonly Word[], ranges: readonly Range[]): number {
+  let ticks = 0;
+  let total = 0;
+  for (const r of ranges) {
+    total += (words[r.to]?.end ?? 0) - (words[r.from]?.start ?? 0);
+    for (let i = r.from; i <= r.to; i++) {
+      const word = words[i];
+      if (word?.silent) {
+        const seconds = word.end - word.start;
+        if (interiorTick(words, r, i)) {
+          total -= seconds;
+        } else {
+          ticks += seconds;
+        }
+      }
+    }
+  }
+  return total > 0 ? ticks / total : 0;
+}
