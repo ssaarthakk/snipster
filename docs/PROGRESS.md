@@ -3,6 +3,8 @@
 ## Current phase
 Phase 17: Silent moments. Plan: docs/plans/2026-11-19-phase-17-silent-moments.md. Started 2026-11-19. Next: 17e. Look for VOD links (not started; the user decides after checking 17d on live cuts).
 
+**Installer 1.8.2 (2026-11-21):** Phase 17a–17d; `packages/app/dist-installer/Snipster Setup 1.8.2.exe` built.
+
 **For the user (morning)**
 - Record `fixtures/llm/design.silent-moment.json`, then add its `llm/recorded.test.ts` case (17c). Why: it needs a real design answer for a silent GTA moment, and no transcript on disk has ticks yet (finished jobs keep their old transcript), so a job must re-run, which the overnight run may not do. How: re-run one GTA job (e.g. `2f9fcea90c97`) from the transcript step on so 17b's transcript is built, save its real design answer for a mostly silent moment as the fixture, then add a case next to `design.game-stream.json` that parses it with `EdlIntentSchema` and checks `designSchema` accepts it (hook options present).
 - Check on real video (17c/17d): a live cut with no speech around its spike should end as a held Short with hook text. Why: it needs a real live job. How: after the re-run above (or the next live cut), open the Short and confirm it holds the action and shows hook text.
