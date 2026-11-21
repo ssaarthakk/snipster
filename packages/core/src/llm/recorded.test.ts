@@ -5,6 +5,7 @@ import {
   discoverSchema,
   EdlIntentSchema,
   gradesSchema,
+  lookAnswerSchema,
   pairVerdictsSchema,
 } from '@snipster/shared';
 import { describe, expect, it } from 'vitest';
@@ -60,5 +61,10 @@ describe('recorded Claude answers', () => {
     expect(intent.hookOptions).toHaveLength(3);
     expect(bestHook(intent.hookOptions)).toBe('Is this the best combat ever?');
     expect([intent.format, intent.freezeAt]).toEqual(['single', null]);
+  });
+
+  it('does parse a look at 13 tiles of a silent GTA moment that saw no payoff', async () => {
+    const answer = lookAnswerSchema(13).parse(await fixture('look.gta-silent.json'));
+    expect([answer.visible, answer.payoffTile]).toEqual([false, null]);
   });
 });

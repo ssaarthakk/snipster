@@ -20,6 +20,8 @@ Tests never call the real `claude` CLI. They replay recordings from this folder 
   - `compile.streamers.json`: one compilation pick (16e) from 10 real Shorts of 5 streams (2026-11-18,
     Opus 5.5): a Top 5 ranking with a narration line per clip. `compile.streamers.candidates.json`
     holds the 5 picked Shorts' words (streamer names replaced), which the schema checks the indices against.
+  - `look.gta-silent.json`: one look (17d) at 13 tiles of a mostly silent moment in a GTA 6 live cut
+    (2026-11-21, Opus 5.5): the map, a wrecked SUV and phone texts; it saw no payoff.
   - `packages/core/src/llm/recorded.test.ts` checks they still match their schemas.
 
 To check the real CLI by hand: `pnpm snip probe-llm` (one cheap Haiku call; prints tools, MCP
