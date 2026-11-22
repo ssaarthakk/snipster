@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runChecks } from './checks.ts';
 import { fakeRunner, ok } from './fake-runner.ts';
 import type { RunResult } from './proc.ts';
@@ -38,11 +38,28 @@ const byName = async (recorded: Record<string, RunResult>, env: NodeJS.ProcessEn
     ),
   );
 
+// A ComfyUI folder with the Breeze node pack and its weights (the narrator check reads the disk).
+function fakeComfy() {
+  const dir = mkdtempSync(join(tmpdir(), 'snipster-comfy-'));
+  mkdirSync(join(dir, 'python_embeded'));
+  writeFileSync(join(dir, 'python_embeded', 'python.exe'), '');
+  mkdirSync(join(dir, 'ComfyUI', 'custom_nodes', 'ComfyUI-Breeze-TTS-2'), { recursive: true });
+  mkdirSync(join(dir, 'ComfyUI', 'models', 'breezetts2'), { recursive: true });
+  return dir;
+}
+
 describe('runChecks', () => {
   it('passes every check on a fully set up machine', async () => {
-    const checks = await byName(healthy, { HF_TOKEN: 'hf_x' });
-    expect(Object.values(checks).filter((check) => !check.ok)).toEqual([]);
-    expect(checks.GPU?.detail).toContain('RTX 4050');
+    const comfy = fakeComfy();
+    vi.stubEnv('SNIPSTER_COMFYUI_DIR', comfy);
+    try {
+      const checks = await byName(healthy, { HF_TOKEN: 'hf_x' });
+      expect(Object.values(checks).filter((check) => !check.ok)).toEqual([]);
+      expect(checks.GPU?.detail).toContain('RTX 4050');
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(comfy, { recursive: true, force: true });
+    }
   });
 
   it('reports the plan but never the account email', async () => {
