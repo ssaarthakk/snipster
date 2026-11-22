@@ -21,11 +21,15 @@ import { encodeArgs, FILE_RETRIES, probe } from './fetch.ts';
 // HLS only: ffmpeg jumps straight to a section in a segmented stream. Twitch has one stream with
 // sound; YouTube has HLS H.264 video and HLS audio. YouTube's single-file formats (AV1/VP9 + Opus)
 // seek over a throttled multi-GB download and never finished in a test (2026-10-04).
-const SECTION_FORMAT = [
-  'b[protocol^=m3u8][height<=1440]',
-  'bv*[protocol^=m3u8][height<=1440][vcodec^=avc1]+ba[protocol^=m3u8]',
-  'bv*[protocol^=m3u8][height<=1440]+ba[protocol^=m3u8]',
-].join('/');
+const hlsUpTo = (height: number) => [
+  `b[protocol^=m3u8][height<=${height}]`,
+  `bv*[protocol^=m3u8][height<=${height}][vcodec^=avc1]+ba[protocol^=m3u8]`,
+  `bv*[protocol^=m3u8][height<=${height}]+ba[protocol^=m3u8]`,
+];
+export const SECTION_FORMAT = hlsUpTo(1440).join('/');
+// The look's frames are 512 px tiles. A stream without a 480p variant (a Twitch non-partner's
+// source-only VOD) falls back to the Shorts' format.
+export const LOOK_FORMAT = [...hlsUpTo(480), SECTION_FORMAT].join('/');
 // A section downloads at a few MB/s on its own; a few at once use the connection better.
 const PARALLEL = 3;
 // 20 s of a section's sound are matched within this much either side of where they should be:
@@ -36,16 +40,26 @@ const SEARCH_S = 15;
 const MIN_SCORE = 0.5;
 const MINUTE = 60_000;
 // The page read: its stream URLs last hours (YouTube's expire after about 6), longer than a step.
-const INFO = 'video/info.json';
+const infoPath = (dir: string) => `${dir}/info.json`;
+
+// `skipUnusable`: a section that downloaded but can't be used (cut short, out of sync) is left out.
+export type SectionFetch = {
+  readonly url: string;
+  readonly ranges: readonly Range[];
+  readonly dir: string;
+  readonly format: string;
+  readonly skipUnusable?: boolean;
+};
 
 type Placed = { readonly range: Range; readonly index: number };
-const sectionName = ({ index }: Placed) => `video/${String(index).padStart(2, '0')}`;
+const sectionName = (job: SectionFetch, { index }: Placed) =>
+  `${job.dir}/${String(index).padStart(2, '0')}`;
 
-const sectionArgs = (range: Range, output: string) => [
-  ...['--download-sections', `*${ms(range.start)}-${ms(range.end)}`, '-f', SECTION_FORMAT],
+const sectionArgs = (job: SectionFetch, range: Range, output: string) => [
+  ...['--download-sections', `*${ms(range.start)}-${ms(range.end)}`, '-f', job.format],
   ...['--merge-output-format', 'mp4', '--no-playlist', '--no-progress', ...FILE_RETRIES],
   ...['-o', output],
-  ...['--print', 'after_move:filepath', '--load-info-json', INFO],
+  ...['--print', 'after_move:filepath', '--load-info-json', infoPath(job.dir)],
 ];
 
 type Raw = { readonly input: string; readonly fromS?: number; readonly seconds: number };
@@ -102,11 +116,16 @@ async function placeSection(ctx: WorkerContext, jobDir: string, section: Section
   );
 }
 
-async function downloadSection(ctx: WorkerContext, jobDir: string, place: Placed) {
+async function downloadSection(
+  ctx: WorkerContext,
+  jobDir: string,
+  job: SectionFetch,
+  place: Placed,
+) {
   const { range } = place;
   const options = { cwd: jobDir, timeoutMs: 60 * MINUTE };
-  const output = `${sectionName(place)}.%(ext)s`;
-  const result = await runYtDlp(ctx, sectionArgs(range, output), options);
+  const output = `${sectionName(job, place)}.%(ext)s`;
+  const result = await runYtDlp(ctx, sectionArgs(job, range, output), options);
   const path = lastLine(result.stdout);
   if (!path) {
     throw new MediaError(`yt-dlp saved nothing for ${ms(range.start)}–${ms(range.end)} s`);
@@ -129,9 +148,9 @@ async function constantRate(ctx: WorkerContext, jobDir: string, file: string, fp
 
 type Fetched = VideoSection & { readonly reencoded: boolean };
 
-async function fetchSection(ctx: WorkerContext, jobDir: string, place: Placed) {
-  const file = `${sectionName(place)}.mp4`;
-  const saved = await downloadSection(ctx, jobDir, place);
+async function fetchSection(ctx: WorkerContext, jobDir: string, job: SectionFetch, place: Placed) {
+  const file = `${sectionName(job, place)}.mp4`;
+  const saved = await downloadSection(ctx, jobDir, job, place);
   if (saved !== resolve(jobDir, file)) {
     await rename(saved, join(jobDir, file));
   }
@@ -152,21 +171,40 @@ async function fetchSection(ctx: WorkerContext, jobDir: string, place: Placed) {
   return { file, start, end: ms(start + durationS), reencoded: reencodeReason !== null };
 }
 
-// Downloads and places each range, a few at a time, in range order. After a failure no new section
-// starts, and the running ones finish first, so none still holds a file when the step is retried.
+// A section that can't be used, when the job can do without it: logged and left out.
+async function fetchOrSkip(
+  ctx: WorkerContext,
+  jobDir: string,
+  job: SectionFetch,
+  place: Placed,
+): Promise<Fetched | null> {
+  try {
+    return await fetchSection(ctx, jobDir, job, place);
+  } catch (error) {
+    if (!job.skipUnusable || !(error instanceof MediaError)) {
+      throw error;
+    }
+    ctx.log(`Skipped the video at ${place.range.start} s: ${error.message}`);
+    return null;
+  }
+}
+
+// Downloads and places each range into job.dir, a few at a time, in range order. After a failure no
+// new section starts, and the running ones finish first, so none still holds a file when the step
+// is retried.
 export async function fetchSections(
   ctx: WorkerContext,
-  url: string,
   jobDir: string,
-  ranges: readonly Range[],
+  job: SectionFetch,
 ): Promise<Fetched[]> {
+  const { ranges } = job;
   if (ranges.length === 0) {
     return [];
   }
-  const args = ['--dump-single-json', '--no-playlist', url];
+  const args = ['--dump-single-json', '--no-playlist', job.url];
   const info = await runYtDlp(ctx, args, { cwd: jobDir, timeoutMs: 5 * MINUTE });
-  await writeFile(join(jobDir, INFO), info.stdout);
-  const results: Fetched[] = [];
+  await writeFile(join(jobDir, infoPath(job.dir)), info.stdout);
+  const results: (Fetched | null)[] = [];
   let next = 0;
   let failed = false;
   const worker = async () => {
@@ -174,11 +212,11 @@ export async function fetchSections(
       const index = next++;
       const range = ranges[index];
       if (range) {
-        results[index] = await fetchSection(ctx, jobDir, { range, index }).catch((error) => {
+        results[index] = await fetchOrSkip(ctx, jobDir, job, { range, index }).catch((error) => {
           failed = true;
           throw error;
         });
-        const done = results.filter(Boolean).length;
+        const done = results.filter((r) => r !== undefined).length;
         ctx.progress?.(done / ranges.length, `${done} of ${ranges.length} video sections`);
       }
     }
@@ -189,7 +227,7 @@ export async function fetchSections(
   if (failure) {
     throw failure.reason;
   }
-  return results;
+  return results.filter((r) => r !== null);
 }
 
 // No designed Short (every moment was declined): no video is needed. Render has nothing to do,
@@ -208,7 +246,8 @@ export function fetchVideoStep(url: string, ctx: WorkerContext): Step {
       const ranges = sectionRanges(await designWindows(jobDir), durationS);
       await rm(join(jobDir, 'video'), { recursive: true, force: true });
       await mkdir(join(jobDir, 'video'));
-      const fetched = await fetchSections(ctx, url, jobDir, ranges);
+      const job = { url, ranges, dir: 'video', format: SECTION_FORMAT };
+      const fetched = await fetchSections(ctx, jobDir, job);
       const first = fetched[0];
       const frame = first ? await probe(ctx, join(jobDir, first.file)) : NO_VIDEO;
       const info: SourceInfo = {

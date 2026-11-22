@@ -238,7 +238,7 @@ Finished jobs are untouched: trim, hook and heal read their old transcript and i
   - tagger: does show the look on its sentence.
   - rank: does re-run when `looks.json` changes.
 
-### [ ] 17e. Look for VOD links (deferrable: check 17d on live cuts first)
+### [x] 17e. Look for VOD links (built 2026-11-22 before the 17d live-cut check, by the user's choice)
 - **Factor** `fetchSections` (`steps/fetch-video.ts:157-193`) into
   `fetchSections(ctx, jobDir, { url, ranges, dir, format })`. `INFO`, `sectionName` and
   `sectionArgs` take the folder and format. `fetchVideoStep` passes `video` and `SECTION_FORMAT`,

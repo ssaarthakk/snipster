@@ -121,7 +121,7 @@ export async function pipelineSteps(
     ),
     mergeStep(live),
     // The review model: like the framing director, it looks at frames.
-    lookStep(ctx, mode, settings.models.review),
+    lookStep(ctx, mode, source, settings.models.review),
     rankStep(ctx, settings.models.rank),
     // The rank model: grading is the same kind of judgment, so it has no setting of its own.
     gradeStep(ctx, settings.models.rank, live),

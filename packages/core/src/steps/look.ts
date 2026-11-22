@@ -1,12 +1,13 @@
 // The look (Phase 17), between merge and rank: Claude sees contact sheets of each mostly silent
 // moment and says what happens on screen, so the text-only steps after it can judge a moment
-// without words. Its answer is a tag on the transcript ([SEEN …], tagged-transcript.ts). Only a job
-// with the whole video looks (a local file, a live cut); a link's job has no video yet.
+// without words. Its answer is a tag on the transcript ([SEEN …], tagged-transcript.ts). A link's job
+// has no video yet: it downloads the looked-at windows at 480p first and deletes them after.
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   type Look,
   lookAnswerSchema,
+  MediaSchema,
   type MergedCandidate,
   MergedSchema,
   MetadataSchema,
@@ -15,13 +16,13 @@ import {
   type Transcript,
   type VideoSection,
 } from '@snipster/shared';
-import { SchemaError } from '../errors.ts';
+import { MediaError, SchemaError } from '../errors.ts';
 import type { Step } from '../jobs/manifest.ts';
 import { readJson, writeJson } from '../json-file.ts';
 import { runLlm } from '../llm/index.ts';
 import { promptText, renderPrompt } from '../llm/prompts.ts';
 import { sheetArgs, sheetsOf, tileTimes } from '../look/sheet.ts';
-import { locate } from '../media/sections.ts';
+import { locate, sectionRanges } from '../media/sections.ts';
 import { readVideoIndex, type VideoMode } from '../media/video-index.ts';
 import { runChecked } from '../proc.ts';
 import type { WorkerContext } from '../worker.ts';
@@ -33,6 +34,7 @@ import {
   promptParams,
   TAG_INPUT_FILES,
 } from './discover.ts';
+import { fetchSections, LOOK_FORMAT } from './fetch-video.ts';
 import { candidateText } from './rank.ts';
 import { installFont } from './shorts.ts';
 
@@ -43,6 +45,8 @@ const MIN_SILENT_SHARE = 0.5;
 const MAX_LOOKS = 8;
 
 const imagesDir = (id: string) => `look/${id}`;
+// A link's looked-at windows, deleted once the looks are done.
+const LOOK_VIDEO = 'look/video';
 
 function silentShare(transcript: Transcript, ranges: readonly SentenceRange[]): number {
   const sentences = ranges.flatMap((r) => transcript.sentences.slice(r.from, r.to + 1));
@@ -126,7 +130,36 @@ async function lookOne(job: Job, candidate: MergedCandidate): Promise<Look> {
   };
 }
 
-async function lookAll(ctx: WorkerContext, jobDir: string, llm: StepModel): Promise<Look[]> {
+type Source = { readonly mode: VideoMode; readonly url: string };
+
+// The video the tiles come from: the whole file, or for a link the moments' windows, downloaded.
+async function videoOf(
+  ctx: WorkerContext,
+  jobDir: string,
+  source: Source,
+  chosen: MergedCandidate[],
+) {
+  if (source.mode === 'full') {
+    return (await readVideoIndex(jobDir)).sections;
+  }
+  const { durationS } = await readJson(join(jobDir, 'media.json'), MediaSchema);
+  const ranges = sectionRanges(
+    chosen.flatMap((c) => c.spans),
+    durationS,
+  );
+  // A run the PC killed can leave old windows behind; yt-dlp would keep a file of the same name.
+  await rm(join(jobDir, LOOK_VIDEO), { recursive: true, force: true });
+  await mkdir(join(jobDir, LOOK_VIDEO), { recursive: true });
+  return fetchSections(ctx, jobDir, {
+    url: source.url,
+    ranges,
+    dir: LOOK_VIDEO,
+    format: LOOK_FORMAT,
+    skipUnusable: true,
+  });
+}
+
+async function lookAll(ctx: WorkerContext, jobDir: string, source: Source, llm: StepModel) {
   const { candidates } = await readJson(join(jobDir, 'merged.json'), MergedSchema);
   const metadata = await readJson(join(jobDir, 'metadata.json'), MetadataSchema);
   const { inputs, text } = await namedTagger(jobDir);
@@ -139,7 +172,7 @@ async function lookAll(ctx: WorkerContext, jobDir: string, llm: StepModel): Prom
     ctx,
     jobDir,
     transcript: inputs.transcript,
-    sections: (await readVideoIndex(jobDir)).sections,
+    sections: await videoOf(ctx, jobDir, source, chosen),
     prompt: (candidate, images, tiles) =>
       renderPrompt('look', {
         title: metadata.title,
@@ -155,8 +188,9 @@ async function lookAll(ctx: WorkerContext, jobDir: string, llm: StepModel): Prom
     try {
       looks.push(await lookOne(job, candidate));
     } catch (error) {
-      // One answer out of shape costs only that look; anything else stops the job.
-      if (!(error instanceof SchemaError)) {
+      // One answer out of shape, or a link's window that couldn't be used, costs only that look;
+      // anything else stops the job.
+      if (!(error instanceof SchemaError || error instanceof MediaError)) {
         throw error;
       }
       ctx.log(`No look at ${candidate.id}: ${error.message}`);
@@ -165,24 +199,38 @@ async function lookAll(ctx: WorkerContext, jobDir: string, llm: StepModel): Prom
   return looks;
 }
 
-export function lookStep(ctx: WorkerContext, mode: VideoMode, llm: StepModel = LLM_SETTINGS): Step {
-  const full = mode === 'full';
+const params = (mode: VideoMode, url: string, llm: StepModel) => {
+  const own = { ...promptParams(['look-system', 'look'], llm), mode };
+  return mode === 'full' ? own : { ...own, url, format: LOOK_FORMAT };
+};
+
+const inputs = (mode: VideoMode) =>
+  mode === 'full'
+    ? ['metadata.json', 'probe.json', candidatesFile('story'), ...TAG_INPUT_FILES, 'source.mp4']
+    : ['metadata.json', 'media.json', candidatesFile('story'), ...TAG_INPUT_FILES, 'audio.wav'];
+
+// `url`: the link a sections-mode job downloads its windows from (unused for a whole file).
+export function lookStep(
+  ctx: WorkerContext,
+  mode: VideoMode,
+  url: string,
+  llm: StepModel = LLM_SETTINGS,
+): Step {
   return {
     name: 'look',
     version: 1,
-    params: { ...promptParams(['look-system', 'look'], llm), mode },
-    inputs: [
-      'merged.json',
-      ...(full
-        ? ['metadata.json', 'probe.json', candidatesFile('story'), ...TAG_INPUT_FILES, 'source.mp4']
-        : []),
-    ],
+    params: params(mode, url, llm),
+    inputs: ['merged.json', ...inputs(mode)],
     outputs: [LOOKS_FILE],
     run: async (jobDir) => {
       // A look from an earlier run must not show in this run's own prompts.
       await rm(join(jobDir, LOOKS_FILE), { force: true });
-      const looks = full ? await lookAll(ctx, jobDir, llm) : [];
-      await writeJson(join(jobDir, LOOKS_FILE), { looks });
+      try {
+        const looks = await lookAll(ctx, jobDir, { mode, url }, llm);
+        await writeJson(join(jobDir, LOOKS_FILE), { looks });
+      } finally {
+        await rm(join(jobDir, LOOK_VIDEO), { recursive: true, force: true });
+      }
     },
   };
 }
