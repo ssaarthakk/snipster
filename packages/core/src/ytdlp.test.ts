@@ -94,6 +94,34 @@ describe('runYtDlp', () => {
     expect(calls[1]).toContain('youtube:player_client=mweb');
   });
 
+  it('does retry with ffmpeg’s downloader, not an update, when the playlist has a late init fragment', async () => {
+    const stderr = 'ERROR: Initialization fragment found after media fragments, unable to download';
+    const { ctx, calls } = ytDlp(1, stderr);
+    await download(ctx);
+    expect(kinds(calls)).toEqual(['download', 'download']);
+    expect(calls[1]?.slice(0, 2)).toEqual(['--downloader', 'ffmpeg']);
+  });
+
+  it('does give up, without an update, when ffmpeg’s downloader fails too', async () => {
+    const stderr = 'ERROR: Initialization fragment found after media fragments, unable to download';
+    const { ctx, calls } = ytDlp(2, stderr);
+    await expect(download(ctx)).rejects.toThrow('Initialization fragment');
+    expect(kinds(calls)).toEqual(['download', 'download']);
+  });
+
+  it('does update and try again when the mobile client fails too', async () => {
+    const { ctx, calls } = ytDlp(2, "ERROR: Sign in to confirm you're not a bot");
+    await download(ctx);
+    expect(kinds(calls)).toEqual(['download', 'download', 'update', 'download']);
+  });
+
+  it('does give up at once, without an update, when the VOD is gone', async () => {
+    const stderr = 'ERROR: [kick:vod] x: NOT_FOUND: Requested resource not found';
+    const { ctx, calls } = ytDlp(1, stderr);
+    await expect(download(ctx)).rejects.toThrow('NOT_FOUND');
+    expect(kinds(calls)).toEqual(['download']);
+  });
+
   it('runs one update at a time when several downloads fail together', async () => {
     const { ctx, calls } = ytDlp(3);
     await Promise.all([download(ctx), download(ctx), download(ctx)]);
@@ -105,7 +133,7 @@ describe('updateYtDlp', () => {
   it('goes back to the newest stable build every day, so a nightly build lasts a day at most', async () => {
     const { ctx, calls } = ytDlp(0);
     await updateYtDlp(ctx);
-    expect(calls).toEqual([['--update-to', 'stable']]);
+    expect(calls).toEqual([['--update-to', 'stable@latest']]);
   });
 });
 
