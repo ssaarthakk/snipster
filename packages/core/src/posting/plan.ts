@@ -7,8 +7,9 @@
 // - never twice, and never a Short overlapping a posted one from the same stream by > 30%;
 // - the freshest stream first, at most 2 from one source in a row when another source has one;
 //   Shorts past their video's posts cap (gate `extra`) only after every other one;
-// - format rotation (16h): a twist or a compilation never follows one of its kind, and each has a
-//   daily cap per channel (Settings › Format mix); one that doesn't fit waits for a later slot.
+// - format rotation (16h): a twist or a compilation never follows one of its kind within 16 hours,
+//   and each has a daily cap per channel (Settings › Format mix); one that doesn't fit waits for a
+//   later slot.
 import {
   autoPosts,
   DEFAULT_MIX,
@@ -76,6 +77,9 @@ const DAYS = 2;
 export const LEAD_MS = 15 * 60_000;
 const MAX_OVERLAP = 0.3;
 const MAX_IN_A_ROW = 2;
+// Two of a kind further apart than this don't count as in a row: otherwise the channel's last twist
+// blocks every empty slot after it, however many days later.
+const ROTATION_MS = 16 * 3_600_000;
 // A live Short's post: just past the upload lead, so the same poster tick uploads it.
 const LIVE_MARGIN_MS = 5 * 60_000;
 
@@ -141,7 +145,9 @@ function formatFits(c: Candidate, turn: Turn, around: readonly (Existing | undef
   const cap = c.format === 'twist' ? turn.mix.twists : turn.mix.compilations;
   const day = turn.day(turn.slotAt);
   const today = turn.placed.filter((p) => p.format === c.format && turn.day(p.slotAt) === day);
-  return around.every((p) => p?.format !== c.format) && today.length < cap;
+  const near = (p: Existing) =>
+    Math.abs(Date.parse(p.slotAt) - Date.parse(turn.slotAt)) < ROTATION_MS;
+  return around.every((p) => !p || p.format !== c.format || !near(p)) && today.length < cap;
 }
 
 // The first candidate whose format fits and that isn't a third in a row from the same source; a

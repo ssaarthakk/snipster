@@ -58,14 +58,16 @@ function clipErrors(c: PickedClip, candidate: CompCandidate | undefined): string
   // The times let Claude fix the stretch on the repair try; the length alone left it guessing.
   const [start, end] = [candidate?.words[c.from]?.start ?? 0, candidate?.words[c.to]?.end ?? 0];
   const seconds = end - start;
+  // The count, not just "too long": Claude miscounts, and a bare limit got rewrites that grew.
+  const narrated = c.narration?.split(/\s+/).length ?? 0;
   return [
     ...(seconds < CLIP_MIN_S || seconds > CLIP_MAX_S
       ? [
           `clip ${c.clip}: words ${c.from}–${c.to} run ${start.toFixed(1)}–${end.toFixed(1)} s (${seconds.toFixed(1)} s); keep each ${CLIP_MIN_S}–${CLIP_MAX_S} s`,
         ]
       : []),
-    ...((c.narration?.split(/\s+/).length ?? 0) > LINE_MAX_WORDS
-      ? [`clip ${c.clip}: the narration line has more than ${LINE_MAX_WORDS} words`]
+    ...(narrated > LINE_MAX_WORDS
+      ? [`clip ${c.clip}: the narration line has ${narrated} words; cut it to ${LINE_MAX_WORDS}`]
       : []),
   ];
 }
@@ -88,6 +90,9 @@ function pickErrors(
   ];
 }
 
+const isTitleWord = (title: string, word: string | null) =>
+  word === null || title.toLowerCase().split(/\s+/).includes(word.toLowerCase());
+
 // Claude's pick (prompts/compile*.md). Clips come in play order: a ranking counts down, #5 first.
 export function compilationSchema(candidates: readonly CompCandidate[]) {
   const byId = new Map(candidates.map((c) => [c.id, c]));
@@ -95,13 +100,21 @@ export function compilationSchema(candidates: readonly CompCandidate[]) {
   return z
     .object({
       kind: z.enum(COMP_KINDS),
-      // The title band, e.g. "RANKING THE CRAZIEST GTA 6 MOMENTS".
+      // The title band, e.g. "Ranking Real Spiderman ASMR".
       title: z.string().min(1).max(40),
+      // One word of the title, shown in red.
+      titleAccent: z.string().trim().min(1).nullable().default(null),
       clips: z.array(clipShape(ids)).min(4).max(6),
       meta: MetaSchema,
     })
     .superRefine((comp, ctx) => {
-      for (const message of pickErrors(comp.kind, comp.clips, byId)) {
+      const errors = [
+        ...(isTitleWord(comp.title, comp.titleAccent)
+          ? []
+          : [`titleAccent "${comp.titleAccent}" must be one word of the title, or null`]),
+        ...pickErrors(comp.kind, comp.clips, byId),
+      ];
+      for (const message of errors) {
         ctx.addIssue({ code: 'custom', message });
       }
     });
@@ -111,6 +124,7 @@ export function compilationSchema(candidates: readonly CompCandidate[]) {
 export const CompFileSchema = z.object({
   kind: z.enum(COMP_KINDS),
   title: z.string(),
+  titleAccent: z.string().nullable().default(null),
   meta: MetaSchema,
   clips: z.array(
     z.object({

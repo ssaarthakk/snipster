@@ -1,21 +1,26 @@
-// Burned-in captions as an ASS script (product-plan §6 S9). The user chose a clean style: 2–3
-// words per line in natural case, white with a thin outline, only the spoken word in yellow, no
-// bounce; title text on top for the first seconds only when the design gave one. Action Shorts
-// (edl.action) pop instead: uppercase, and the spoken word grows from 90% to 108% in 110 ms
-// (Phase 13k, from openshorts). Pure; ffmpeg's `ass` filter renders it with the bundled font.
-import { type CaptionWord, pieceS, type RenderEdl } from '@snipster/shared';
+// Burned-in text as an ASS script (product-plan §6 S9), in the look of Reels clip channels: no
+// boxes; the hook in natural case, yellow with the design's white words, over the whole Short; the
+// subtitles as bold white phrase lines with a hard black shadow. A ranking's title is white with one
+// red word, and its list has big numbers, gold, silver and bronze for the top three. Pure; ffmpeg's
+// `ass` filter renders it with the bundled fonts.
+import { type CaptionWord, type Overlay, pieceS, type RenderEdl } from '@snipster/shared';
 
+// Hook, subtitles, ranking title, list and streamer names.
 export const CAPTION_FONT = 'Montserrat ExtraBold';
-const MAX_WORDS = 3;
-const MAX_CHARS = 18;
-const HOOK_S = 3;
-// On screen through a guess's freeze (16d), in the hook's box.
-const GUESS_TEXT = 'WHAT HAPPENS NEXT?';
+// The reaction box: TikTok Sans at its 12pt optical size.
+export const TEXT_FONT = 'TikTok Sans 12pt SemiBold';
+const MAX_WORDS = 6;
+const MAX_CHARS = 32;
+// On screen through a guess's freeze (16d), in the hook's place.
+const GUESS_TEXT = 'What happens next?';
 const HOLD_S = 0.15;
 // ASS colours are &HAABBGGRR.
-const SPOKEN = '&H0000D4FF&';
-// \t times count from the event's start, and each spoken word is its own event, so every word pops.
-const POP = '\\fscx90\\fscy90\\t(0,110,\\fscx108\\fscy108)';
+const WHITE = '&HFFFFFF&';
+const RED = '&H002020E0&';
+// Gold, silver, bronze for ranks 1–3.
+const RANK_COLOURS = ['&H004CC9F2&', '&H00BCB0A8&', '&H002C61E8&'];
+const RANK_SIZE = 72;
+const SLOT_SIZE = 44;
 
 const HEADER = `[Script Info]
 ScriptType: v4.00+
@@ -26,11 +31,11 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Caption,${CAPTION_FONT},56,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,3,1,5,80,80,0,1
-Style: Hook,${CAPTION_FONT},60,&H00000000,&H00FFFFFF,&H00FFFFFF,&H00FFFFFF,0,0,0,0,100,100,0,0,3,14,0,8,90,90,0,1
-Style: Title,${CAPTION_FONT},58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,3,18,0,8,60,60,0,1
-Style: Slot,${CAPTION_FONT},50,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,4,1,7,40,40,0,1
-Style: Box,${CAPTION_FONT},52,&H00000000,&H00FFFFFF,&H00FFFFFF,&H00FFFFFF,0,0,0,0,100,100,0,0,3,14,0,5,90,90,0,1
+Style: Caption,${CAPTION_FONT},66,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,5,5,60,60,0,1
+Style: Hook,${CAPTION_FONT},100,&H001FD2FF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,6,5,5,40,40,0,1
+Style: Title,${CAPTION_FONT},76,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,4,3,8,80,80,0,1
+Style: Slot,${CAPTION_FONT},${SLOT_SIZE},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,4,3,7,40,40,0,1
+Style: Box,${TEXT_FONT},52,&H00000000,&H00FFFFFF,&H00FFFFFF,&H00FFFFFF,0,0,0,0,100,100,0,0,3,14,0,5,120,120,0,1
 Style: Name,${CAPTION_FONT},44,&H0000D4FF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,4,1,8,60,60,0,1
 
 [Events]
@@ -64,66 +69,105 @@ export function captionLines(words: readonly CaptionWord[]): CaptionWord[][] {
   return lines;
 }
 
-function lineText(line: readonly CaptionWord[], spoken: number, action: boolean): string {
-  const tag = `\\c${SPOKEN}${action ? POP : ''}`;
-  return line
-    .map((w, i) => {
-      const text = action ? clean(w.text).toUpperCase() : clean(w.text);
-      return i === spoken ? `{${tag}}${text}{\\r}` : text;
-    })
-    .join(' ');
-}
-
 const dialogue = (start: number, end: number, style: string, text: string) =>
   `Dialogue: 0,${assTime(start)},${assTime(end)},${style},,0,0,0,,${text}`;
 
+// Each piece with its output times.
+function spans(edl: RenderEdl) {
+  let offset = 0;
+  return edl.pieces.map((piece) => {
+    const start = offset;
+    offset += pieceS(piece);
+    return { piece, start, end: offset };
+  });
+}
+
 // Caption height follows the layout of the piece on screen at that output time.
 function captionYAt(edl: RenderEdl): (t: number) => number {
-  let offset = 0;
-  const spans = edl.pieces.map((p) => {
-    const start = offset;
-    offset += pieceS(p);
-    return { start, end: offset, y: p.captionY };
-  });
-  return (t) => (spans.find((s) => t >= s.start && t < s.end) ?? spans.at(-1))?.y ?? 1340;
+  const all = spans(edl);
+  return (t) => (all.find((s) => t >= s.start && t < s.end) ?? all.at(-1))?.piece.captionY ?? 1340;
 }
 
-function hookEvent(edl: RenderEdl): string[] {
-  if (!edl.hookText) {
-    return [];
+// A word as the design names it: case and punctuation aside ("AM!" is "am").
+const bare = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+
+// The hook is yellow (its style); the design's white words are white.
+function hookLine(text: string, white: readonly string[]): string {
+  const plain = new Set(white.map(bare));
+  return clean(text)
+    .split(' ')
+    .map((w) => (plain.has(bare(w)) ? `{\\c${WHITE}}${w}{\\r}` : w))
+    .join(' ');
+}
+
+// The hook stays up the whole Short, off each piece's faces; a guess's question takes its place
+// over the frozen frame at the end of its piece.
+function hookEvents(edl: RenderEdl): string[] {
+  const hook = edl.hookText ? hookLine(edl.hookText, edl.hookWhite ?? []) : null;
+  return spans(edl).flatMap(({ piece, start, end }) => {
+    const at = `{\\an5\\pos(540,${piece.hookY})}`;
+    const frozen = end - (piece.freezeS ?? 0);
+    return [
+      ...(hook && frozen > start ? [dialogue(start, frozen, 'Hook', at + hook)] : []),
+      ...(piece.freezeS ? [dialogue(frozen, end, 'Hook', at + GUESS_TEXT)] : []),
+    ];
+  });
+}
+
+function captionEvents(edl: RenderEdl): string[] {
+  const yAt = captionYAt(edl);
+  const lines = captionLines(edl.captions);
+  return lines.flatMap((line, l) => {
+    const [first, last] = [line[0], line.at(-1)];
+    if (!first || !last) {
+      return [];
+    }
+    // A line holds briefly after its last word, but never overlaps the next line.
+    const end = Math.min(lines[l + 1]?.[0]?.start ?? Number.POSITIVE_INFINITY, last.end + HOLD_S);
+    const text = line.map((w) => clean(w.text)).join(' ');
+    return [dialogue(first.start, end, 'Caption', `{\\an5\\pos(540,${yAt(first.start)})}${text}`)];
+  });
+}
+
+// The accent word (Claude's pick, a word of the title) in red.
+function accented(text: string, accent: string | null | undefined): string {
+  const word = accent ? clean(accent) : '';
+  const i = word ? text.toLowerCase().indexOf(word.toLowerCase()) : -1;
+  if (i < 0) {
+    return text;
   }
-  // The reframer places the hook off the faces of the opening shot.
-  const text = `{\\an8\\pos(540,${edl.pieces[0]?.hookY ?? 150})}${clean(edl.hookText).toUpperCase()}`;
-  return [dialogue(0, Math.min(HOOK_S, edl.durationS), 'Hook', text)];
+  const after = i + word.length;
+  return `${text.slice(0, i)}{\\c${RED}}${text.slice(i, after)}{\\c${WHITE}}${text.slice(after)}`;
 }
 
-// A guess's question over each frozen frame (the end of its piece), off that piece's faces.
-function guessEvents(edl: RenderEdl): string[] {
-  let offset = 0;
-  return edl.pieces.flatMap((p) => {
-    offset += pieceS(p);
-    const text = `{\\an8\\pos(540,${p.hookY})}${GUESS_TEXT}`;
-    return p.freezeS ? [dialogue(offset - p.freezeS, offset, 'Hook', text)] : [];
-  });
+// A big "N." in its rank's colour, then the label (empty until its clip plays).
+function slotText(o: Overlay): string {
+  const label = clean(o.text);
+  if (o.rank === undefined) {
+    return label;
+  }
+  const colour = RANK_COLOURS[o.rank - 1] ?? WHITE;
+  return `{\\c${colour}\\fs${RANK_SIZE}}${o.rank}.{\\fs${SLOT_SIZE}}${label ? ` ${label}` : ''}`;
 }
 
-// A compilation's title band, ranking slots, reaction box and streamer names (16e).
+function overlayText(o: Overlay): string {
+  switch (o.style) {
+    case 'Slot':
+      return slotText(o);
+    case 'Title':
+      return accented(clean(o.text), o.accent);
+    default:
+      return clean(o.text).toUpperCase();
+  }
+}
+
+// A compilation's title, ranking slots, reaction box and streamer names (16e).
 const overlayEvents = (edl: RenderEdl) =>
   edl.overlays.map((o) =>
-    dialogue(o.start, o.end, o.style, `{\\pos(${o.x},${o.y})}${clean(o.text).toUpperCase()}`),
+    dialogue(o.start, o.end, o.style, `{\\pos(${o.x},${o.y})}${overlayText(o)}`),
   );
 
 export function buildAss(edl: RenderEdl): string {
-  const yAt = captionYAt(edl);
-  const lines = captionLines(edl.captions);
-  const events = lines.flatMap((line, l) =>
-    line.map((word, i) => {
-      // A line holds briefly after its last word, but never overlaps the next line.
-      const next = line[i + 1]?.start ?? lines[l + 1]?.[0]?.start ?? Number.POSITIVE_INFINITY;
-      const end = Math.min(next, line[i + 1] ? next : word.end + HOLD_S);
-      const text = `{\\an5\\pos(540,${yAt(word.start)})}${lineText(line, i, edl.action)}`;
-      return dialogue(word.start, end, 'Caption', text);
-    }),
-  );
-  return `${HEADER}\n${[...hookEvent(edl), ...guessEvents(edl), ...overlayEvents(edl), ...events].join('\n')}\n`;
+  const events = [...hookEvents(edl), ...overlayEvents(edl), ...captionEvents(edl)];
+  return `${HEADER}\n${events.join('\n')}\n`;
 }

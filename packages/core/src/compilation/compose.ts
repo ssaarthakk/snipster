@@ -9,10 +9,11 @@ const H = 1920;
 const COMP_FPS = 30;
 // The narrator starts this long into a clip; lines keep this far apart.
 const GAP_S = 0.15;
-const TITLE_Y = 110;
+const TITLE_Y = 170;
 const SLOT_X = 40;
-const SLOT_TOP = 330;
-const SLOT_STEP = 84;
+// Slots spread down the left side; #5 at 1280, clear of the reaction box.
+const SLOT_TOP = 520;
+const SLOT_STEP = 190;
 const NAME_Y = 250;
 const BOX_Y = 1450;
 
@@ -37,14 +38,14 @@ function placed(comp: CompFile) {
 }
 type Placed = ReturnType<typeof placed>;
 
-// A ranking counts down: the list on the left fills from 5 up, each slot as its clip starts.
+// A ranking counts down: the list on the left fills from 5 up, each slot's label as its clip starts.
 function rankingSlots(clips: Placed, end: number) {
   return clips.flatMap(({ clip, start }, i): Overlay[] => {
     const rank = clips.length - i;
-    const at = { x: SLOT_X, y: SLOT_TOP + (rank - 1) * SLOT_STEP, style: 'Slot' as const };
+    const at = { x: SLOT_X, y: SLOT_TOP + (rank - 1) * SLOT_STEP, style: 'Slot' as const, rank };
     return [
-      ...(start > 0 ? [{ ...at, start: 0, end: start, text: `${rank}.` }] : []),
-      { ...at, start, end, text: `${rank}. ${clip.label}` },
+      ...(start > 0 ? [{ ...at, start: 0, end: start, text: '' }] : []),
+      { ...at, start, end, text: clip.label },
     ];
   });
 }
@@ -59,7 +60,15 @@ export function compOverlays(comp: CompFile): Overlay[] {
     return comp.kind === 'montage' ? [box, name] : [box];
   });
   return [
-    { start: 0, end, style: 'Title', text: comp.title, x: W / 2, y: TITLE_Y },
+    {
+      start: 0,
+      end,
+      style: 'Title',
+      text: comp.title,
+      x: W / 2,
+      y: TITLE_Y,
+      accent: comp.titleAccent,
+    },
     ...(comp.kind === 'ranking' ? rankingSlots(clips, end) : []),
     ...perClip,
   ];

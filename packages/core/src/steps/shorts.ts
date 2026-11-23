@@ -32,7 +32,7 @@ import {
   WAV_48K,
 } from '../render/audio.ts';
 import { avatarChecker } from '../render/avatar-check.ts';
-import { buildAss, CAPTION_FONT } from '../render/captions.ts';
+import { buildAss, CAPTION_FONT, TEXT_FONT } from '../render/captions.ts';
 import { type RenderFiles, renderArgs, thumbnailArgs } from '../render/graph.ts';
 import { resourcePath } from '../resources.ts';
 import type { WorkerContext } from '../worker.ts';
@@ -42,12 +42,14 @@ import { MUSIC_FILE } from './music.ts';
 import { NARRATION_FILE } from './narrate.ts';
 
 const MINUTE = 60_000;
-const FONT = 'Montserrat-ExtraBold.ttf';
+const FONTS = ['Montserrat-ExtraBold.ttf', 'TikTokSans-SemiBold.ttf'];
 
-// ffmpeg runs in the job folder and finds the bundled font at fonts/ (captions, contact sheets).
+// ffmpeg runs in the job folder and finds the bundled fonts at fonts/ (captions, contact sheets).
 export async function installFont(jobDir: string): Promise<void> {
   await mkdir(join(jobDir, 'fonts'), { recursive: true });
-  await copyFile(join(resourcePath('fonts'), FONT), join(jobDir, 'fonts', FONT));
+  await Promise.all(
+    FONTS.map((f) => copyFile(join(resourcePath('fonts'), f), join(jobDir, 'fonts', f))),
+  );
 }
 
 export const shortFile = (nn: string) => `shorts/${nn}.mp4`;
@@ -205,8 +207,10 @@ export function renderStep(
     // 24: an action Short's captions pop, in uppercase (Phase 13).
     // 25: the narrator over the ducked stream (Phase 16).
     // 26: a music bed under the speech (16b).
-    version: 26,
-    params: { font: CAPTION_FONT, cam, director },
+    // 27: TikTok-style text: the hook box all the way through, plain phrase subtitles.
+    // 28: no boxes: a yellow hook with white words, bold subtitles with a hard shadow.
+    version: 28,
+    params: { font: CAPTION_FONT, textFont: TEXT_FONT, cam, director },
     inputs: [
       'shorts/index.json',
       ...videoInputs(mode),

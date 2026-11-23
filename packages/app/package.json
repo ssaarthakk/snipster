@@ -1,7 +1,7 @@
 {
   "name": "@snipster/app",
   "productName": "Snipster",
-  "version": "1.8.3",
+  "version": "1.8.5",
   "description": "An autonomous AI clipping studio: long streams in, finished vertical Shorts out.",
   "author": "Sarthak Kumar",
   "license": "AGPL-3.0-only",

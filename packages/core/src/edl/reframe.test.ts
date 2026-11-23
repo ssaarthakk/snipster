@@ -43,7 +43,7 @@ describe('frameFor', () => {
   it('puts captions and hook under a face that sits high (podcast framing)', () => {
     expect(frameFor(frame([face('a', 0.4, 0.3)]), piece)).toMatchObject({
       captionY: 1340,
-      hookY: 1060,
+      hookY: 1110,
     });
   });
 
@@ -51,14 +51,14 @@ describe('frameFor', () => {
     // Face from y 0.55 to 0.8 of the frame → 1056–1536 px in the Short.
     expect(frameFor(frame([face('a', 0.4, 0.55, 0.25)]), piece)).toMatchObject({
       captionY: 906,
-      hookY: 626,
+      hookY: 681,
     });
   });
 
   it('puts captions under the chin and the hook on top for a face filling the frame', () => {
     expect(frameFor(frame([face('a', 0.4, 0.2, 0.6)]), piece)).toMatchObject({
       captionY: 1650,
-      hookY: 150,
+      hookY: 205,
     });
   });
 
@@ -81,7 +81,7 @@ describe('frameFor', () => {
     const result = frameFor(frame(tracks, speakers), { ...piece, speaker: 'B' });
     expect(result.layout).toBe('split');
     expect(result.crops[0]?.x).toBeGreaterThan(960);
-    expect(result.captionY).toBe(960);
+    expect(result).toMatchObject({ captionY: 1190, hookY: 960 });
   });
 
   it('does not stack one person twice when their face track breaks mid-shot', () => {
@@ -161,13 +161,14 @@ describe('frameFor with a facecam scan of the Short', () => {
 
   it('gives the game a taller panel and the cam a 16:9 strip when the Short is game-first', () => {
     const withScan = { ...frame([]), camSamples: scanned(0, 10, () => true), gameFirst: true };
-    const { layout, crops, captionY } = frameFor(withScan, piece);
+    const { layout, crops, captionY, hookY } = frameFor(withScan, piece);
     expect(layout).toBe('stream');
     const [content, cam] = crops;
     // 1080×1344 panel (aspect 0.80) from a 1080 px tall frame; cam strip 1080×576 (1.875).
     expect(content).toMatchObject({ w: 866, h: 1080 });
     expect((cam?.w ?? 0) / (cam?.h ?? 1)).toBeCloseTo(1.875, 1);
-    expect(captionY).toBe(1344);
+    // The hook box on the seam, the captions above it in the game panel, off the cam's face.
+    expect([hookY, captionY]).toEqual([1344, 1114]);
   });
 
   it('moves the content crop to the director’s action and keeps the scan’s cam', () => {

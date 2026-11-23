@@ -160,6 +160,18 @@ describe('planPosts format rotation (16h)', () => {
     });
   });
 
+  it('does post a twist after a twist that went out more than 16 hours before', () => {
+    const earlier = short({ format: 'twist' });
+    const existing: Existing[] = [
+      { ...earlier, slotAt: '2026-10-02T19:00:00.000Z', state: 'published' },
+    ];
+    const twist = short({ format: 'twist' });
+    expect(plan([twist], existing)[0]).toMatchObject({
+      nn: twist.nn,
+      slotAt: '2026-10-03T12:00:00.000Z',
+    });
+  });
+
   it('does not post a format whose cap is 0', () => {
     expect(plan([short({ format: 'twist' })], [], { mix: { twists: 0, compilations: 1 } })).toEqual(
       [],

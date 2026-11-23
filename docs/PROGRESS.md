@@ -7,6 +7,28 @@ Phase 17: Silent moments. Plan: docs/plans/2026-11-19-phase-17-silent-moments.md
 
 **Installer 1.8.3 (2026-11-21):** `packages/app/dist-installer/Snipster Setup 1.8.3.exe`. Fix: yt-dlp. (1) A Twitch VOD with a second init segment partway through its playlist ("Initialization fragment found after media fragments", yt-dlp#10878) is retried with `--downloader ffmpeg` and no update. Checked on twitch.tv/videos/2932350457: ffmpeg got past the switch at ~14x realtime. (2) The daily check runs `--update-to stable@latest`. Plain `stable` never left nightly, so yt-dlp had been on nightly since 2026-11-17. (3) "Requested resource not found" (a deleted Kick VOD) fails at once, without updates. (4) When the ffmpeg retry fails too, the download gives up instead of updating yt-dlp and moving it to nightly; a failed mobile-client retry still updates. The retry rules in `ytdlp.ts` are now one ordered table (`FAILURES`). The exe above predates (4) and was built while `build/icon.png` was missing (stock Electron icon): rebuild it with `pnpm build:win`.
 
+**Installer 1.8.4 (2026-11-22):** `packages/app/dist-installer/Snipster Setup 1.8.4.exe`. Posting fixes: (1) `videoState` checks privacy before processing: three October posts were public on YouTube but stuck as "uploaded" because YouTube's processing flag never cleared. (2) Format rotation compares only with posts within 16 hours (`ROTATION_MS` in `posting/plan.ts`): before, the channel's last twist blocked every later empty slot, so "Schedule them" found "no free slot" for twists while Thu–Sat were empty.
+
+**Installer 1.8.5 (2026-11-23):** `packages/app/dist-installer/Snipster Setup 1.8.5.exe`. Compilation pick fix: the pick step failed twice in a row ("the narration line has more than 10 words"). In job c07cf1761ea6, the repair try wrote lines of 11–12 words because "Number five," uses 2 of the 10 words. Now the error gives the count ("has 12 words; cut it to 10"), and `compile-system.md` says that "Number X" counts and shows a 10-word example. The output shape did not change, so no new fixture. Eval not run.
+
+**Text look (2026-11-23, not committed).** The on-screen text now matches the two TikTok/Reels references you gave. All of it is still one ASS script (`render/captions.ts`).
+- Fonts: TikTok Sans 12pt SemiBold is bundled (`assets/fonts/TikTokSans-SemiBold.ttf`, OFL, from the v4.000 release). It is used for the hook, the subtitles and the reaction box. Montserrat ExtraBold stays for the ranking title and list. `installFont` copies both.
+- Hook: uppercase black text on a white box (`\an5`, so `hookY` is now the box centre), shown for the whole Short at each piece's `hookY`. A guess's question replaces it over the freeze.
+- Subtitles: plain white phrase lines (up to 6 words / 32 characters) in natural case. The yellow spoken word and the action pop are gone.
+- Positions (`edl/reframe.ts`): the split and stream hooks sit on the seam. Split captions go 230 px under the seam. Stream captions go 230 px above it, in the game panel, off the cam's face. Single-layout hook values moved from top edge to centre.
+- Compilations:
+  - The title is natural case, white with an outline, and one word is red. The word is `titleAccent`, a new compile output field: one word of the title or null, checked by the schema. Its default of null keeps `compile.streamers.json` valid, so no re-recording.
+  - Ranking slots spread down the left side (520 + 190 per rank). Each has a big number in gold, silver or bronze for the top three, and its label in natural case in the same colour.
+- Cache versions: render 27, pick 2, compose 2.
+- Checked by burning the new ASS onto the clean copies of a stream Short (7d60d6e38ed3/01) and a ranking (c07cf1761ea6). Eval not run.
+- Known gap: the hook box has square corners (ASS BorderStyle 3); the reference has slightly rounded ones.
+- Same day, a third reference (an ohnePixel clip, "Tokyo radio at 5 AM"): no boxes.
+  - Hook: Montserrat ExtraBold 100, yellow with a black outline and a hard shadow, in natural case. `hookWhite` is a new optional design field listing 1–2 words of each hook option to show in white. Old intents and `design.game-stream.json` still parse without it. The guess text became "What happens next?".
+  - Subtitles: Montserrat ExtraBold 66, white with a hard black shadow, still phrase lines.
+  - TikTok Sans is now used only by the compilation's reaction box.
+  - Render version 28. The design prompt changed, so design re-runs on resumed jobs. Eval not run.
+  - `shared/src/edl.ts` hit 300 lines, so the render EDL schemas moved to `shared/src/render-edl.ts`.
+
 **For the user (morning)**
 - Record `fixtures/llm/design.silent-moment.json`, then add its `llm/recorded.test.ts` case (17c). Why: it needs a real design answer for a silent GTA moment, and no transcript on disk has ticks yet (finished jobs keep their old transcript), so a job must re-run, which the overnight run may not do. How: re-run one GTA job (e.g. `2f9fcea90c97`) from the transcript step on so 17b's transcript is built, save its real design answer for a mostly silent moment as the fixture, then add a case next to `design.game-stream.json` that parses it with `EdlIntentSchema` and checks `designSchema` accepts it (hook options present).
 - Check on real video (17c/17d): a live cut with no speech around its spike should end as a held Short with hook text. Why: it needs a real live job. How: after the re-run above (or the next live cut), open the Short and confirm it holds the action and shows hook text.

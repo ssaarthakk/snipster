@@ -69,7 +69,8 @@ function stretch(words: readonly ClipWord[], from: number, to: number) {
 function pickStep(ctx: WorkerContext, candidates: readonly CompCandidate[], llm: StepModel): Step {
   return {
     name: 'pick',
-    version: 1,
+    // 2: the title's red word (titleAccent).
+    version: 2,
     params: { ...promptParams(['compile-system', 'compile'], llm), candidates },
     inputs: [],
     outputs: [COMP_FILE, 'shorts/index.json'],
@@ -103,7 +104,7 @@ function pickStep(ctx: WorkerContext, candidates: readonly CompCandidate[], llm:
           ...shown,
         };
       });
-      const comp: CompFile = { kind: pick.kind, title: pick.title, meta: pick.meta, clips };
+      const comp: CompFile = { ...pick, clips };
       await writeJson(join(jobDir, COMP_FILE), comp);
       await mkdir(join(jobDir, 'shorts'), { recursive: true });
       await writeJson(join(jobDir, 'shorts', 'index.json'), {
@@ -123,7 +124,8 @@ const compLines = {
 
 const composeStep = (ctx: WorkerContext): Step => ({
   name: 'compose',
-  version: 1,
+  // 2: TikTok-style text, coloured ranking list.
+  version: 2,
   params: {},
   inputs: [COMP_FILE, NARRATION_FILE, MUSIC_FILE],
   outputs: [SHORTS_LISTS.rendered],

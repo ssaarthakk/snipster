@@ -88,22 +88,12 @@ export {
   compilationSchema,
 } from './compilation.ts';
 export {
-  type Box,
-  type CaptionWord,
   checkFormat,
   designSchema,
   type EdlIntent,
   EdlIntentSchema,
   FORMATS,
   type Format,
-  type Layout,
-  MotionFileSchema,
-  type Overlay,
-  type PanKey,
-  type Piece,
-  pieceS,
-  type RenderEdl,
-  RenderEdlSchema,
   SENTENCE_END,
   type ShortEntry,
   type ShortPlan,
@@ -224,6 +214,18 @@ export {
   type TwitchClient,
   TwitchClientSchema,
 } from './posting.ts';
+export {
+  type Box,
+  type CaptionWord,
+  type Layout,
+  MotionFileSchema,
+  type Overlay,
+  type PanKey,
+  type Piece,
+  pieceS,
+  type RenderEdl,
+  RenderEdlSchema,
+} from './render-edl.ts';
 export {
   type ResearchQuery,
   ResearchQuerySchema,

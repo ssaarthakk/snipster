@@ -76,12 +76,13 @@ export async function videoState(http: Http, token: string, videoId: string): Pr
     const reason = status.rejectionReason ?? status.failureReason ?? status.uploadStatus;
     return { state: 'rejected', reason };
   }
+  // Uploads go up private, so public means it went out, even if YouTube's processing flag is stuck.
+  if (status.privacyStatus !== 'private') {
+    return { state: 'published' };
+  }
   const processing = video.processingDetails?.processingStatus === 'processing';
   if (status.uploadStatus === 'uploaded' || processing) {
     return { state: 'processing' };
-  }
-  if (status.privacyStatus !== 'private') {
-    return { state: 'published' };
   }
   return { state: status.publishAt ? 'scheduled' : 'locked' };
 }

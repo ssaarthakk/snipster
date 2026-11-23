@@ -17,6 +17,7 @@ const clip = (n: number, extra: Partial<CompFile['clips'][number]> = {}) => ({
 const ranking: CompFile = {
   kind: 'ranking',
   title: 'Ranking the craziest',
+  titleAccent: null,
   meta: { title: 'T', description: '', hashtags: ['#shorts'] },
   clips: [1, 2, 3, 4, 5].map((n) => clip(n)),
 };
@@ -31,16 +32,22 @@ const line = (text: string, durationS: number) => ({
 describe('compOverlays', () => {
   it('does fill a ranking’s list from 5 up, each slot as its clip starts', () => {
     const slots = compOverlays(ranking).filter((o) => o.style === 'Slot');
-    // #5 plays first: its slot is filled from 0; #4's shows "4." until 5 s.
-    expect(slots.filter((o) => o.text.startsWith('5'))).toEqual([
-      expect.objectContaining({ start: 0, end: 25, text: '5. Slot 1', y: 330 + 4 * 84 }),
+    // #5 plays first: its label shows from 0; #4's slot is only its number until 5 s.
+    expect(slots.filter((o) => o.rank === 5)).toEqual([
+      expect.objectContaining({ start: 0, end: 25, text: 'Slot 1', y: 520 + 4 * 190 }),
     ]);
-    expect(
-      slots.filter((o) => o.text.startsWith('4')).map((o) => [o.text, o.start, o.end]),
-    ).toEqual([
-      ['4.', 0, 5],
-      ['4. Slot 2', 5, 25],
+    expect(slots.filter((o) => o.rank === 4).map((o) => [o.text, o.start, o.end])).toEqual([
+      ['', 0, 5],
+      ['Slot 2', 5, 25],
     ]);
+  });
+
+  it('does mark the title’s red word when the pick gave one', () => {
+    const title = compOverlays({ ...ranking, titleAccent: 'craziest' }).find(
+      (o) => o.style === 'Title',
+    );
+    expect(title).toMatchObject({ text: 'Ranking the craziest', accent: 'craziest' });
+    expect(compOverlays(ranking).find((o) => o.style === 'Title')).toMatchObject({ accent: null });
   });
 
   it('does show each montage clip’s streamer and reaction box, and no list', () => {

@@ -36,6 +36,10 @@ describe('videoState', () => {
     // A project that hasn't passed the API audit keeps uploads private and drops publishAt.
     expect(await state('video-locked-private')).toEqual({ state: 'locked' });
   });
+
+  it('does call a public video published when YouTube still flags it as processing', async () => {
+    expect(await state('video-public-processing')).toEqual({ state: 'published' });
+  });
 });
 
 describe('isShort', () => {

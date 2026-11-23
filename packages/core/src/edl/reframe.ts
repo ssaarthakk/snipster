@@ -16,11 +16,15 @@ const SPLIT_ASPECT = 1080 / 960;
 // Game-first (an action Short): a 1080×1344 game panel over a 1080×576 cam strip (a 16:9 webcam).
 const GAME_FIRST_SEAM = 1344;
 const FULL_ASPECT = 1080 / 1920;
+const SPLIT_SEAM = 960;
+const STREAM_SEAM = 1152;
+// The hook box sits on a two-panel seam; the captions this far off it, away from the cam's face.
+const CAPTIONS_OFF_SEAM = 230;
 // Output y of the caption line, kept away from where this layout puts faces.
 const CAPTION_Y: Record<Layout, number> = {
   single: 1340,
-  split: 960,
-  stream: 1152,
+  split: SPLIT_SEAM + CAPTIONS_OFF_SEAM,
+  stream: STREAM_SEAM - CAPTIONS_OFF_SEAM,
   fallback: 1450,
 };
 const MIN_SAMPLES = 2;
@@ -90,8 +94,13 @@ function splitCrop(frame: Frame, b: Norm): Box {
   return fitCrop(frame, { cx: centerX(frame, b), cy, aspect: SPLIT_ASPECT, maxH: h });
 }
 
-// Top edge of the hook box (first 3 s) for layouts whose faces sit at fixed places.
-const HOOK_Y: Record<Layout, number> = { single: 1060, split: 150, stream: 150, fallback: 380 };
+// Centre of the hook box for layouts whose faces sit at fixed places.
+const HOOK_Y: Record<Layout, number> = {
+  single: 1110,
+  split: SPLIT_SEAM,
+  stream: STREAM_SEAM,
+  fallback: 430,
+};
 
 const framing = (layout: Layout, crops: Box[]): Framing => ({
   layout,
@@ -106,7 +115,10 @@ const FACE_HIGH_BOTTOM = 1100;
 // Output y below which a face counts as sitting low (a webcam streamer); above it, text fits.
 const FACE_LOW_TOP = 700;
 const TEXT_GAP = 150;
-const HOOK_ABOVE_CAPTIONS = 280;
+const HOOK_ABOVE_CAPTIONS = 225;
+// Hook box centres: at the top of the frame, and the highest it may go.
+const HOOK_TOP = 205;
+const HOOK_MIN = 175;
 
 // Text never crosses the face: captions and hook go under a face that sits high, above one that sits
 // low, and for a face filling the frame the captions go under the chin and the hook to the top.
@@ -118,13 +130,13 @@ function singleFraming(frame: Frame, crop: Box, face: Norm): Framing {
   }
   if (top >= FACE_LOW_TOP) {
     const captionY = Math.round(Math.max(400, top - TEXT_GAP));
-    const hookY = Math.max(120, captionY - HOOK_ABOVE_CAPTIONS);
+    const hookY = Math.max(HOOK_MIN, captionY - HOOK_ABOVE_CAPTIONS);
     return { ...framing('single', [crop]), captionY, hookY };
   }
   return {
     ...framing('single', [crop]),
     captionY: Math.round(Math.min(1650, bottom + 120)),
-    hookY: 150,
+    hookY: HOOK_TOP,
   };
 }
 
@@ -143,7 +155,7 @@ function contentCenterX(frame: Frame, cam: Box): number {
 }
 
 function streamFraming(frame: Frame, cam: Box, contentX = contentCenterX(frame, cam)): Framing {
-  const seam = frame.gameFirst ? GAME_FIRST_SEAM : CAPTION_Y.stream;
+  const seam = frame.gameFirst ? GAME_FIRST_SEAM : STREAM_SEAM;
   const camAspect = 1080 / (OUT_H - seam);
   const content = fitCrop(frame, {
     cx: contentX,
@@ -160,7 +172,11 @@ function streamFraming(frame: Frame, cam: Box, contentX = contentCenterX(frame, 
     aspect: camAspect,
     maxH: h,
   });
-  return { ...framing('stream', [content, camCrop]), captionY: seam };
+  return {
+    ...framing('stream', [content, camCrop]),
+    captionY: seam - CAPTIONS_OFF_SEAM,
+    hookY: seam,
+  };
 }
 
 type Visible = { box: Norm; speaker: string | null; times: ReadonlySet<number> };

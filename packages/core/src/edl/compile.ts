@@ -226,6 +226,7 @@ export function compileIntent(input: CompileInput): RenderEdl {
     pieces: buildPieces(input, placed),
     captions: narratedCaptions(captions, voices),
     hookText: input.intent.hookText,
+    hookWhite: input.intent.hookWhite ?? [],
     narration: voices.map(({ words: _words, ...line }) => line),
     overlays: [],
     durationS: Math.round(durationS * 1000) / 1000,
