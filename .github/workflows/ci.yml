@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { lfs: false, fetch-depth: 0 } # heavy fixtures not needed; full history for gitleaks
-      - uses: jdx/mise-action@v4 # installs pinned node, pnpm, uv, gitleaks from mise.toml
+      - uses: jdx/mise-action@v5 # installs pinned node, pnpm, uv, gitleaks from mise.toml
       - run: pnpm install --frozen-lockfile
       - run: uv sync --directory worker --frozen
       - run: pnpm lint
