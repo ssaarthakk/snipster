@@ -33,11 +33,11 @@
     "build:win": "node scripts/collect-bin.ts && pnpm --filter @snipster/app build:win"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.15",
-    "@types/node": "26.6.5",
-    "@vitest/coverage-v8": "5.0.4",
-    "knip": "6.41.0",
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "26.6.7",
+    "@vitest/coverage-v8": "5.1.1",
+    "knip": "6.48.0",
     "typescript": "7.0.2",
-    "vitest": "5.0.4"
+    "vitest": "5.1.1"
   }
 }
